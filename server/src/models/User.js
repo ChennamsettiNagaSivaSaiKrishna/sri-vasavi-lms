@@ -73,7 +73,7 @@ const User = {
     await t.query('INSERT INTO student_profiles (student_id, email, phone, emergency_name, emergency_phone, guardian_phone) VALUES (?,?,?,?,?,?)',
       [id, d.email || `${d.regId.toLowerCase()}@svec.edu.in`, d.phone || '0000000000', '-', '0000000000', d.roles.includes('student') ? '0000000000' : '']);
     if (d.roles.includes('student')) {
-      await t.query('INSERT INTO student_xp (student_id, tenant_id, department_id, xp, level, tier, next_xp) VALUES (?,?,?,0,1,"Novice",100)', [id, tenantId, d.departmentIds[0]]);
+      await t.query(`INSERT INTO student_xp (student_id, tenant_id, department_id, xp, level, tier, next_xp) VALUES (?,?,?,0,1,'Novice',100)`, [id, tenantId, d.departmentIds[0]]);
     }
     return id;
   }),
@@ -88,7 +88,7 @@ const User = {
     await t.query('DELETE FROM user_departments WHERE user_id = ?', [id]);
     for (const dep of d.departmentIds) await t.query('INSERT INTO user_departments (user_id, department_id) VALUES (?,?)', [id, dep]);
     if (d.roles.includes('student')) {
-      await t.query('INSERT INTO student_xp (student_id, tenant_id, department_id, xp, level, tier, next_xp) VALUES (?,?,?,0,1,"Novice",100) ON DUPLICATE KEY UPDATE department_id = VALUES(department_id)', [id, tenantId, d.departmentIds[0]]);
+      await t.query(`INSERT INTO student_xp (student_id, tenant_id, department_id, xp, level, tier, next_xp) VALUES (?,?,?,0,1,'Novice',100) ON DUPLICATE KEY UPDATE department_id = VALUES(department_id)`, [id, tenantId, d.departmentIds[0]]);
     }
   }),
 

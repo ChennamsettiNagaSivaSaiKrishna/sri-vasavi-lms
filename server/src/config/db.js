@@ -25,7 +25,10 @@ const pool = mysql.createPool({
 });
 
 // Every connection runs in UTC so DATE/TIMESTAMP maths is identical across workers and hosts.
-pool.pool.on('connection', (c) => c.query("SET time_zone='+00:00'"));
+// The SQL here was written for MariaDB's default mode. Managed MySQL 8 (Aiven, ...) can start in ANSI mode, where "text" means a column name
+// and || means concatenation, and with ONLY_FULL_GROUP_BY: those flags (and the ANSI shorthand that would switch them back on) are taken out so the same queries behave the same everywhere.
+const MODE_FIX = "SET time_zone='+00:00', sql_mode = TRIM(BOTH ',' FROM REGEXP_REPLACE(@@sql_mode, ',?(ANSI_QUOTES|PIPES_AS_CONCAT|ONLY_FULL_GROUP_BY|ANSI)(?=,|$)', ''))";
+pool.pool.on('connection', (c) => c.query(MODE_FIX));
 
 // rows-only helper around prepared statements
 async function query(sql, params = []) {
