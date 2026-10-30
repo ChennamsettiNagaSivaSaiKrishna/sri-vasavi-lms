@@ -14,8 +14,15 @@ const env = {
     database: process.env.DB_NAME || 'veda_academy',
     poolSize: num(process.env.DB_POOL_SIZE, 40),
     queueLimit: num(process.env.DB_QUEUE_LIMIT, 2000),
-    // Hosted MySQL services (TiDB Cloud, Aiven, ...) require TLS: set DB_SSL=true. Certificates are verified against the system CAs.
-    ssl: /^(1|true|yes)$/i.test(process.env.DB_SSL || '') ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
+    // Hosted MySQL services (Aiven, TiDB Cloud, ...) require TLS: set DB_SSL=true. The certificate is verified against the system CAs,
+    // or against DB_SSL_CA (the provider's CA certificate pasted as text) / DB_SSL_CA_FILE (a path to it). DB_SSL=insecure encrypts without verifying (samples only).
+    ssl: (() => {
+      const on = (process.env.DB_SSL || '').toLowerCase();
+      if (!/^(1|true|yes|insecure)$/.test(on)) return undefined;
+      const fromFile = process.env.DB_SSL_CA_FILE ? require('fs').readFileSync(process.env.DB_SSL_CA_FILE, 'utf8') : '';
+      const ca = (process.env.DB_SSL_CA || fromFile).replace(/\\n/g, '\n').trim();
+      return { minVersion: 'TLSv1.2', rejectUnauthorized: on !== 'insecure', ...(ca ? { ca } : {}) };
+    })(),
   },
   // Uploaded PDFs and proctoring photos. On Railway mount a Volume here (container disk is wiped on every deploy).
   storageDir: process.env.STORAGE_DIR || require('path').join(__dirname, '../../storage'),
