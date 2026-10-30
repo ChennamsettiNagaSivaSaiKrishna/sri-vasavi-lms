@@ -1,0 +1,27 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
+import { UIProvider } from './context/UIContext.jsx';
+import { UIConfigProvider } from './context/UIConfigContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
+import './styles/styles.css';
+import './styles/theme.css';
+import './styles/builder.css';
+import './styles/motion.css';
+import './styles/tailwind.css';
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <BrowserRouter>
+      <ThemeProvider>
+      <UIProvider>
+        <AuthProvider>
+          <UIConfigProvider><App /></UIConfigProvider>
+        </AuthProvider>
+      </UIProvider>
+      </ThemeProvider>
+    </BrowserRouter>
+  </StrictMode>,
+);

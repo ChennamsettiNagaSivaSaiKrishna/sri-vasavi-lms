@@ -1,0 +1,455 @@
+{
+ "phase": "5-peak-quizzes-plus-videos",
+ "quizTakers": 10000,
+ "quizzes": 500,
+ "submitted": 10000,
+ "scoreCorrect": 10000,
+ "scoreWrong": 0,
+ "startFailed": 0,
+ "saveFailed": 0,
+ "submitFailed": 0,
+ "watchers": 5000,
+ "video": {
+  "watchers": 5000,
+  "syncs": 57781,
+  "completed": 5000,
+  "justCompleted": 150,
+  "watchedSec": 600000
+ },
+ "seconds": 155.5,
+ "peakInflight": 15040,
+ "peakRps": 2028,
+ "peakCpuPct": 100,
+ "dbMaxUsed": 101,
+ "rows": [
+  {
+   "group": "unread-poll",
+   "n": 23720,
+   "err": 0,
+   "errPct": 0,
+   "p50": 5203,
+   "p95": 11635,
+   "p99": 12320,
+   "max": 13128,
+   "status": {
+    "200": 23720
+   }
+  },
+  {
+   "group": "quiz-list",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 6267,
+   "p95": 10136,
+   "p99": 10977,
+   "max": 11506,
+   "status": {
+    "200": 10000
+   }
+  },
+  {
+   "group": "video-sync",
+   "n": 57781,
+   "err": 0,
+   "errPct": 0,
+   "p50": 5704,
+   "p95": 13510,
+   "p99": 14959,
+   "max": 16717,
+   "status": {
+    "200": 57781
+   }
+  },
+  {
+   "group": "health-probe",
+   "n": 76,
+   "err": 0,
+   "errPct": 0,
+   "p50": 114,
+   "p95": 303,
+   "p99": 1469,
+   "max": 1469,
+   "status": {
+    "200": 76
+   }
+  },
+  {
+   "group": "quiz-open",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 10607,
+   "p95": 13365,
+   "p99": 13847,
+   "max": 14071,
+   "status": {
+    "200": 10000
+   }
+  },
+  {
+   "group": "quiz-start",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 10829,
+   "p95": 14178,
+   "p99": 14699,
+   "max": 14875,
+   "status": {
+    "201": 10000
+   }
+  },
+  {
+   "group": "quiz-autosave",
+   "n": 100000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 3890,
+   "p95": 10115,
+   "p99": 11892,
+   "max": 13127,
+   "status": {
+    "200": 100000
+   }
+  },
+  {
+   "group": "quiz-submit",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 11334,
+   "p95": 18108,
+   "p99": 18426,
+   "max": 19768,
+   "status": {
+    "200": 10000
+   }
+  },
+  {
+   "group": "quiz-result-list",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 9161,
+   "p95": 10995,
+   "p99": 11329,
+   "max": 11421,
+   "status": {
+    "200": 10000
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "t": 5,
+   "rps": 27,
+   "errPerSec": 0,
+   "inflight": 6846,
+   "cpuPct": 78,
+   "dbConns": 65,
+   "dbRunning": 10,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 10,
+   "rps": 1064,
+   "errPerSec": 0,
+   "inflight": 13718,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 14,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 15,
+   "rps": 1107,
+   "errPerSec": 0,
+   "inflight": 14765,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 20,
+   "rps": 1528,
+   "errPerSec": 0,
+   "inflight": 14622,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 25,
+   "rps": 1147,
+   "errPerSec": 0,
+   "inflight": 14557,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 19,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 30,
+   "rps": 1295,
+   "errPerSec": 0,
+   "inflight": 13542,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 15,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 35,
+   "rps": 1248,
+   "errPerSec": 0,
+   "inflight": 12893,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 40,
+   "rps": 1140,
+   "errPerSec": 0,
+   "inflight": 11863,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 15,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 45,
+   "rps": 1471,
+   "errPerSec": 0,
+   "inflight": 10478,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 50,
+   "rps": 1513,
+   "errPerSec": 0,
+   "inflight": 9783,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 55,
+   "rps": 1698,
+   "errPerSec": 0,
+   "inflight": 8403,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 9,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 60,
+   "rps": 1836,
+   "errPerSec": 0,
+   "inflight": 8013,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 65,
+   "rps": 1854,
+   "errPerSec": 0,
+   "inflight": 6797,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 16,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 70,
+   "rps": 1819,
+   "errPerSec": 0,
+   "inflight": 6535,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 10,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 75,
+   "rps": 2028,
+   "errPerSec": 0,
+   "inflight": 5756,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 15,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 80,
+   "rps": 1968,
+   "errPerSec": 0,
+   "inflight": 6174,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 18,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 85,
+   "rps": 1713,
+   "errPerSec": 0,
+   "inflight": 7542,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 15,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 90,
+   "rps": 1901,
+   "errPerSec": 0,
+   "inflight": 6931,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 17,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 95,
+   "rps": 1990,
+   "errPerSec": 0,
+   "inflight": 6460,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 11,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 100,
+   "rps": 1943,
+   "errPerSec": 0,
+   "inflight": 6860,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 105,
+   "rps": 1984,
+   "errPerSec": 0,
+   "inflight": 6907,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 16,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 110,
+   "rps": 1910,
+   "errPerSec": 0,
+   "inflight": 7225,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 115,
+   "rps": 1811,
+   "errPerSec": 0,
+   "inflight": 8441,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 12,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 120,
+   "rps": 1664,
+   "errPerSec": 0,
+   "inflight": 10975,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 18,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 125,
+   "rps": 1294,
+   "errPerSec": 0,
+   "inflight": 13172,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 15,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 130,
+   "rps": 1015,
+   "errPerSec": 0,
+   "inflight": 13948,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 20,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 135,
+   "rps": 1166,
+   "errPerSec": 0,
+   "inflight": 13197,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 19,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 140,
+   "rps": 1204,
+   "errPerSec": 0,
+   "inflight": 11783,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 14,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 145,
+   "rps": 1124,
+   "errPerSec": 0,
+   "inflight": 10083,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 17,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 150,
+   "rps": 1341,
+   "errPerSec": 0,
+   "inflight": 6223,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 15,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 155,
+   "rps": 1520,
+   "errPerSec": 0,
+   "inflight": 239,
+   "cpuPct": 99,
+   "dbConns": 65,
+   "dbRunning": 7,
+   "dbMaxUsed": 101
+  }
+ ]
+}

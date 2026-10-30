@@ -1,0 +1,36 @@
+# Render Blueprint: a SAMPLE deployment on the free plan (one Docker web service; the database lives outside Render, see DEPLOY-RENDER.md).
+services:
+  - type: web
+    name: sri-vasavi-lms
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: HIDDEN_TABS_PHRASE
+        sync: false            # the access code for UI Builder / Certificate Template; you type it in the dashboard
+      - key: CLIENT_ORIGIN
+        sync: false            # the service's own URL, e.g. https://sri-vasavi-lms.onrender.com
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"          # TiDB Cloud uses 4000; Aiven shows its own port. Change it to match your database.
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_POOL_SIZE
+        value: "5"             # the free instance is tiny, and free databases allow few connections
+      - key: WEB_CONCURRENCY
+        value: "1"             # one worker: the free instance has a fraction of a CPU
+      - key: LOGIN_MAX_INFLIGHT
+        value: "2"             # sign-ins are CPU-bound; shed extra ones politely instead of freezing the instance
+      - key: STORAGE_DIR
+        value: /tmp/storage    # ephemeral: uploads vanish on redeploy / spin-down (fine for a sample)

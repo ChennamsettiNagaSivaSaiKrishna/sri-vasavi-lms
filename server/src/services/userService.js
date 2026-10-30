@@ -1,0 +1,176 @@
+const fsp = require('fs/promises');
+const path = require('path');
+const db = require('../config/db');
+const env = require('../config/env');
+const User = require('../models/User');
+const password = require('../utils/password');
+const { bad, forbidden, notFound, conflict } = require('../utils/errors');
+
+const uiService = require('./uiService');
+const revocation = require('../config/revocation');
+
+// Who may create / edit whom. Admin: everyone. Principal: HODs, faculty, students. HOD: faculty and students of their own departments.
+const MANAGES = { admin: '*', principal: ['hod', 'faculty', 'student'], hod: ['faculty', 'student'] };
+// Who may see the directory. Management is read-only.
+const VIEWS = ['admin', 'principal', 'management', 'hod'];
+
+const REG = /^[A-Z0-9][A-Z0-9_-]{3,23}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE = /^[6-9]\d{9}$/;
+
+// Every new account, and every reset, gets this password; people change it from Personal Information (or the Principal / Admin resets it again).
+const DEFAULT_PASSWORD = 'Srivasavi@123';
+
+// Department scope of the acting user: null = every department, array = only these.
+async function scopeOf(actor) {
+  if (actor.role === 'hod') return User.departmentIds(actor.id);
+  return null;
+}
+
+function assertCanView(actor) { if (!VIEWS.includes(actor.role)) throw forbidden('Your current role cannot view users'); }
+function assertCanManage(actor) { if (!MANAGES[actor.role]) throw forbidden('Your current role cannot manage users'); }
+
+function assertRolesAllowed(actor, roles) {
+  if (MANAGES[actor.role] === '*') return; // admin may assign any role, including custom ones
+  const ok = MANAGES[actor.role] || [];
+  const denied = roles.filter((r) => !ok.includes(r));
+  if (denied.length) throw forbidden(actor.role === 'hod' ? `An HOD can create students and faculty only, not: ${denied.join(', ')}` : `As ${actor.role} you cannot assign the role: ${denied.join(', ')}`, 'role_not_allowed');
+}
+
+function assertDeptsAllowed(scope, deptIds) {
+  if (scope && deptIds.some((d) => !scope.includes(d))) throw forbidden('That department is outside your assigned departments', 'dept_out_of_scope');
+}
+
+async function cleanInput(tenantId, raw, { partial = false } = {}) {
+  const roles = [...new Set((Array.isArray(raw.roles) ? raw.roles : String(raw.roles || '').split(/[,|;\s]+/)).map((r) => String(r).trim().toLowerCase()).filter(Boolean))];
+  const validRoles = await uiService.roleKeys(tenantId);
+  if (!roles.length || roles.some((r) => !validRoles.includes(r))) throw bad('Choose at least one valid role', 'validation');
+  const name = String(raw.name || '').trim();
+  if (name.length < 2 || name.length > 120) throw bad('Name must be 2-120 characters', 'validation');
+  const regId = String(raw.regId || '').trim().toUpperCase();
+  if (!partial && !REG.test(regId)) throw bad('ID must be 4-24 letters, digits, - or _', 'validation');
+  const depts = await User.departments(tenantId);
+  const byCode = new Map(depts.map((d) => [d.code, d.id]));
+  let departmentIds = Array.isArray(raw.departmentIds) ? raw.departmentIds.map(Number) : String(raw.departments || '').split(/[,|;\s]+/).filter(Boolean).map((c) => byCode.get(c.toUpperCase()));
+  departmentIds = [...new Set(departmentIds)];
+  if (!departmentIds.length || departmentIds.some((d) => !depts.some((x) => x.id === d))) throw bad('Choose at least one valid department', 'validation');
+  const year = raw.year === '' || raw.year == null ? null : Number(raw.year);
+  if (year !== null && !(Number.isInteger(year) && year >= 1 && year <= 4)) throw bad('Year must be 1-4', 'validation');
+  const email = raw.email ? String(raw.email).trim() : '';
+  if (email && (!EMAIL.test(email) || email.length > 160)) throw bad('Invalid email address', 'validation');
+  const phone = raw.phone ? String(raw.phone).trim() : '';
+  if (phone && !PHONE.test(phone)) throw bad('Phone must be a 10-digit Indian mobile number', 'validation');
+  return { regId, name, roles, departmentIds, year, email, phone };
+}
+
+async function list(actor, q) {
+  assertCanView(actor);
+  const scope = await scopeOf(actor);
+  let deptId = q.deptId ? Number(q.deptId) : null;
+  if (deptId && scope && !scope.includes(deptId)) throw forbidden('That department is outside your assigned departments', 'dept_out_of_scope');
+  const num = (v) => (v === undefined || v === '' ? null : Number(v));
+  const ok = MANAGES[actor.role];
+  const out = await User.list(actor.tenantId, {
+    deptScope: scope, onlyRoles: Array.isArray(ok) && actor.role === 'hod' ? ok : null, deptId, role: (await uiService.roleKeys(actor.tenantId)).includes(q.role) ? q.role : null, year: num(q.year),
+    attMin: num(q.attMin), attMax: num(q.attMax), marksMin: num(q.marksMin), marksMax: num(q.marksMax), q: q.q ? String(q.q).trim().slice(0, 60) : null, active: q.active === undefined || q.active === '' ? null : q.active === 'true',
+    limit: q.limit, offset: q.offset,
+  });
+  const can = (roles) => ok === '*' || (Array.isArray(ok) && roles.every((r) => ok.includes(r)));
+  return { ...out, rows: out.rows.map((r) => ({ ...r, canManage: can(r.roles) })) };
+}
+
+// A target is manageable when every role they hold is manageable by the actor and (for HODs) they share a department.
+async function loadManageable(actor, id) {
+  assertCanManage(actor);
+  const target = await User.byId(actor.tenantId, id);
+  if (!target) throw notFound('User not found');
+  assertRolesAllowed(actor, target.roles);
+  assertDeptsAllowed(null, []); // placeholder keeps the order of checks explicit
+  const scope = await scopeOf(actor);
+  if (scope && !target.departmentIds.some((d) => scope.includes(d))) throw forbidden('That user is outside your departments', 'dept_out_of_scope');
+  return { target, scope };
+}
+
+async function create(actor, raw) {
+  assertCanManage(actor);
+  const d = await cleanInput(actor.tenantId, raw);
+  assertRolesAllowed(actor, d.roles);
+  assertDeptsAllowed(await scopeOf(actor), d.departmentIds);
+  if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict(`ID ${d.regId} already exists`, 'duplicate');
+  const pw = raw.password ? String(raw.password) : DEFAULT_PASSWORD;
+  if (pw.length < 8) throw bad('Password must be at least 8 characters', 'validation');
+  const id = await User.create(actor.tenantId, { ...d, passwordHash: await password.hash(pw), mustChange: !raw.password }); // the default password must be replaced at first sign-in
+  return { user: await User.byId(actor.tenantId, id), temporaryPassword: raw.password ? undefined : pw };
+}
+
+async function update(actor, id, raw) {
+  const { target, scope } = await loadManageable(actor, id);
+  const d = await cleanInput(actor.tenantId, { ...raw, regId: target.regId }, { partial: true });
+  assertRolesAllowed(actor, d.roles);
+  assertDeptsAllowed(scope, d.departmentIds);
+  if (id === actor.id && !d.roles.includes(actor.role)) throw bad('You cannot remove your own active role', 'validation');
+  await User.update(actor.tenantId, id, { ...d, email: d.email || target.email, phone: d.phone || target.phone });
+  return { user: await User.byId(actor.tenantId, id) };
+}
+
+async function setActive(actor, id, on) {
+  if (id === actor.id && !on) throw bad('You cannot deactivate your own account', 'validation');
+  await loadManageable(actor, id);
+  await User.setActive(actor.tenantId, id, on);
+  await revocation.revoke(id, { block: !on }); // a deactivated account loses its open sessions at once; reactivation requires a fresh sign-in
+  return { active: on };
+}
+
+// Deleting is permanent: the person, their progress, attempts, certificates and the messages they sent go. Subjects they taught become unassigned.
+// Deactivating (setActive) is the reversible alternative.
+async function remove(actor, id) {
+  if (id === actor.id) throw bad('You cannot delete your own account', 'validation');
+  const { target } = await loadManageable(actor, id);
+  if (target.roles.includes('admin')) {
+    const admins = Number((await db.one("SELECT COUNT(*) AS n FROM user_roles WHERE role = 'admin' AND user_id IN (SELECT id FROM students WHERE tenant_id = ?)", [actor.tenantId])).n);
+    if (admins <= 1) throw bad('This is the last administrator, so it cannot be deleted', 'validation');
+  }
+  await revocation.revoke(id, { block: true }); // the row outlives the account, so a token that is still around keeps being refused
+  const files = await User.remove(actor.tenantId, id, actor.id);
+  await Promise.all(files.map((f) => fsp.rm(path.join(env.storageDir, f), { force: true }).catch(() => {})));
+  return { deleted: true };
+}
+
+async function resetPassword(actor, id) {
+  await loadManageable(actor, id);
+  const pw = DEFAULT_PASSWORD;
+  await User.setPassword(actor.tenantId, id, await password.hash(pw), true);
+  await revocation.revoke(id);
+  return { temporaryPassword: pw };
+}
+
+// Bulk provisioning from a parsed CSV/Excel sheet. Rows are validated individually; good rows are created, bad rows reported.
+async function bulk(actor, rows) {
+  assertCanManage(actor);
+  if (!Array.isArray(rows) || !rows.length || rows.length > 2000) throw bad('Send between 1 and 2000 rows', 'validation');
+  const scope = await scopeOf(actor);
+  const created = [], errors = [], seen = new Set();
+  const defaultHash = await password.hash(DEFAULT_PASSWORD); // one hash for the whole sheet: every new account starts with the same password
+  // hash with limited concurrency: scrypt runs on the libuv thread pool
+  const queue = rows.map((raw, i) => ({ raw, i }));
+  const worker = async () => {
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      const { raw, i } = item;
+      try {
+        const d = await cleanInput(actor.tenantId, raw);
+        assertRolesAllowed(actor, d.roles); assertDeptsAllowed(scope, d.departmentIds);
+        if (seen.has(d.regId)) throw conflict('Duplicate ID inside the file', 'duplicate');
+        seen.add(d.regId);
+        if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict('ID already exists', 'duplicate');
+        const pw = DEFAULT_PASSWORD;
+        const nid = await User.create(actor.tenantId, { ...d, passwordHash: defaultHash, mustChange: true });
+        created.push({ row: i + 2, regId: d.regId, name: d.name, temporaryPassword: pw });
+      } catch (e) { errors.push({ row: i + 2, regId: String(raw.regId || '').toUpperCase(), message: e.message }); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  created.sort((a, b) => a.row - b.row); errors.sort((a, b) => a.row - b.row);
+  return { created, errors };
+}
+
+module.exports = { list, create, update, setActive, remove, resetPassword, bulk, MANAGES };

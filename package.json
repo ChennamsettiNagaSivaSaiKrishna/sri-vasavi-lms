@@ -1,0 +1,15 @@
+{
+  "name": "veda-academy",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Veda Academy institutional LMS — React client + Express/MySQL API",
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "db:migrate": "npm run migrate -w server",
+    "db:seed": "npm run seed -w server",
+    "build": "npm run build -w client",
+    "start": "npm start -w server"
+  }
+}

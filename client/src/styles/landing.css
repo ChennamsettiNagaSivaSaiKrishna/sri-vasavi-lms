@@ -1,0 +1,154 @@
+/* Landing page: a full-bleed campus photo hero (depth layers, mouse parallax, scroll walk-in) on top of the app's own clay / glass /
+   neumorphic components. Page-level parallax is driven by --p (scroll 0..1); the hero is driven from Landing.jsx. */
+.lp-root { position: relative; min-height: 100vh; background: var(--bg); color: var(--ink); overflow-x: hidden; overflow-x: clip; --p: 0; }
+.lp-back { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.lp-grid { position: absolute; inset: -10% -5%; opacity: .5; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 64px 64px;
+  transform: translate3d(0, calc(var(--p) * -160px), 0); mask-image: radial-gradient(ellipse at 50% 30%, #000 10%, transparent 72%); -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 10%, transparent 72%); }
+.lp-blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; }
+.lp-blob.b1 { width: 52vmax; height: 52vmax; left: -16vmax; top: -22vmax; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 45%, transparent), transparent 65%); transform: translate3d(0, calc(var(--p) * 180px), 0); }
+.lp-blob.b2 { width: 44vmax; height: 44vmax; right: -14vmax; top: 30vh; background: radial-gradient(circle, rgba(232, 150, 58, .35), transparent 65%); transform: translate3d(0, calc(var(--p) * -220px), 0); }
+:root[data-theme='dark'] .lp-blob { opacity: .32; }
+
+.lp-glass { background: color-mix(in srgb, var(--surface) 72%, transparent); backdrop-filter: blur(20px) saturate(1.2); -webkit-backdrop-filter: blur(20px) saturate(1.2); border: 1px solid var(--line); }
+.lp-wrap { position: relative; z-index: 2; max-width: 1200px; margin: 0 auto; padding-left: clamp(16px, 4vw, 40px); padding-right: clamp(16px, 4vw, 40px); }
+.lp-section { padding-top: clamp(56px, 9vw, 110px); padding-bottom: clamp(56px, 9vw, 110px); }
+.lp-h2 { font-family: var(--display); font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.12; margin: 8px 0 12px; letter-spacing: -.01em; }
+.lp-lead { max-width: 62ch; color: var(--muted); font-size: clamp(1rem, 1.4vw, 1.12rem); }
+.lp-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; font-size: .74rem; font-weight: 700; letter-spacing: .04em; color: var(--ink-2); background: var(--surface-2); box-shadow: var(--press); max-width: 100%; }
+.lp-badge i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(47, 179, 109, .2); }
+.lp-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+
+/* reveal on scroll */
+.rv { opacity: 0; transform: translateY(22px); transition: opacity .7s cubic-bezier(.2,.8,.2,1), transform .7s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--i, 0) * 70ms); }
+.rv.in { opacity: 1; transform: none; }
+
+/* ================= hero: photo depth layers ================= */
+.ht { position: relative; z-index: 1; height: 330vh; height: 330svh; }
+.ht-stick { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0e0c24; }
+.ht-stack { position: absolute; inset: 0; overflow: hidden; background: #8fb3dc url(data:image/webp;base64,UklGRlgDAABXRUJQVlA4IEwDAABQDwCdASpAACQAPrVKnkqnJCKhsBqoAOAWiWoAsR+Oi0hivAnoHPlWT5Xc2KNoyzNZVjnxxkrIGqeR8kQUb8boMO1OjW2o2cy/8tnItebcbIHqfaepmisJ8+ibFYM2ngCmJCpZwi2GCqxY23Vc7Ey714m73J6uLTVbM5O7Va5LmAL6AAD+7Jmh0Rgrbdsz+YDdTLC4EsWOStMKCrESwUdwlgG7CkRcDtXe2fKTBjORU4GlGMJ6eenGPf4g1WEtGEDJ/uJgJ5qDf3aPx+qglltYxuD/LZHuzP7WW7HrJsEogl0kl+tHOsLpqWTyt+okoO6yXoRn0CpzaIwCjPET/nSLdWNJ1xcV1KeAwRqyvqxP/dXXPD2ucpGilNKDH7q/73yiWI7SpYyXxEjFZKQqqMhwWXk7ylnahocCyirHaRkV4KXAQfxciKBwypB4lawuvaHhPYGBdUy11DjrKhzKPhvurrA3Ov2KmXsIUcdK+ZSLQMudPMrsvz+0o0eE+bAttI37Xne+nEuDlC3o4+GuiDW5sKeGSvq3MdtMfB0fqlCDaTcfKC7jrP77SeVjlVFfvrZ85oxrviSBkQO1kRkM1AdYyhHjDPKLm5CJnmb0KmQce7T5w/9pGFC2Nd2LVczFo2A9Ac6xBxxu4d+uzIZWkbjIOv9mv9+hLPbB/FeZCYJ5EH7YUij1Zqk1hGJdCtx8pWcYD8NkPTLwbAmqVLy/miJmqqHqJwEZIWWYT1+7xfgMmKXfp+Hm+0hxRPpH/Tg+m4hZNF/sZr3R0U/WGPNhgCWk6V0sApuyROClxprVHkvMdkifccOFu9Bk5wRMuNbY6BehEwjfQaOHhtyEupv5CjVwCbWnZTV3AkQAgjlgGnBkMStldnHKZLNkCtY8ZKE9l3Tr1bvqZGmc3OhDe/x73yY2SLNE+tyCeOnZIu6+NgWj6+kKTXNd9k9UIGv+Ukx1WdTxyqIFAJGMI0xAcNvTwheYXGtgxxow7z/Q4HGXV8EOjgEIp6rYZ2y2q9xnGqarfx9TAOWiHF2gJ3QdxR+YmAwATsa3TujuItWm9Qa9WJdrF7L/PwaLPCopwO5Xnn8UotaWVdE2gJtj4gbqr/o8ElkIpl/YrGxwKaQgAAAA) 50% 80% / cover no-repeat; }
+.ht:not(.ready) .ht-sky, .ht:not(.ready) .ht-sun { visibility: hidden; }
+.ht-sky, .ht-sun { transition: visibility 0s; }
+.ht-sky { position: absolute; left: -12%; right: -12%; top: -30%; bottom: -12%; background: linear-gradient(180deg, #4f8bcc 0%, #a9cdf0 52%, #f6ead2 80%); will-change: transform; }
+.ht-stars { position: absolute; inset: 0; opacity: 0; background-image: radial-gradient(1.4px 1.4px at 12% 24%, #fff, transparent), radial-gradient(1.2px 1.2px at 30% 38%, #fff, transparent), radial-gradient(1.6px 1.6px at 55% 20%, #fff, transparent), radial-gradient(1.2px 1.2px at 72% 34%, #fff, transparent), radial-gradient(1.4px 1.4px at 88% 22%, #fff, transparent), radial-gradient(1px 1px at 42% 16%, #fff, transparent), radial-gradient(1px 1px at 64% 40%, #fff, transparent), radial-gradient(1.2px 1.2px at 20% 46%, #fff, transparent); }
+.ht-sun { position: absolute; left: 68%; top: 6%; width: 320px; height: 320px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 247, 218, .95), rgba(255, 240, 200, 0) 68%); will-change: transform; }
+.ht-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 80%; will-change: transform; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.ht-tint { position: absolute; inset: 0; background: #1d2a5a; mix-blend-mode: multiply; opacity: 0; pointer-events: none; }
+/* darkens the (still sharp) photo behind the welcome card; opacity is driven from Landing.jsx */
+.ht-scrim { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(20, 16, 43, .35), rgba(20, 16, 43, .78)); }
+.ht-stack { z-index: 2; }
+.ht-motes { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.ht-motes i { position: absolute; border-radius: 50%; background: rgba(255, 248, 225, .85); box-shadow: 0 0 8px 2px rgba(255, 236, 190, .55); will-change: transform; animation: htbob 7s ease-in-out infinite; }
+@keyframes htbob { 50% { margin-top: -14px; opacity: .45; } }
+.ht-vig { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(8, 6, 28, .45)), linear-gradient(180deg, rgba(10, 10, 30, .34), rgba(10, 10, 30, 0) 22%); }
+/* night (dark theme): same photo, graded down, with stars and a night sky */
+.ht[data-dark='1'] .ht-sky { background: linear-gradient(180deg, #050816 0%, #141b3a 55%, #3a3050 84%); }
+.ht[data-dark='1'] .ht-stars { opacity: 1; } .ht[data-dark='1'] .ht-sun { opacity: 0; }
+.ht[data-dark='1'] .ht-img { filter: brightness(.52) saturate(.85) contrast(1.06); } .ht[data-dark='1'] .ht-tint { opacity: .55; }
+
+/* hero content: glass panels that use the same tokens and shadows as the app's cards */
+/* "SRI VASAVI" lives BEHIND the building: it sits in the stack between the sky and the building layer, so the roof and dome cover it, and it
+   rises into view as the page is scrolled. .ht-word is laid exactly over the photo from JS (same cover maths) and shares the building's parallax. */
+.ht-word { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+.ht-word-in { position: absolute; left: 50%; transform: translateX(-50%); display: flex; white-space: nowrap; font-family: var(--display); font-weight: 700; letter-spacing: .015em; line-height: 1; }
+.ht-word-in span { display: inline-block; color: #fff; will-change: transform, opacity; opacity: 0; filter: drop-shadow(0 2px 0 rgba(28, 52, 120, .38)) drop-shadow(0 8px 22px rgba(20, 40, 100, .45)); }
+.ht-word-in .sp { width: .32em; }
+.ht-welcome { position: absolute; z-index: 9; left: 50%; top: 50%; width: min(92%, 600px); padding: clamp(22px, 4vw, 38px); text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, .55); }
+/* open type: no card, big white serif straight on the dimmed photo and plain flat buttons */
+.ht-welcome h2 { font-family: var(--display); font-weight: 600; font-size: clamp(2.2rem, 6vw, 4.2rem); line-height: 1.06; margin: 10px 0 18px; }
+.ht-welcome .eyebrow { color: #ffd9a0; letter-spacing: .16em; }
+.ht-welcome .btn { text-shadow: none; box-shadow: none; }
+.ht-welcome .btn-primary { background: #fff; color: #231d3d; }
+.ht-welcome .btn:not(.btn-primary) { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .55); }
+.ht-welcome .btn:not(.btn-primary):hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
+.ht-hint { position: absolute; z-index: 9; right: clamp(12px, 3vw, 28px); top: 88px; display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; font-size: .78rem; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }
+.ht-hint .ic { width: 14px; height: 14px; color: #ffd9a0; }
+/* top bar over the hero photo: bare, white text, hairline underneath; reverts to the glass pill when the hero has scrolled away (data-hero is set from Landing.jsx) */
+.lp-bar { transition: background .3s, border-color .3s, border-radius .3s, box-shadow .3s; }
+.lp-root[data-hero='1'] .lp-bar { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; border-color: transparent; border-bottom-color: rgba(255, 255, 255, .24); border-radius: 0; text-shadow: 0 1px 12px rgba(0, 0, 0, .5); }
+.lp-root[data-hero='1'] .lp-bar .lp-brand, .lp-root[data-hero='1'] .lp-bar nav button { color: #fff; }
+.ht-hint-touch { display: none; }
+@media (hover: none) { .ht-hint-fine { display: none; } .ht-hint-touch { display: inline; } }
+.ht-cue { position: absolute; z-index: 9; left: 50%; bottom: 20px; transform: translateX(-50%); color: #fff; font: 700 .7rem var(--sans); letter-spacing: .16em; text-transform: uppercase; text-align: center; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); pointer-events: none; }
+.ht-cue b { display: block; width: 16px; height: 16px; margin: 6px auto 0; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(45deg); animation: htnudge 1.6s infinite; }
+@keyframes htnudge { 50% { transform: translateY(6px) rotate(45deg); } }
+.ht-prog { position: absolute; z-index: 9; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, .2); } .ht-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-from), var(--gold)); }
+
+/* ================= stats (clay) ================= */
+.lp-stats-wrap { margin-top: clamp(-84px, -7vw, -44px); z-index: 4; }
+.lp-stats2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.lp-stat { padding: 20px 22px; display: grid; gap: 2px; border-radius: 22px; }
+.lp-stat b { font-family: var(--display); font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: 1.1; }
+.lp-stat span { font-size: .84rem; color: var(--muted); }
+
+/* ================= departments (clay cards with photo thumbnails) ================= */
+.lp-grid-cards { display: grid; gap: 16px; margin-top: 30px; }
+.lp-grid-cards.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lp-tile { border-radius: 22px; padding: 22px; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d; transition: transform .18s ease-out, box-shadow .2s, border-color .2s; }
+.lp-tile:hover { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px); box-shadow: var(--clay-shadow); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.rv.lp-tile.in { transition: transform .18s ease-out, opacity .7s; }
+.lp-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px; color: #fff; background: linear-gradient(150deg, var(--accent-from), var(--accent-to)); box-shadow: 0 10px 20px -6px rgba(var(--accent-dark-rgb), .5); transform: translateZ(26px); }
+.lp-ico .ic { width: 22px; height: 22px; }
+.lp-tile h3 { font-size: 1.05rem; margin-bottom: 6px; }
+.lp-tile p { color: var(--muted); font-size: .92rem; margin: 0; }
+.lp-code { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; color: var(--accent); font-weight: 700; }
+.lp-dept { padding: 12px 12px 20px; }
+.lp-dept .lp-code, .lp-dept h3, .lp-dept p { padding: 0 8px; display: block; }
+.lp-thumb { position: relative; height: 150px; border-radius: 16px; box-shadow: var(--press); margin-bottom: 34px; background-image: url(/assets/campus/photo-2560.webp); background-repeat: no-repeat; background-color: var(--surface-2); }
+.lp-thumb .lp-ico { position: absolute; left: 14px; bottom: -26px; margin: 0; width: 48px; height: 48px; }
+.t-door { background-size: 300%; background-position: 50% 52%; } .t-left { background-size: 360%; background-position: 0% 44%; } .t-lamp { background-size: 420%; background-position: 86% 62%; } .t-dome { background-size: 320%; background-position: 50% 8%; }
+.t-stairs { background-size: 380%; background-position: 50% 64%; } .t-palm { background-size: 360%; background-position: 98% 38%; } .t-statue { background-size: 520%; background-position: 50% 62%; } .t-flow { background-size: 340%; background-position: 56% 96%; }
+
+/* ================= platform: sticky heading beside glass tiles ================= */
+.lp-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+.lp-split-l { position: sticky; top: 104px; }
+.lp-feats { display: grid; gap: 16px; }
+.lp-feats .lp-tile { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: start; }
+.lp-feats .lp-ico { grid-row: span 2; margin: 0; }
+
+/* ================= portals: neumorphic segmented control + clay panel ================= */
+.lp-seg { max-width: 100%; margin: 26px 0 18px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; } .lp-seg::-webkit-scrollbar { display: none; } .lp-seg button { flex: none; min-height: 44px; }
+.lp-portal { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; border-radius: 26px; padding: clamp(20px, 3vw, 34px); }
+.lp-portal ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.lp-portal li { display: flex; gap: 10px; align-items: flex-start; }
+.lp-portal li .ic { color: var(--green); margin-top: 3px; flex: none; }
+
+/* ================= closing band with the photo behind ================= */
+.lp-band { position: relative; overflow: hidden; border-radius: 30px; text-align: center; color: #fff; padding: clamp(48px, 8vw, 96px) 24px; background: #241a5c; box-shadow: 0 30px 60px -24px rgba(var(--accent-dark-rgb), .6), var(--clay-shadow-sm); }
+.lp-ctabg { position: absolute; left: 0; right: 0; top: -25%; bottom: -25%; background: url(/assets/campus/photo-2560.webp) 50% 62% / cover no-repeat; will-change: transform; }
+.lp-band::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(var(--accent-dark-rgb), .84), rgba(20, 16, 50, .6)); }
+.lp-band-in { position: relative; z-index: 2; }
+.lp-band h2 { font-family: var(--display); font-size: clamp(1.6rem, 3.4vw, 2.6rem); margin: 0 0 10px; }
+.lp-footer { position: relative; z-index: 2; border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: .88rem; color: var(--muted); }
+
+/* ================= responsive ================= */
+@media (max-width: 1023px) {
+  .lp-grid-cards.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lp-split { grid-template-columns: 1fr; } .lp-split-l { position: static; }
+  .lp-portal { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  .ht { height: 270vh; height: 270svh; }
+  .ht-img { object-position: 50% 74%; }
+  .ht-hint { top: 78px; font-size: .72rem; padding: 6px 12px; } .ht-cue { display: none; }
+}
+@media (max-width: 600px) {
+  .lp-stats2 { gap: 12px; } .lp-stats2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lp-stat { padding: 16px 16px 14px; }
+  .lp-grid-cards.g4 { grid-template-columns: 1fr; } .lp-tile { padding: 18px; } .lp-dept { padding: 10px 10px 18px; }
+  .lp-feats .lp-tile { grid-template-columns: 1fr; } .lp-feats .lp-ico { grid-row: auto; margin-bottom: 12px; }
+}
+@media (max-width: 400px) { .lp-login span { display: none; } .lp-login { padding-left: 14px; padding-right: 14px; } }
+@media (max-width: 340px) { .lp-brand { font-size: .92rem; } }
+@media (prefers-reduced-motion: reduce) {
+  .ht { height: auto; } .ht-stick { position: relative; height: min(100svh, 780px); } .ht-motes, .ht-cue, .ht-hint { display: none; }
+  .rv { opacity: 1; transform: none; transition: none; } .lp-tile, .lp-tile:hover { transform: none; } .lp-grid, .lp-blob { transform: none !important; }
+}
+
+/* Sign-in */
+.lg-wrap { position: relative; min-height: 100vh; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: var(--bg); overflow: hidden; --p: .2; }
+.lg-card { position: relative; z-index: 2; width: min(940px, 100%); display: grid; grid-template-columns: 1.05fr 1fr; border-radius: 28px; overflow: hidden; box-shadow: 0 40px 80px -30px rgba(30, 20, 70, .4); }
+.lg-art { position: relative; padding: clamp(26px, 4vw, 44px); color: #fff; background: linear-gradient(150deg, var(--accent-from), var(--accent-to)); display: grid; align-content: space-between; gap: 24px; min-height: 420px; overflow: hidden; }
+.lg-art::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 15% 10%, rgba(255, 255, 255, .28), transparent 45%), repeating-radial-gradient(circle at 105% 105%, rgba(255, 255, 255, .09) 0 1px, transparent 1px 34px); }
+.lg-art > * { position: relative; }
+.lg-form { padding: clamp(24px, 5vw, 48px); display: grid; gap: 14px; align-content: center; }
+@media (max-width: 760px) { .lg-card { grid-template-columns: 1fr; border-radius: 22px; } .lg-art { min-height: 0; padding: 24px; } .lg-art .lg-hide-sm { display: none; } }
+

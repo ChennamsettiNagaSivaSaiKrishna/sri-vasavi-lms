@@ -1,0 +1,24 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: veda_academy, MYSQL_USER: veda, MYSQL_PASSWORD: veda }
+    command: ["--max-connections=600", "--innodb-buffer-pool-size=1G"]
+    volumes: [dbdata:/var/lib/mysql]
+  redis:
+    image: redis:7-alpine
+  api:
+    build: .
+    environment:
+      PORT: 4000
+      DB_HOST: mysql
+      DB_USER: veda
+      DB_PASSWORD: veda
+      DB_NAME: veda_academy
+      DB_POOL_SIZE: 40
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: change-me-in-real-deployments
+      CLIENT_ORIGIN: http://localhost:4000
+    depends_on: [mysql, redis]
+    ports: ["4000:4000"]
+volumes:
+  dbdata:

@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import { api, uploadRaw } from '../api/client.js';
+import { useUI } from '../context/UIContext.jsx';
+import { fmt } from '../utils/format.js';
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const statusOf = (s) => (s.flag ? 'flagged' : s.ans != null ? 'answered' : s.seen ? 'visited' : 'unvisited');
+
+// ---- camera helpers -------------------------------------------------------------------------------------------------
+function useCamera() {
+  const streams = useRef([]);
+  const start = useCallback(async (videoEl) => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: false });
+      streams.current.push(s);
+      if (videoEl) videoEl.srcObject = s;
+      return true;
+    } catch { return false; }
+  }, []);
+  const stop = useCallback(() => { streams.current.forEach((s) => s.getTracks().forEach((t) => t.stop())); streams.current = []; }, []);
+  useEffect(() => stop, [stop]);
+  return { start, stop };
+}
+
+// ---- preflight --------------------------------------------------------------------------------------------------------
+function Preflight({ test, questionCount, onBegin }) {
+  const { start, stop } = useCamera();
+  const vid = useRef(null);
+  const [camOk, setCamOk] = useState(null);
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => { document.body.classList.add('exam-mode'); start(vid.current).then(setCamOk); }, [start]);
+
+  const begin = async () => {
+    setBusy(true);
+    stop();
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    await onBegin(!!camOk);
+    setBusy(false);
+  };
+
+  return (
+    <div className="page exam-pre">
+      <Link className="back" to="/tests"><Icon name="arrowL" /> Back to tests</Link>
+      <div className="pre-grid">
+        <section className="clay pad">
+          <span className="eyebrow">Proctored examination</span>
+          <h1 className="display">{test.title}</h1>
+          <p className="muted">{test.course} · {questionCount} questions · {fmt(test.durationSec)} · {test.marks} marks</p>
+          <ul className="rules">
+            <li><Icon name="shield" /> Your webcam stays on. A presence check runs every few seconds.</li>
+            <li><Icon name="alert" /> Leaving this tab or window is a violation. <b>3 violations auto-submit</b> the exam.</li>
+            <li><Icon name="lock" /> Submit stays locked for the first <b>{fmt(test.minSubmitSec)}</b> (faculty threshold).</li>
+            <li><Icon name="sparkles" /> Questions and options are shuffled for you. Answers auto-save as you go.</li>
+          </ul>
+          <label className="check"><input type="checkbox" id="agree" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the examination code of conduct.</label>
+          <div className="row gap"><button className="btn btn-primary btn-lg" id="begin" disabled={!agree || busy} title={camOk ? '' : 'Camera is blocked — proceeding will be logged'} onClick={begin}><Icon name="play" /> Begin exam</button></div>
+        </section>
+        <section className="clay pad cam-check">
+          <h3>System check</h3>
+          <div className="cam-box"><video ref={vid} autoPlay muted playsInline /><span className="cam-msg">{camOk === null ? 'Requesting camera…' : camOk ? '' : 'Camera unavailable — allow camera access to continue'}</span></div>
+          <ul className="checks"><li id="ck-cam"><Icon name="camera" /> Camera <b className={camOk ? 'ok' : camOk === false ? 'bad' : ''}>{camOk === null ? 'pending' : camOk ? 'connected' : 'blocked'}</b></li>
+            <li><Icon name="zap" /> Connection <b className="ok">stable</b></li><li><Icon name="save" /> Auto-save <b className="ok">ready</b></li></ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// ---- the exam itself --------------------------------------------------------------------------------------------------
+function Run({ attempt, test, onFinished }) {
+  const { toast, modal, closeAllModals } = useUI();
+  const { start: startCam, stop: stopCam } = useCamera();
+  const { paper, bank, maxViolations } = attempt;
+
+  const [S, setS] = useState({ state: attempt.state, cur: attempt.cur, violations: attempt.violations });
+  const latest = useRef(S); latest.current = S;
+  const [filter, setFilter] = useState('all');
+  const [now, setNow] = useState(() => attempt.serverNow);
+  const [save, setSave] = useState({ phase: 'saved', at: null });
+  const [face, setFace] = useState({ kind: '', text: 'starting…' });
+  const [camOff, setCamOff] = useState(false);
+  const clock = useRef({ offset: attempt.serverNow - Date.now() });
+  const finishing = useRef(false);
+  const saveT = useRef(0);
+  const hudVid = useRef(null);
+  const qcur = useRef(null);
+  const lastViol = useRef(0);
+  const snaps = useRef({ n: 0, at: 0 });
+
+  // Proctoring photo: on an anomaly, send a small JPEG of the camera to the server (max 3 per attempt, at least 8 s apart).
+  const snap = useCallback((reason) => {
+    const v = hudVid.current, s = snaps.current;
+    if (!v || !v.videoWidth || s.n >= 3 || Date.now() - s.at < 8000 || finishing.current) return;
+    s.at = Date.now();
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
+    cv.getContext('2d').drawImage(v, 0, 0, 320, 240);
+    cv.toBlob((blob) => {
+      if (!blob) return;
+      uploadRaw('POST', `/attempts/${attempt.id}/captures`, blob, 'image/jpeg', { 'X-Reason': reason }).then((r) => { if (r.stored) s.n = r.n; else s.n = 3; }).catch(() => { s.at = 0; });
+    }, 'image/jpeg', 0.6);
+  }, [attempt.id]);
+
+  const endsAt = test.closesAt ? Math.min(attempt.startedAt + test.durationSec * 1000, Number(test.closesAt)) : attempt.startedAt + test.durationSec * 1000;
+  const left = Math.max(0, endsAt - now);
+  const elapsed = (now - attempt.startedAt) / 1000;
+  const lockLeft = test.minSubmitSec - elapsed;
+
+  useEffect(() => { document.body.classList.add('exam-mode'); return () => document.body.classList.remove('exam-mode'); }, []);
+
+  // ---- autosave (debounced; always sends the latest answers) ----
+  const flush = useCallback(async () => {
+    clearTimeout(saveT.current);
+    if (finishing.current) return;
+    setSave((s) => ({ ...s, phase: 'saving' }));
+    try {
+      const r = await api.put(`/attempts/${attempt.id}`, { state: latest.current.state, cur: latest.current.cur });
+      if (r.submitted) { finishing.current = true; onFinished(r.result); return; }
+      setSave({ phase: 'saved', at: new Date() });
+    } catch (e) {
+      if (e.status === 409) { finishing.current = true; onFinished(null); return; }
+      setSave((s) => ({ ...s, phase: 'error' }));
+      saveT.current = setTimeout(flush, 4000); // keep retrying while offline
+    }
+  }, [attempt.id, onFinished]);
+  const scheduleSave = useCallback(() => { setSave((s) => ({ ...s, phase: 'saving' })); clearTimeout(saveT.current); saveT.current = setTimeout(flush, 500); }, [flush]);
+  const update = useCallback((fn) => { setS((prev) => fn(prev)); scheduleSave(); }, [scheduleSave]);
+  useEffect(() => () => { clearTimeout(saveT.current); }, []);
+
+  const mutate = (i, patch) => update((p) => ({ ...p, state: p.state.map((s, k) => (k === i ? { ...s, ...patch } : s)) }));
+
+  // ---- submit / auto-submit ----
+  const finish = useCallback(async () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    clearTimeout(saveT.current);
+    try {
+      const r = await api.post(`/attempts/${attempt.id}/submit`, { state: latest.current.state });
+      closeAllModals(); stopCam();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      onFinished(r.result);
+    } catch (e) {
+      finishing.current = false;
+      toast(e.message, 'warn');
+    }
+  }, [attempt.id, closeAllModals, onFinished, stopCam, toast]);
+
+  // ---- timer ----
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now() + clock.current.offset), 250);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => { if (left <= 0) finish(); }, [left, finish]);
+
+  // ---- tab-switch violations (blur and visibilitychange fire together, so de-duplicate locally; the server de-duplicates too) ----
+  useEffect(() => {
+    const violation = async (why) => {
+      if (finishing.current || Date.now() - lastViol.current < 1500) return;
+      lastViol.current = Date.now();
+      snap('Left the exam window');
+      try {
+        const r = await api.post(`/attempts/${attempt.id}/violations`, { why });
+        setS((p) => ({ ...p, violations: r.violations }));
+        if (r.submitted) { finishing.current = true; closeAllModals(); stopCam(); onFinished(r.result); return; }
+        const more = maxViolations - r.violations;
+        modal({
+          title: <><Icon name="alert" /> Violation {r.violations}/{maxViolations} recorded</>, tone: 'danger',
+          body: <><p>You left the exam window ({why}). This has been logged and reported to your invigilator.</p><p><b>{more}</b> more violation{more === 1 ? '' : 's'} will auto-submit your exam.</p></>,
+          actions: [{ label: 'Return to exam', cls: 'btn-primary', onClick: (c) => c() }],
+        });
+      } catch { /* offline: the next blur is recorded once the connection returns */ }
+    };
+    const onVis = () => { if (document.hidden) violation('tab switched'); };
+    const onBlur = () => violation('window lost focus');
+    document.addEventListener('visibilitychange', onVis); window.addEventListener('blur', onBlur);
+    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('blur', onBlur); };
+  }, [attempt.id, closeAllModals, maxViolations, modal, onFinished, stopCam]);
+
+  // ---- proctoring HUD: camera + presence check ----
+  useEffect(() => {
+    let fi = 0, t0 = 0, alive = true;
+    startCam(hudVid.current).then((ok) => {
+      if (!alive) return;
+      setCamOff(!ok);
+      if (!ok) { setFace({ kind: 'bad', text: 'Camera blocked' }); return; }
+      const detector = 'FaceDetector' in window ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }) : null;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const cx = cv.getContext('2d', { willReadFrequently: true });
+      const verdict = (kind, text) => { setFace({ kind, text }); if (kind === 'bad') snap(text); };
+      const check = async () => {
+        const v = hudVid.current;
+        if (!v || !v.videoWidth) return;
+        try {
+          if (detector) {
+            const faces = await detector.detect(v);
+            if (faces.length === 1) verdict('ok', 'Face verified'); else if (faces.length > 1) verdict('bad', 'Multiple faces'); else verdict('bad', 'No face detected');
+            return;
+          }
+        } catch { /* fall through to the heuristic */ }
+        // Fallback presence heuristic: a covered or dark lens has low brightness and almost no variance.
+        cx.drawImage(v, 0, 0, 64, 48);
+        const d = cx.getImageData(0, 0, 64, 48).data; let sum = 0, sq = 0; const n = d.length / 4;
+        for (let k = 0; k < d.length; k += 4) { const l = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]; sum += l; sq += l * l; }
+        const mean = sum / n, sd = Math.sqrt(sq / n - mean * mean);
+        if (mean < 28 || sd < 9) verdict('bad', 'Camera obstructed'); else verdict('ok', 'Presence verified');
+      };
+      fi = setInterval(check, 2000); t0 = setTimeout(check, 800);
+    });
+    return () => { alive = false; clearInterval(fi); clearTimeout(t0); stopCam(); };
+  }, [startCam, stopCam]);
+
+  // ---- navigation ----
+  const counts = useMemo(() => {
+    const c = { all: S.state.length, answered: 0, flagged: 0, visited: 0, unvisited: 0 };
+    S.state.forEach((s) => { c[statusOf(s)]++; });
+    return c;
+  }, [S.state]);
+  const matches = (i) => filter === 'all' || statusOf(S.state[i]) === filter;
+  const go = useCallback((i) => {
+    if (i < 0 || i >= latest.current.state.length) return;
+    update((p) => ({ ...p, cur: i, state: p.state.map((s, k) => (k === i ? { ...s, seen: true } : s)) }));
+  }, [update]);
+  const step = (dir) => {
+    for (let i = S.cur + dir; i >= 0 && i < S.state.length; i += dir) if (matches(i)) { go(i); return; }
+    if (filter === 'all') toast(dir > 0 ? 'This is the last question' : 'This is the first question');
+  };
+  useEffect(() => { qcur.current?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, [S.cur, filter]);
+
+  const choose = (i, oi) => mutate(i, { ans: oi });
+  const stepRef = useRef(step); stepRef.current = step;
+  const curRef = useRef(S.cur); curRef.current = S.cur;
+  const chooseRef = useRef(choose); chooseRef.current = choose;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (document.querySelector('.modal-wrap')) return;
+      if (e.key === 'ArrowRight') stepRef.current(1); else if (e.key === 'ArrowLeft') stepRef.current(-1);
+      else if (/^[1-6]$/.test(e.key) && e.target.tagName !== 'INPUT') {
+        const p = paper[curRef.current], k = Number(e.key) - 1;
+        if (k < p.opts.length) chooseRef.current(curRef.current, p.opts[k]);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [paper]);
+
+  const review = () => {
+    const unanswered = S.state.map((s, i) => (s.ans == null ? i + 1 : null)).filter(Boolean);
+    const flagged = S.state.map((s, i) => (s.flag ? i + 1 : null)).filter(Boolean);
+    modal({
+      title: 'Review before submitting',
+      body: (
+        <>
+          <div className="rev-stats"><div><b className="g">{S.state.filter((s) => s.ans != null).length}</b>Answered</div><div><b className="r">{unanswered.length}</b>Unanswered</div><div><b className="p">{counts.flagged}</b>Flagged</div><div><b>{fmt(left / 1000)}</b>Time left</div></div>
+          <div className="rev-grid">{S.state.map((s, i) => <span key={i} className={`qchip sm ${statusOf(s)}`}>{i + 1}</span>)}</div>
+          {unanswered.length > 0 && <p className="warn-line"><Icon name="alert" /> Unanswered: {unanswered.join(', ')}</p>}
+          {flagged.length > 0 && <p className="warn-line p"><Icon name="flag" /> Still flagged for review: {flagged.join(', ')}</p>}
+          <p className="muted">Once submitted, you cannot change your answers.</p>
+        </>
+      ),
+      actions: [{ label: 'Keep working', onClick: (c) => c() }, { label: 'Confirm & submit', cls: 'btn-primary', onClick: (c) => { c(); finish(); } }],
+    });
+  };
+
+  const i = S.cur, p = paper[i], q = bank[p.qi], s = S.state[i];
+  const locked = lockLeft > 0;
+  const FILTERS = [['all', 'All'], ['answered', 'Answered'], ['flagged', 'Flagged'], ['visited', 'Visited'], ['unvisited', 'Unvisited']];
+  const visible = S.state.map((_, k) => k).filter(matches);
+
+  return (
+    <div className="exam">
+      <header className="exam-head clay">
+        <div className="eh-title"><span className="eyebrow">{test.course}</span><b>{test.title}</b></div>
+        <div className={`autosave ${save.phase === 'saving' ? 'saving' : ''}`} id="autosave">
+          {save.phase === 'saving' ? <><span className="spin" /><span>Saving…</span></> : save.phase === 'error' ? <><Icon name="alert" /><span>Offline — retrying</span></>
+            : <><Icon name="check" /><span>{save.at ? `Saved · ${save.at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'All answers saved'}</span></>}
+        </div>
+        <div className={`timer mono ${left < 5 * 60e3 ? 'warn' : ''} ${left < 60e3 ? 'crit' : ''}`} id="timer" role="timer" aria-live="off">{fmt(left / 1000)}</div>
+        <button className="btn btn-primary submit-btn" id="submit" disabled={locked} onClick={review}>
+          {locked ? <><Icon name="lock" /><span>Submit unlocks in <b className="mono">{fmt(lockLeft)}</b></span></> : <><Icon name="check" /><span>Review &amp; Submit</span></>}
+        </button>
+      </header>
+
+      <section className="qbar-wrap clay">
+        <div className="qbar-row">
+          <button className="qnav" id="qPrev" aria-label="Previous question" onClick={() => step(-1)}><Icon name="chevL" /></button>
+          <div className="qbar" id="qbar" role="tablist" aria-label="Questions">
+            {visible.length ? visible.map((k) => (
+              <button key={k} ref={k === S.cur ? qcur : null} className={`qchip ${statusOf(S.state[k])} ${k === S.cur ? 'cur' : ''}`} role="tab" aria-selected={k === S.cur} aria-label={`Question ${k + 1}, ${statusOf(S.state[k])}`} onClick={() => go(k)}>{k + 1}</button>
+            )) : <span className="qbar-empty">No questions match “{filter}”.</span>}
+          </div>
+          <button className="qnav" id="qNext" aria-label="Next question" onClick={() => step(1)}><Icon name="chevR" /></button>
+        </div>
+        <div className="qbar-foot">
+          <div className="filters" id="filters">{FILTERS.map(([k, l]) => <button key={k} className={`fchip ${k} ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}<b>{counts[k]}</b></button>)}</div>
+          <div className="legend"><span><i className="dot answered" />Answered</span><span><i className="dot visited" />Visited</span><span><i className="dot flagged" />Flagged</span><span><i className="dot unvisited" />Not visited</span></div>
+        </div>
+      </section>
+
+      <div className="exam-body">
+        <article className="qcard clay" id="qcard">
+          <div className="q-head"><span className="q-no">Question {i + 1} <small>of {S.state.length}</small></span><span className={`chip q-status ${statusOf(s)}`}>{statusOf(s).replace('unvisited', 'not visited')}</span><span className="q-marks">1 mark</span></div>
+          <p className="q-text">{q.q}</p>
+          <div className="opts" role="radiogroup">
+            {p.opts.map((oi, k) => (
+              <label key={oi} className={`opt ${s.ans === oi ? 'on' : ''}`}><input type="radio" name="opt" value={oi} checked={s.ans === oi} onChange={() => choose(i, oi)} /><span className="letter">{LETTERS[k]}</span><span>{q.options[oi]}</span></label>
+            ))}
+          </div>
+          <div className="q-actions">
+            <button className="btn" id="clear" disabled={s.ans == null} onClick={() => mutate(i, { ans: null })}>Clear response</button>
+            <button className={`btn flag-btn ${s.flag ? 'on' : ''}`} id="flag" onClick={() => mutate(i, { flag: !s.flag })}><Icon name="flag" /> {s.flag ? 'Unflag' : 'Flag for review'}</button>
+            <span className="grow" />
+            <button className="btn" id="prev" disabled={i === 0} onClick={() => go(i - 1)}><Icon name="chevL" /> Previous</button>
+            <button className="btn btn-primary" id="next" onClick={() => (i < S.state.length - 1 ? go(i + 1) : flush())}>{i === S.state.length - 1 ? 'Save' : 'Save & Next'} <Icon name="chevR" /></button>
+          </div>
+        </article>
+        <aside className="exam-side">
+          <div className={`hud clay ${camOff ? 'cam-off' : ''} ${S.violations > 0 ? 'has-viol' : ''}`} id="hud">
+            <div className="hud-cam"><video ref={hudVid} autoPlay muted playsInline /><span className="rec"><i />REC</span><span className="hud-off"><Icon name="camera" /> Camera off</span></div>
+            <div className={`hud-row ${face.kind}`} id="faceRow"><span className="led" /><span>Presence check</span><b>{face.text}</b></div>
+            <div className="hud-row viol"><span><Icon name="alert" /> Tab-switch violations</span><b id="violCount">{S.violations}/{maxViolations}</b></div>
+            <div className="viol-bar"><i id="violBar" style={{ width: `${(S.violations / maxViolations) * 100}%` }} /></div>
+          </div>
+          <div className="summary clay" id="summary">
+            <h4>Progress</h4>
+            <div className="sum-grid"><div><b className="g">{counts.answered}</b>Answered</div><div><b className="y">{counts.visited}</b>Visited</div><div><b className="p">{counts.flagged}</b>Flagged</div><div><b className="r">{counts.unvisited}</b>Not visited</div></div>
+            <div className="progress thin"><span style={{ width: `${((counts.answered + S.state.filter((x) => x.flag && x.ans != null).length) / counts.all) * 100}%` }} /></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// ---- result -----------------------------------------------------------------------------------------------------------
+function Result({ test, result, onReset, back }) {
+  useEffect(() => { document.body.classList.remove('exam-mode'); }, []);
+  const pct = Math.round((result.score / result.total) * 100);
+  const why = { manual: 'Submitted by you', time: 'Auto-submitted — time expired', violations: 'Auto-submitted — 3 proctoring violations' }[result.reason];
+  return (
+    <div className="page"><section className="clay pad result">
+      <span className="eyebrow">{why}</span>
+      <h1 className="display">{result.score}<small>/{result.total}</small></h1>
+      <p className="muted">{test.title}</p>
+      <div className="rev-stats"><div><b>{pct}%</b>Score</div><div><b>{fmt((result.submittedAt - result.startedAt) / 1000)}</b>Time taken</div><div><b className={result.violations ? 'r' : 'g'}>{result.violations}</b>Violations</div><div><b className="g">+{result.xp}</b>XP (1.5x)</div></div>
+      <div className="row gap center"><Link className="btn btn-primary" to={back || '/tests'}>{back ? 'Back to the course' : 'Back to Tests'}</Link>{!import.meta.env.PROD && <button className="btn" id="retake" onClick={onReset}>Reset demo attempt</button>}</div>
+    </section></div>
+  );
+}
+
+export default function Exam() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const back = useLocation().state?.from; // set when the quiz was opened from inside a course topic
+  const { toast } = useUI();
+  const [boot, setBoot] = useState({ loading: true, attempt: null, test: null, error: null });
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    api.get(`/tests/${id}/attempt`).then(({ attempt, test }) => {
+      if (!alive) return;
+      setBoot({ loading: false, attempt, test, error: null });
+      if (attempt?.submitted) setResult(attempt.result);
+    }).catch((error) => alive && setBoot({ loading: false, attempt: null, test: null, error }));
+    return () => { alive = false; document.body.classList.remove('exam-mode'); };
+  }, [id]);
+
+  const begin = async (camOk) => {
+    try { const { attempt } = await api.post(`/tests/${id}/attempts`, { camOk }); setBoot((b) => ({ ...b, attempt })); } catch (e) { toast(e.message, 'warn'); }
+  };
+  const onFinished = useCallback(async (r) => {
+    if (r) { setResult(r); return; }
+    const { attempt } = await api.get(`/tests/${id}/attempt`); // submitted elsewhere (e.g. another tab): show the stored result
+    setResult(attempt?.result || null);
+  }, [id]);
+  const reset = async () => { try { await api.del(`/tests/${id}/attempt`); } catch { /* ignore */ } navigate('/tests'); };
+
+  const { loading, attempt, test, error } = boot;
+  if (loading) return <div className="page"><p className="muted">Loading exam…</p></div>;
+  if (error || !test || (test.status !== 'live' && !attempt)) {
+    return <div className="page"><p>{error ? error.message : 'This test is not open.'}</p><Link className="btn" to={back || '/tests'}>{back ? 'Back to the course' : 'Back to tests'}</Link></div>;
+  }
+  if (result) return <Result test={test} result={result} onReset={reset} back={back} />;
+  if (!attempt) return <Preflight test={test} questionCount={test.questionCount} onBegin={begin} />;
+  return <Run attempt={attempt} test={test} onFinished={onFinished} />;
+}

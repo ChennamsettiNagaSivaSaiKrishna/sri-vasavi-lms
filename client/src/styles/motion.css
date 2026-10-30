@@ -1,0 +1,49 @@
+/* Motion: how the app moves between screens, tabs and menu items. Everything is transform/opacity only (cheap), and switched off for
+   people who ask for reduced motion (the global rule at the end of styles.css already shortens every animation and transition). */
+
+/* ---- screens: each block of a page rises in turn when the route changes (main is re-keyed per route) ---- */
+main.enter > .page { animation: none; }
+main.enter .page > * { animation: rise .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n, 0) * 60ms); }
+.page > :nth-child(1), .pane-in > :nth-child(1) { --n: 0; } .page > :nth-child(2), .pane-in > :nth-child(2) { --n: 1; } .page > :nth-child(3), .pane-in > :nth-child(3) { --n: 2; }
+.page > :nth-child(4), .pane-in > :nth-child(4) { --n: 3; } .page > :nth-child(5), .pane-in > :nth-child(5) { --n: 4; } .page > :nth-child(n+6), .pane-in > :nth-child(n+6) { --n: 5; }
+
+/* ---- tab panels: the content under a tab strip slides in when the tab changes (give the panel key={tab}) ---- */
+@keyframes paneIn { from { opacity: 0; transform: translateX(var(--dx, 18px)) scale(.992); } to { opacity: 1; transform: none; } }
+.pane-in { animation: paneIn .45s cubic-bezier(.2, .8, .2, 1) both; display: grid; gap: 24px; min-width: 0; }
+main.enter .page > .pane-in { animation: paneIn .45s cubic-bezier(.2, .8, .2, 1) both; }
+.pane-in > * { animation: rise .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--n, 0) * 55ms); }
+
+/* ---- segmented tab strips: the raised thumb glides (with a little overshoot) to the chosen tab; see hooks/useSlidingTabs.js ---- */
+.seg { position: relative; isolation: isolate; }
+.seg > button { position: relative; z-index: 1; transition: color .25s, transform .15s; }
+.seg > button:hover:not(.on) { color: var(--ink); }
+.seg > button:active { transform: scale(.96); }
+.seg.slide::before { content: ''; position: absolute; z-index: 0; left: 0; top: 0; width: var(--iw, 0); height: var(--ih, 0); transform: translate(var(--ix, 0), var(--iy, 0)); border-radius: 10px; background: var(--surface); box-shadow: var(--clay-shadow-sm); opacity: 0; pointer-events: none; }
+.seg.slide.ready::before { opacity: 1; transition: transform .5s cubic-bezier(.34, 1.4, .5, 1), width .4s cubic-bezier(.34, 1.2, .5, 1), height .3s; }
+.seg.slide.ready > button.on { background: transparent; box-shadow: none; animation: tabPop .4s cubic-bezier(.34, 1.56, .5, 1); }
+@keyframes tabPop { 40% { transform: scale(1.06); } }
+
+/* ---- sidebar / dock: the gradient puck slides to the active item; icons lean in on hover and pop when chosen ---- */
+.sb-nav { position: relative; isolation: isolate; }
+.sb-puck { position: absolute; z-index: 0; left: 0; top: 0; width: var(--pw, 0); height: var(--ph, 0); transform: translate(var(--px, 0), var(--py, 0)); border-radius: 15px; pointer-events: none; opacity: 0;
+  background: linear-gradient(160deg, var(--accent-from), var(--accent-to)); box-shadow: 5px 8px 16px rgba(var(--accent-dark-rgb), .32), inset 2px 2px 3px rgba(255, 255, 255, .3); }
+.sb-nav.has-puck .sb-puck { opacity: 1; }
+.sb-nav.ready .sb-puck { transition: transform .5s cubic-bezier(.34, 1.35, .5, 1), width .4s cubic-bezier(.34, 1.2, .5, 1), height .4s; }
+.sb-nav.has-puck a.active { background: none; box-shadow: none; }
+.sb-nav a { z-index: 1; }
+.sb-nav a .ic { transition: transform .3s cubic-bezier(.34, 1.56, .5, 1); }
+.sb-nav a:hover .ic { transform: translateX(2px) scale(1.12); }
+.sb-nav a.active .ic { animation: icoPop .55s cubic-bezier(.34, 1.56, .5, 1); }
+@keyframes icoPop { 0% { transform: scale(.7) rotate(-12deg); } 60% { transform: scale(1.18) rotate(4deg); } 100% { transform: none; } }
+.sb-nav a .lbl { transition: transform .25s; } .sb-nav a:hover .lbl { transform: translateX(2px); }
+
+/* ---- small things: buttons press, table rows and chips arrive one after another, menus unfold ---- */
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.tbl tbody tr { animation: rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+.tbl tbody tr:nth-child(2) { animation-delay: 30ms; } .tbl tbody tr:nth-child(3) { animation-delay: 60ms; } .tbl tbody tr:nth-child(4) { animation-delay: 90ms; }
+.tbl tbody tr:nth-child(5) { animation-delay: 120ms; } .tbl tbody tr:nth-child(6) { animation-delay: 150ms; } .tbl tbody tr:nth-child(n+7) { animation-delay: 180ms; }
+@keyframes chipIn { from { opacity: 0; transform: scale(.8); } }
+.chip { animation: chipIn .3s cubic-bezier(.34, 1.56, .5, 1) both; }
+.filters-bar > .field { animation: rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes unfold { from { opacity: 0; transform: translateY(-8px) scaleY(.96); } }
+.unfold { transform-origin: top; animation: unfold .35s cubic-bezier(.2, .8, .2, 1) both; }

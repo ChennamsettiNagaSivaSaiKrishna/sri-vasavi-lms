@@ -1,0 +1,147 @@
+{
+ "phase": "3-enrol",
+ "students": 10000,
+ "enrolments": 30000,
+ "seconds": 40.8,
+ "readsFailedForStudent": {},
+ "peakInflight": 9889,
+ "peakRps": 2103,
+ "peakCpuPct": 100,
+ "dbMaxUsed": 102,
+ "rows": [
+  {
+   "group": "catalogue",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 6487,
+   "p95": 11575,
+   "p99": 11854,
+   "max": 12015,
+   "status": {
+    "200": 10000
+   }
+  },
+  {
+   "group": "enrol",
+   "n": 30000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 6259,
+   "p95": 10948,
+   "p99": 11807,
+   "max": 12005,
+   "status": {
+    "200": 30000
+   }
+  },
+  {
+   "group": "my-courses",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 4728,
+   "p95": 7904,
+   "p99": 10676,
+   "max": 11996,
+   "status": {
+    "200": 10000
+   }
+  },
+  {
+   "group": "health-probe",
+   "n": 19,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1121,
+   "p95": 3632,
+   "p99": 3632,
+   "max": 3632,
+   "status": {
+    "200": 19
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "t": 7,
+   "rps": 563,
+   "errPerSec": 0,
+   "inflight": 6729,
+   "cpuPct": 83,
+   "dbConns": 67,
+   "dbRunning": 6,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 12,
+   "rps": 734,
+   "errPerSec": 0,
+   "inflight": 9876,
+   "cpuPct": 79,
+   "dbConns": 65,
+   "dbRunning": 6,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 17,
+   "rps": 807,
+   "errPerSec": 0,
+   "inflight": 9782,
+   "cpuPct": 90,
+   "dbConns": 77,
+   "dbRunning": 6,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 22,
+   "rps": 897,
+   "errPerSec": 0,
+   "inflight": 9751,
+   "cpuPct": 77,
+   "dbConns": 77,
+   "dbRunning": 11,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 25,
+   "rps": 2103,
+   "errPerSec": 0,
+   "inflight": 9607,
+   "cpuPct": 85,
+   "dbConns": 101,
+   "dbRunning": 9,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 30,
+   "rps": 1624,
+   "errPerSec": 0,
+   "inflight": 9211,
+   "cpuPct": 98,
+   "dbConns": 101,
+   "dbRunning": 19,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 35,
+   "rps": 1575,
+   "errPerSec": 0,
+   "inflight": 7622,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 8,
+   "dbMaxUsed": 102
+  },
+  {
+   "t": 40,
+   "rps": 1854,
+   "errPerSec": 0,
+   "inflight": 1677,
+   "cpuPct": 95,
+   "dbConns": 101,
+   "dbRunning": 7,
+   "dbMaxUsed": 102
+  }
+ ]
+}

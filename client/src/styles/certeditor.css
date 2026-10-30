@@ -1,0 +1,42 @@
+/* Certificate Template editor: free-form canvas with handles, snapping guides, layers and properties. */
+.ce { display: grid; grid-template-columns: 190px minmax(0, 1fr) 310px; gap: 18px; align-items: start; }
+.ce h4 { margin: 4px 0 2px; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ce-left { display: grid; gap: 8px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.ce-left .btn { justify-content: flex-start; text-align: left; }
+.ce-main { display: grid; gap: 10px; min-width: 0; }
+.ce-top { flex-wrap: wrap; align-items: center; }
+.ce-tool { min-width: 34px; justify-content: center !important; padding-inline: 8px; }
+.ce-stage-wrap { padding: 12px; border-radius: 20px; overflow: hidden; }
+.ce-stage { position: relative; line-height: 0; touch-action: none; user-select: none; outline: none; cursor: default; border-radius: 6px; box-shadow: 0 8px 28px rgba(20, 12, 50, .35); }
+.ce-stage:focus-visible { box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .5), 0 8px 28px rgba(20, 12, 50, .35); }
+.ce-canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+.ce-hover { position: absolute; pointer-events: none; outline: 1.5px solid rgba(106, 84, 224, .55); transform-origin: center; }
+.ce-sel { position: absolute; pointer-events: none; outline: 2px solid #6a54e0; transform-origin: center; }
+.ce-sel.locked { outline-style: dashed; outline-color: #a39cb5; }
+.ce-guide { position: absolute; pointer-events: none; background: #e2703a; opacity: .9; }
+.ce-guide.v { top: 0; bottom: 0; width: 1px; }
+.ce-guide.h { left: 0; right: 0; height: 1px; }
+.ce-h { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #fff; border: 2px solid #6a54e0; border-radius: 3px; pointer-events: auto; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.ce-h.nw { left: 0; top: 0; cursor: nwse-resize; } .ce-h.ne { left: 100%; top: 0; cursor: nesw-resize; }
+.ce-h.se { left: 100%; top: 100%; cursor: nwse-resize; } .ce-h.sw { left: 0; top: 100%; cursor: nesw-resize; }
+.ce-h.n { left: 50%; top: 0; cursor: ns-resize; } .ce-h.s { left: 50%; top: 100%; cursor: ns-resize; }
+.ce-h.e { left: 100%; top: 50%; cursor: ew-resize; } .ce-h.w { left: 0; top: 50%; cursor: ew-resize; }
+.ce-h.rot { left: 50%; top: -32px; border-radius: 50%; cursor: grab; background: #6a54e0; }
+.ce-rline { position: absolute; left: 50%; top: -28px; height: 28px; width: 0; border-left: 2px solid #6a54e0; }
+.ce-right { display: grid; gap: 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; min-width: 0; }
+.ce-props textarea { width: 100%; }
+.ce-actions { flex-wrap: wrap; }
+.ce-layers ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.ce-layers li { display: flex; align-items: center; gap: 2px; border-radius: 10px; }
+.ce-layers li.on { background: rgba(var(--accent-rgb), .18); }
+.ce-lname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 6px 8px; cursor: pointer; }
+.ce-lname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-lname em { font-size: .68rem; opacity: .7; margin-left: auto; }
+.ce-ib { background: none; border: 0; color: inherit; padding: 6px; cursor: pointer; border-radius: 8px; opacity: .75; }
+.ce-ib:hover { opacity: 1; background: rgba(255, 255, 255, .08); }
+@media (max-width: 1180px) { .ce { grid-template-columns: 1fr; } .ce-left, .ce-right { position: static; max-height: none; } .ce-left { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .ce-left h4, .ce-left p { grid-column: 1 / -1; } }
+.ce-right { grid-template-columns: minmax(0, 1fr); }
+.ce-props .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ce-props .form-grid .span2 { grid-column: 1 / -1; }
+.ce-props .field, .ce-props .input-wrap { min-width: 0; }
+.ce-props .input-wrap input:not([type='color']), .ce-props .input-wrap select { min-width: 0; width: 100%; }

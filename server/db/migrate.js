@@ -1,0 +1,90 @@
+// Applies db/schema.sql. Idempotent (CREATE TABLE IF NOT EXISTS). Creates the database when the account may.
+// Then brings a database created by an earlier version up to date (each step checks first, so re-running is safe).
+const fs = require('fs');
+const path = require('path');
+const mysql = require('mysql2/promise');
+const env = require('../src/config/env');
+
+(async () => {
+  const conn = await mysql.createConnection({ host: env.db.host, port: env.db.port, user: env.db.user, password: env.db.password, ssl: env.db.ssl, multipleStatements: true });
+  // hosted databases come with their database already created and the account may not create one: then USE below decides
+  try { await conn.query(`CREATE DATABASE IF NOT EXISTS \`${env.db.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`); } catch (e) { console.warn(`  create database skipped: ${e.message}`); }
+  await conn.query(`USE \`${env.db.database}\``);
+  await conn.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+
+  const has = async (table, column) => {
+    const [r] = await conn.query('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?', [env.db.database, table, column]);
+    return r.length > 0;
+  };
+  const step = async (label, fn) => { try { await fn(); } catch (e) { console.warn(`  ${label}: ${e.message}`); } };
+
+  // a deleted account's revocation row must survive it, so the old foreign key goes
+  try { await conn.query('ALTER TABLE user_revocations DROP FOREIGN KEY fk_revoke_user'); } catch { /* already gone */ }
+  // avatars were a four-value ENUM; they can now also be a 3D clay code
+  await step('avatar column', () => conn.query("ALTER TABLE student_profiles MODIFY avatar VARCHAR(40) NOT NULL DEFAULT 'scholar'"));
+
+  // Sections are gone: students belong to departments only, and courses are enrolled in, not delivered to a section.
+  if (await has('student_xp', 'section')) {
+    await step('xp department', async () => {
+      await conn.query('ALTER TABLE student_xp ADD COLUMN department_id SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER tenant_id');
+      await conn.query('UPDATE student_xp x SET x.department_id = COALESCE((SELECT MIN(ud.department_id) FROM user_departments ud WHERE ud.user_id = x.student_id), 0)');
+      await conn.query('ALTER TABLE student_xp DROP INDEX ix_xp_board, DROP COLUMN section, ADD KEY ix_xp_board (tenant_id, department_id, xp)');
+    });
+  }
+  if (await has('students', 'section')) await step('students.section', () => conn.query('ALTER TABLE students DROP INDEX ix_student_section, DROP COLUMN section'));
+  if (await has('message_targets', 'section')) await step('message_targets.section', () => conn.query('ALTER TABLE message_targets DROP COLUMN section'));
+  if (!(await has('courses', 'published'))) {
+    await step('courses.published', async () => {
+      await conn.query('ALTER TABLE courses ADD COLUMN published TINYINT(1) NOT NULL DEFAULT 0');
+      await conn.query('UPDATE courses SET published = 1'); // everything that existed was already in use, so it stays available
+    });
+  }
+  await conn.query('DROP TABLE IF EXISTS user_sections, sections, course_sections');
+  // enrolments carry a date, so the analytics can show enrolments over time
+  if (!(await has('enrollments', 'enrolled_at'))) await step('enrolled_at', () => conn.query('ALTER TABLE enrollments ADD COLUMN enrolled_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP'));
+
+  // Topics became containers: what used to be one video / PDF / note per topic is now the first item of that topic (same id, so old
+  // progress, notes and file paths keep working). Runs once: it is skipped as soon as the old type column no longer holds content types.
+  await step('topics.type', () => conn.query("ALTER TABLE topics MODIFY type VARCHAR(12) NOT NULL DEFAULT 'topic'"));
+  const [[legacy]] = await conn.query("SELECT COUNT(*) AS n FROM topics WHERE type <> 'topic'");
+  if (legacy.n > 0) {
+    await step('topic items', async () => {
+      await conn.query(`INSERT IGNORE INTO topic_items (id, topic_id, course_id, position, kind, title, src, duration_sec, pages, body, file_name, file_path)
+                        SELECT id, id, course_id, 0, type, title, src, duration_sec, pages, body, file_name, file_path FROM topics WHERE type <> 'topic'`);
+      await conn.query(`INSERT IGNORE INTO item_progress (student_id, item_id, topic_id, course_id, watched_sec, resume_sec, done, updated_at)
+                        SELECT student_id, topic_id, topic_id, course_id, watched_sec, resume_sec, done, updated_at FROM topic_progress`);
+      await conn.query("UPDATE topics SET type = 'topic'");
+    });
+  }
+  // quizzes can close at a chosen date and time
+  if (!(await has('tests', 'closes_at'))) await step('tests.closes_at', () => conn.query('ALTER TABLE tests ADD COLUMN closes_at DATETIME(3) NULL'));
+
+  if (!(await has('tests', 'shuffle_questions'))) await step('quiz shuffle', () => conn.query('ALTER TABLE tests ADD COLUMN shuffle_questions TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN shuffle_options TINYINT(1) NOT NULL DEFAULT 0'));
+  // units a student could already open stay open (from now on adding content never locks them)
+  await step('unit unlocks', async () => {
+    const [[c]] = await conn.query('SELECT COUNT(*) AS n FROM unit_unlocks');
+    if (c.n === 0) await conn.query(`INSERT IGNORE INTO unit_unlocks (student_id, unit_id, course_id)
+      SELECT e.student_id, u.id, u.course_id FROM enrollments e JOIN units u ON u.course_id = e.course_id WHERE u.position = 0`);
+  });
+
+  if (!(await has('students', 'must_change_password'))) await step('must_change_password', () => conn.query('ALTER TABLE students ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash'));
+
+  // attendance is counted from the day an account was created; accounts that already exist count from their first activity (or from today when they have none)
+  if (!(await has('students', 'created_at'))) {
+    await step('students.created_at', async () => {
+      await conn.query('ALTER TABLE students ADD COLUMN created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP');
+      await conn.query('UPDATE students s SET s.created_at = COALESCE((SELECT MIN(a.day) FROM activity_days a WHERE a.student_id = s.id), NOW())');
+    });
+  }
+  // only students have attendance and a guardian: nobody else carries a figure or a placeholder number
+  await step('attendance nullable', () => conn.query('ALTER TABLE students MODIFY attendance DECIMAL(5,2) NULL DEFAULT NULL'));
+  await step('non-students: no attendance, no guardian', async () => {
+    await conn.query("UPDATE students s SET s.attendance = NULL WHERE NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = s.id AND r.role = 'student')");
+    await conn.query("UPDATE student_profiles p SET p.guardian_phone = '' WHERE NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = p.student_id AND r.role = 'student')");
+  });
+
+  if (!(await has('certificates', 'path_id'))) await step('certificates.path_id', () => conn.query('ALTER TABLE certificates ADD COLUMN path_id VARCHAR(16) NULL AFTER course_id, ADD UNIQUE KEY uq_cert_student_path (student_id, path_id)'));
+
+  await conn.end();
+  console.log(`Schema applied to ${env.db.database}`);
+})().catch((e) => { console.error(e); process.exit(1); });

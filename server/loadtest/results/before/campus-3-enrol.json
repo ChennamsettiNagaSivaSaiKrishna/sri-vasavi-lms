@@ -1,0 +1,178 @@
+{
+ "phase": "3-enrol",
+ "students": 10000,
+ "enrolments": 30000,
+ "seconds": 56.9,
+ "peakInflight": 9996,
+ "peakRps": 1916,
+ "peakCpuPct": 100,
+ "dbMaxUsed": 101,
+ "rows": [
+  {
+   "group": "catalogue",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 13121,
+   "p95": 21652,
+   "p99": 22748,
+   "max": 23062,
+   "status": {
+    "200": 10000
+   }
+  },
+  {
+   "group": "enrol",
+   "n": 30000,
+   "err": 4,
+   "errPct": 0.01,
+   "p50": 7201,
+   "p95": 20197,
+   "p99": 22061,
+   "max": 23922,
+   "status": {
+    "200": 29996,
+    "500": 4
+   }
+  },
+  {
+   "group": "health-probe",
+   "n": 27,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1838,
+   "p95": 5955,
+   "p99": 6402,
+   "max": 6402,
+   "status": {
+    "200": 27
+   }
+  },
+  {
+   "group": "my-courses",
+   "n": 10000,
+   "err": 2053,
+   "errPct": 20.53,
+   "p50": 6770,
+   "p95": 10991,
+   "p99": 13751,
+   "max": 25781,
+   "status": {
+    "200": 7947,
+    "500": 2053
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "t": 8,
+   "rps": 280,
+   "errPerSec": 0,
+   "inflight": 8065,
+   "cpuPct": 97,
+   "dbConns": 79,
+   "dbRunning": 8,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 14,
+   "rps": 371,
+   "errPerSec": 0,
+   "inflight": 9990,
+   "cpuPct": 100,
+   "dbConns": 82,
+   "dbRunning": 11,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 19,
+   "rps": 407,
+   "errPerSec": 0,
+   "inflight": 9990,
+   "cpuPct": 99,
+   "dbConns": 66,
+   "dbRunning": 8,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 24,
+   "rps": 470,
+   "errPerSec": 0,
+   "inflight": 9982,
+   "cpuPct": 100,
+   "dbConns": 75,
+   "dbRunning": 9,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 29,
+   "rps": 423,
+   "errPerSec": 0,
+   "inflight": 9970,
+   "cpuPct": 99,
+   "dbConns": 86,
+   "dbRunning": 10,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 32,
+   "rps": 670,
+   "errPerSec": 0,
+   "inflight": 9931,
+   "cpuPct": 100,
+   "dbConns": 85,
+   "dbRunning": 8,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 37,
+   "rps": 1808,
+   "errPerSec": 0,
+   "inflight": 9868,
+   "cpuPct": 99,
+   "dbConns": 101,
+   "dbRunning": 21,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 41,
+   "rps": 1916,
+   "errPerSec": 0,
+   "inflight": 9746,
+   "cpuPct": 99,
+   "dbConns": 101,
+   "dbRunning": 10,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 47,
+   "rps": 1138,
+   "errPerSec": 0,
+   "inflight": 9286,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 13,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 51,
+   "rps": 1281,
+   "errPerSec": 0,
+   "inflight": 7331,
+   "cpuPct": 100,
+   "dbConns": 101,
+   "dbRunning": 7,
+   "dbMaxUsed": 101
+  },
+  {
+   "t": 56,
+   "rps": 1462,
+   "errPerSec": 385.3,
+   "inflight": 407,
+   "cpuPct": 96,
+   "dbConns": 77,
+   "dbRunning": 6,
+   "dbMaxUsed": 101
+  }
+ ]
+}

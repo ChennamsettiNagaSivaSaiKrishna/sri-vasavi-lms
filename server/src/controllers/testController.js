@@ -1,0 +1,66 @@
+const Test = require('../models/Test');
+const examService = require('../services/examService');
+const env = require('../config/env');
+const { wrap, bad, forbidden, notFound } = require('../utils/errors');
+
+exports.list = wrap(async (req, res) => {
+  const rows = req.user.role === 'faculty' ? await Test.listForTenant(req.user.tenantId) : await Test.listForStudent(req.user.id);
+  res.json({
+    tests: rows.map((t) => ({
+      id: t.id, title: t.title, course: t.course, window: t.windowLabel, closesAt: t.closesAt ? Number(t.closesAt) : null, durationSec: t.durationSec, minSubmitSec: t.minSubmitSec, marks: t.marks,
+      status: t.submittedAt ? 'completed' : t.status,
+      score: t.submittedAt ? t.score : null, of: t.submittedAt ? t.total : null,
+      attemptStarted: !!t.attemptId && !t.submittedAt,
+      questionCount: Number(t.questionCount), customBank: !!t.customBank,
+    })),
+  });
+});
+
+exports.current = wrap(async (req, res) => {
+  const test = await Test.findForStudent(req.user.id, req.params.testId);
+  if (!test) throw notFound('Test not found');
+  const [attempt, bank] = await Promise.all([examService.current(req.user, req.params.testId), Test.bank(req.params.testId)]);
+  res.json({ attempt, test: { ...test, questionCount: bank.length } });
+});
+
+exports.start = wrap(async (req, res) => res.status(201).json({ attempt: await examService.start(req.user, req.params.testId, !!(req.body && req.body.camOk)) }));
+
+exports.save = wrap(async (req, res) => {
+  const { state, cur } = req.body || {};
+  res.json(await examService.save(req.user, Number(req.params.attemptId), state, cur));
+});
+
+exports.violation = wrap(async (req, res) => res.json(await examService.violation(req.user, Number(req.params.attemptId), String((req.body && req.body.why) || ''))));
+
+exports.submit = wrap(async (req, res) => res.json(await examService.submit(req.user, Number(req.params.attemptId), req.body && req.body.state)));
+
+// Demo helper: lets a student retake the prototype exam. Disabled in production.
+exports.reset = wrap(async (req, res) => {
+  if (env.isProd) throw forbidden('Attempt reset is disabled', 'disabled');
+  await examService.reset(req.user, req.params.testId);
+  res.status(204).end();
+});
+
+// Faculty: replace the question bank (rows parsed from Excel in the browser: question, 2-4 options, answer letter).
+exports.uploadBank = wrap(async (req, res) => {
+  await require('../services/quizService').assertOwn(req.user, req.params.testId);
+  const rows = req.body && req.body.rows;
+  if (!Array.isArray(rows) || !rows.length || rows.length > 500) throw bad('Provide between 1 and 500 questions', 'validation');
+  const clean = rows.map((r, i) => {
+    if (!Array.isArray(r) || r.length < 6) throw bad(`Row ${i + 1}: expected question, 4 options and an answer`, 'validation');
+    const q = String(r[0] ?? '').trim(), opts = r.slice(1, 5).map((o) => String(o ?? '').trim()), ans = String(r[5] ?? '').trim().toUpperCase();
+    const filled = opts.filter(Boolean);
+    if (!q || q.length > 1000 || filled.length < 2 || filled.some((o) => o.length > 300)) throw bad(`Row ${i + 1}: invalid question or options`, 'validation');
+    if (!/^[A-D]$/.test(ans) || !opts[ans.charCodeAt(0) - 65]) throw bad(`Row ${i + 1}: answer must point at a filled option`, 'validation');
+    return [q, ...opts, ans];
+  });
+  await Test.replaceBank(req.params.testId, clean, true);
+  res.json({ questions: clean.length });
+});
+
+exports.restoreBank = wrap(async (req, res) => {
+  const test = await require('../services/quizService').assertOwn(req.user, req.params.testId);
+  if (test.id !== 't1') throw bad('No default bank for this test', 'validation');
+  await Test.restoreDefault(test.id);
+  res.json({ ok: true });
+});
