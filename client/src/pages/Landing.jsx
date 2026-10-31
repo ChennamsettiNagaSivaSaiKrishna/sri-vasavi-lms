@@ -44,18 +44,18 @@ function BrandMark() {
 // Hero: the college photograph split into depth layers (sky, campus, side palms, foreground, branch).
 // The mouse shifts each layer by a different amount (deep layers) and scrolling walks the camera in towards the library door.
 // The walk-in stops early (ZOOM) so the photo never gets stretched past its resolution, then the photo darkens behind the welcome card.
-// "SRI VASAVI" sits behind the building layer and rises from behind the roof as soon as the page is scrolled.
+// "SRI VASAVI" sits behind the whole building layer (dome, roofs, walls) and rises from behind it as soon as the page is scrolled; the dome covers the middle letters.
 // Both are eased every frame so they blend smoothly. Phones and reduced-motion get the still frame (scroll only / no motion).
 // ---------------------------------------------------------------------------------------------------------------------------
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // [mouse shift in px at full deflection, scale gained by the end of the walk-in, zoom origin]
 // The zoom is kept modest on purpose: the photo is 2560-3840 px wide, so a 3-4x walk-in turned it into a blurry, blocky smear on large screens.
 const ZOOM = 0.3; // share of each layer's walk-in zoom that is kept; more than this and the photo starts to look blocky on large screens
-const DIM = 0.62; // how dark the photo gets behind the welcome card (0-1)
+const DIM = 0.5, DIM_NIGHT = 0.34; // how dark the photo gets behind the welcome card (0-1); the night photo is already dark, so it needs less
 const LAYERS = { sky: [8, 0.2, '50% 40%'], sun: [14, 0.25, '50% 40%'], campus: [26, 0.45, '50% 54%'], sides: [50, 0.75, '50% 54%'], fg: [78, 1.0, '50% 54%'], branch: [104, 1.3, '50% 54%'] };
 const IMG = (k) => ({ src: `/assets/campus/${k}-2560.webp`, srcSet: `/assets/campus/${k}-1600.webp 1600w, /assets/campus/${k}-2560.webp 2560w, /assets/campus/${k}-3840.webp 3840w`, sizes: '130vw' });
 const WORD = 'SRI VASAVI';
-const IMG_RATIO = 16 / 9, DOME = 0.144, RIDGE = 0.255; // dome peak and main roof ridge, as fractions of the photo's height
+const IMG_RATIO = 16 / 9, RIDGE = 0.274, PORTICO = 0.256; // where the two side wings' roofs and the central roof start, as fractions of the photo's height (measured on the cut-out layer; the dome rises above)
 const RISE = 0.3; // the word finishes rising after this share of the hero's scroll
 const easeOut = (t) => 1 - (1 - t) ** 3;
 const MOTES = Array.from({ length: 20 }, (_, i) => ({ l: (i * 47) % 100, t: (i * 29 + 12) % 88, d: 0.4 + (i % 5) * 0.28, s: 3 + (i % 3), a: -(i % 7) }));
@@ -79,6 +79,7 @@ function HeroTour({ dark, onExplore }) {
 
     // Lay the word exactly over the photo (object-fit: cover) so image coordinates mean the same thing, and size it to the sky that is on screen.
     // Wide screens crop the photo top and bottom; the focal point moves up just enough to keep a band of sky above the roof for the word.
+    const ruler = document.createElement('canvas').getContext('2d'); // measures the lettering's real shapes
     const measure = () => {
       const vw = stick.clientWidth, vh = stick.clientHeight, narrow = vw <= 767;
       const w = Math.max(vw, vh * IMG_RATIO), h = w / IMG_RATIO, navBottom = 84;
@@ -86,15 +87,26 @@ function HeroTour({ dark, onExplore }) {
       if (!narrow && h > vh) pos = clamp((navBottom + vh * 0.3 - h * RIDGE) / (vh - h), 0, 0.8);
       const left = (vw - w) / 2, top = (vh - h) * pos;
       for (const k of ['campus', 'sides', 'fg', 'branch']) layers[k].style.objectPosition = `50% ${(pos * 100).toFixed(1)}%`;
-      // desktop: letters rest a little behind the roof ridge (the dome overlaps the middle); phones show only the middle of the building, so the word rests above the dome
-      const restBottom = narrow ? top + h * DOME + h * 0.02 : top + h * RIDGE + h * 0.04;
-      const fs = clamp(Math.min((vw * (narrow ? 0.7 : 0.8)) / 5, (restBottom - navBottom - 14) / 0.86, h * 0.26), 30, 320);
+      // The word fills a box: its capitals start just under the top bar and their feet rest on the roof line (the wings and the portico cover the bottom edge,
+      // the dome covers the middle), and it spans about three quarters of a wide screen and nearly the whole width of a phone. The size comes from the REAL letter shapes
+      // of the loaded font (cap height, ascent), so the capitals touch the box edges exactly; the word is squeezed or stretched sideways a little to hit the box width.
+      wordIn.style.fontSize = '100px'; wordIn.style.transform = 'translateX(-50%)';
+      ruler.font = `700 100px ${getComputedStyle(wordIn).fontFamily}`;
+      const m = ruler.measureText(WORD), cap = (m.actualBoundingBoxAscent || 70) / 100, asc = (m.fontBoundingBoxAscent || 95) / 100, desc = (m.fontBoundingBoxDescent || 25) / 100;
+      const em = Math.max(1, wordIn.offsetWidth / 100); // width of the word in ems
+      // wide screens show the wings, so the feet rest on their roofs; a narrow crop (phones, portrait tablets) shows only the central roof, so they rest on that one
+      const baseline = top + h * (vw / w < 0.6 ? PORTICO : RIDGE) + h * 0.006; // feet a hair behind the roof
+      const t = clamp((vw - 375) / (1400 - 375), 0, 1); // 0 on a small phone .. 1 on a laptop and wider: everything below changes smoothly with the screen width
+      const across = vw * (0.94 - 0.22 * t), minSqueeze = 0.34 + 0.46 * t, maxStretch = 1.35; // narrow screens squeeze the letters more, so they can still stand tall up to the top bar
+      const fs = clamp(Math.min((baseline - navBottom - 8) / cap, across / (em * minSqueeze), h * 0.3), 30, 380);
+      const squeeze = clamp(across / (em * fs), minSqueeze, maxStretch);
       hide = fs * 1.1 + h * 0.06;
       Object.assign(word.style, { left: `${left}px`, width: `${w}px`, height: `${vh}px`, transformOrigin: `50% ${0.54 * vh}px` });
-      wordIn.style.fontSize = `${fs}px`; wordIn.style.top = `${restBottom + fs * 0.1 - fs}px`;
+      wordIn.style.fontSize = `${fs}px`; wordIn.style.top = `${baseline - fs * (0.5 + (asc - desc) / 2)}px`; wordIn.style.transform = `translateX(-50%) scaleX(${squeeze.toFixed(3)})`; // line-height is 1em: the baseline sits half a leading plus the ascent below the top
     };
     measure();
     const ro = new ResizeObserver(measure); ro.observe(stick);
+    document.fonts?.ready.then(measure); // the word's width depends on the display font
     let raf = 0, last = 0, visible = true;
 
     const readScroll = () => { const r = el.getBoundingClientRect(); T.p = reduce ? 0 : clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1); };
@@ -115,7 +127,7 @@ function HeroTour({ dark, onExplore }) {
         node.style.transformOrigin = org;
         node.style.transform = `translate3d(${(-C.mx * a).toFixed(2)}px, ${(-C.my * a * 0.6).toFixed(2)}px, 0) scale(${(1 + e * zoom * ZOOM).toFixed(4)})`;
       }
-      scrim.style.opacity = (DIM * clamp((p - 0.2) / 0.4, 0, 1)).toFixed(3);
+      scrim.style.opacity = ((el.dataset.dark === '1' ? DIM_NIGHT : DIM) * clamp((p - 0.2) / 0.4, 0, 1)).toFixed(3);
       for (const m of motes) { const d = parseFloat(m.dataset.dp); m.style.transform = `translate3d(${(-C.mx * 90 * d).toFixed(1)}px, ${(-C.my * 60 * d - p * 160 * d).toFixed(1)}px, 0)`; }
       // the word shares the building's transform, so it stays attached to it while the camera moves, and rises from behind it as the page scrolls
       const [aw, zw] = LAYERS.campus, a2 = aw * (1 - e * 0.55);

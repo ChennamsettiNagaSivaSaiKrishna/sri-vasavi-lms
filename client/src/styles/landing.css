@@ -18,6 +18,15 @@
 .lp-badge i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(47, 179, 109, .2); }
 .lp-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
 
+/* Softer elevation on this page: the app's clay shadows carry a white halo (light) and a violet one (dark), which reads as glow around every card and the
+   top bar. Here every card, tile, button and the bar get one quiet drop shadow instead; the rest of the app keeps its clay look. */
+.lp-root { --clay-shadow: 0 1px 2px rgba(60, 40, 20, .07), 0 12px 28px -16px rgba(60, 40, 20, .3); --clay-shadow-sm: 0 1px 2px rgba(60, 40, 20, .07), 0 6px 16px -10px rgba(60, 40, 20, .32); }
+:root[data-theme='dark'] .lp-root { --clay-shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 14px 30px -16px rgba(0, 0, 0, .65); --clay-shadow-sm: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 18px -10px rgba(0, 0, 0, .6);
+  --muted: #c4bce0; --ink-2: #e6e0f7; --line: rgba(220, 210, 255, .2); }
+.lp-root .btn-primary { box-shadow: 0 8px 18px -10px rgba(var(--accent-dark-rgb), .6), inset 1px 1px 2px rgba(255, 255, 255, .25); }
+.lp-root .btn-gold { box-shadow: 0 8px 20px -10px rgba(232, 150, 58, .55), inset 1px 1px 2px rgba(255, 255, 255, .4); }
+.lp-root .lp-blob { opacity: .28; } :root[data-theme='dark'] .lp-root .lp-blob { opacity: .18; }
+
 /* reveal on scroll */
 .rv { opacity: 0; transform: translateY(22px); transition: opacity .7s cubic-bezier(.2,.8,.2,1), transform .7s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--i, 0) * 70ms); }
 .rv.in { opacity: 1; transform: none; }
@@ -43,16 +52,20 @@
 /* night (dark theme): same photo, graded down, with stars and a night sky */
 .ht[data-dark='1'] .ht-sky { background: linear-gradient(180deg, #050816 0%, #141b3a 55%, #3a3050 84%); }
 .ht[data-dark='1'] .ht-stars { opacity: 1; } .ht[data-dark='1'] .ht-sun { opacity: 0; }
-.ht[data-dark='1'] .ht-img { filter: brightness(.52) saturate(.85) contrast(1.06); } .ht[data-dark='1'] .ht-tint { opacity: .55; }
+.ht[data-dark='1'] .ht-img { filter: brightness(.8) saturate(.95) contrast(1.04); } .ht[data-dark='1'] .ht-tint { opacity: .22; }
+.ht[data-dark='1'] .ht-vig { background: radial-gradient(ellipse at 50% 55%, transparent 62%, rgba(8, 6, 28, .3)), linear-gradient(180deg, rgba(10, 10, 30, .26), rgba(10, 10, 30, 0) 20%); }
+.ht[data-dark='1'] .ht-scrim { background: radial-gradient(ellipse at 50% 50%, rgba(20, 16, 43, .3), rgba(20, 16, 43, .62)); }
+.ht[data-dark='1'] .ht-word-in span { filter: drop-shadow(0 6px 18px rgba(10, 16, 50, .35)); }
 
 /* hero content: glass panels that use the same tokens and shadows as the app's cards */
 /* "SRI VASAVI" lives BEHIND the building: it sits in the stack between the sky and the building layer, so the roof and dome cover it, and it
    rises into view as the page is scrolled. .ht-word is laid exactly over the photo from JS (same cover maths) and shares the building's parallax. */
 .ht-word { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
 .ht-word-in { position: absolute; left: 50%; transform: translateX(-50%); display: flex; white-space: nowrap; font-family: var(--display); font-weight: 700; letter-spacing: .015em; line-height: 1; }
-.ht-word-in span { display: inline-block; color: #fff; will-change: transform, opacity; opacity: 0; filter: drop-shadow(0 2px 0 rgba(28, 52, 120, .38)) drop-shadow(0 8px 22px rgba(20, 40, 100, .45)); }
+.ht-word-in span { display: inline-block; color: #fff; will-change: transform, opacity; opacity: 0;
+  filter: drop-shadow(0 6px 18px rgba(20, 40, 100, .3)); }
 .ht-word-in .sp { width: .32em; }
-.ht-welcome { position: absolute; z-index: 9; left: 50%; top: 50%; width: min(92%, 600px); padding: clamp(22px, 4vw, 38px); text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, .55); }
+.ht-welcome { position: absolute; z-index: 9; left: 50%; top: 50%; width: min(92%, 600px); padding: clamp(22px, 4vw, 38px); text-align: center; opacity: 0; pointer-events: none; transform: translate(-50%, -50%); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55), 0 2px 24px rgba(0, 0, 0, .5); }
 /* open type: no card, big white serif straight on the dimmed photo and plain flat buttons */
 .ht-welcome h2 { font-family: var(--display); font-weight: 600; font-size: clamp(2.2rem, 6vw, 4.2rem); line-height: 1.06; margin: 10px 0 18px; }
 .ht-welcome .eyebrow { color: #ffd9a0; letter-spacing: .16em; }
@@ -86,7 +99,7 @@
 .lp-tile { border-radius: 22px; padding: 22px; transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d; transition: transform .18s ease-out, box-shadow .2s, border-color .2s; }
 .lp-tile:hover { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px); box-shadow: var(--clay-shadow); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .rv.lp-tile.in { transition: transform .18s ease-out, opacity .7s; }
-.lp-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px; color: #fff; background: linear-gradient(150deg, var(--accent-from), var(--accent-to)); box-shadow: 0 10px 20px -6px rgba(var(--accent-dark-rgb), .5); transform: translateZ(26px); }
+.lp-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px; color: #fff; background: linear-gradient(150deg, var(--accent-from), var(--accent-to)); box-shadow: 0 6px 12px -8px rgba(var(--accent-dark-rgb), .55); transform: translateZ(26px); }
 .lp-ico .ic { width: 22px; height: 22px; }
 .lp-tile h3 { font-size: 1.05rem; margin-bottom: 6px; }
 .lp-tile p { color: var(--muted); font-size: .92rem; margin: 0; }
@@ -113,7 +126,7 @@
 .lp-portal li .ic { color: var(--green); margin-top: 3px; flex: none; }
 
 /* ================= closing band with the photo behind ================= */
-.lp-band { position: relative; overflow: hidden; border-radius: 30px; text-align: center; color: #fff; padding: clamp(48px, 8vw, 96px) 24px; background: #241a5c; box-shadow: 0 30px 60px -24px rgba(var(--accent-dark-rgb), .6), var(--clay-shadow-sm); }
+.lp-band { position: relative; overflow: hidden; border-radius: 30px; text-align: center; color: #fff; padding: clamp(48px, 8vw, 96px) 24px; background: #241a5c; box-shadow: var(--clay-shadow); }
 .lp-ctabg { position: absolute; left: 0; right: 0; top: -25%; bottom: -25%; background: url(/assets/campus/photo-2560.webp) 50% 62% / cover no-repeat; will-change: transform; }
 .lp-band::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(var(--accent-dark-rgb), .84), rgba(20, 16, 50, .6)); }
 .lp-band-in { position: relative; z-index: 2; }
@@ -122,6 +135,11 @@
 
 /* ================= responsive ================= */
 @media (max-width: 1023px) {
+  .lp-lead { font-size: 1.12rem; line-height: 1.6; } .lp-h2 { font-size: clamp(2rem, 5.2vw, 2.5rem); }
+  .lp-tile h3 { font-size: 1.2rem; } .lp-tile p, .lp-portal li { font-size: 1.04rem; line-height: 1.55; } .lp-code { font-size: .84rem; } .eyebrow { font-size: .86rem; }
+  .lp-stat span { font-size: .98rem; } .lp-stat b { font-size: clamp(1.9rem, 5vw, 2.4rem); }
+  .ht-welcome h2 { font-size: clamp(2.6rem, 7.4vw, 4rem); } .ht-welcome .btn-lg { font-size: 1.08rem; }
+  .ht-hint { font-size: .86rem; } .lp-footer { font-size: 1rem; } .lp-portal h3 { font-size: 1.6rem !important; } .lp-seg button { font-size: 1rem; }
   .lp-grid-cards.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-split { grid-template-columns: 1fr; } .lp-split-l { position: static; }
   .lp-portal { grid-template-columns: 1fr; }
@@ -129,9 +147,10 @@
 @media (max-width: 767px) {
   .ht { height: 270vh; height: 270svh; }
   .ht-img { object-position: 50% 74%; }
-  .ht-hint { top: 78px; font-size: .72rem; padding: 6px 12px; } .ht-cue { display: none; }
+  .ht-hint { top: 78px; font-size: .86rem; padding: 6px 12px; } .ht-cue { display: none; }
 }
 @media (max-width: 600px) {
+  .lp-lead { font-size: 1.1rem; } .lp-h2 { font-size: 2rem; } .ht-welcome h2 { font-size: 2.7rem; } .lp-stat b { font-size: 2rem; } .lp-stat span { font-size: 1rem; }
   .lp-stats2 { gap: 12px; } .lp-stats2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lp-stat { padding: 16px 16px 14px; }
   .lp-grid-cards.g4 { grid-template-columns: 1fr; } .lp-tile { padding: 18px; } .lp-dept { padding: 10px 10px 18px; }
   .lp-feats .lp-tile { grid-template-columns: 1fr; } .lp-feats .lp-ico { grid-row: auto; margin-bottom: 12px; }
