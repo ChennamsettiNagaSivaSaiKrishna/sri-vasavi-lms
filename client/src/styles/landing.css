@@ -208,3 +208,28 @@
 .lg-form { padding: clamp(24px, 5vw, 48px); display: grid; gap: 14px; align-content: center; }
 @media (max-width: 760px) { .lg-card { grid-template-columns: 1fr; border-radius: 22px; } .lg-art { min-height: 0; padding: 24px; } .lg-art .lg-hide-sm { display: none; } }
 
+
+/* sign-in algorithm scene: every piece slides by --mx / --my (set on .lg-wrap) scaled by its own depth --d */
+.lg-wrap { --mx: 0; --my: 0; }
+.lg-card { transform: perspective(1400px) rotateY(calc(var(--mx) * 2.4deg)) rotateX(calc(var(--my) * -1.8deg)); }
+.al-scene { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.al-scene.front { z-index: 3; }
+.al-layer, .al-it { transform: translate3d(calc(var(--mx) * var(--d) * -30px), calc(var(--my) * var(--d) * -30px), 0); will-change: transform; }
+.al-layer { position: absolute; inset: 0; }
+.al-it { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; }
+.al-it.sv { width: clamp(calc(var(--w) * 3.4px), calc(var(--w) * 1vmin), calc(var(--w) * 14px)); }
+.al-bob { display: block; animation: al-bob var(--bt, 7s) ease-in-out var(--bd, 0s) infinite alternate; }
+@keyframes al-bob { from { transform: translate3d(0, -9px, 0); } to { transform: translate3d(0, 9px, 0); } }
+.al-it svg { display: block; width: 100%; height: auto; overflow: visible; color: var(--accent); stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.al-it svg text { fill: currentColor; stroke: none; font: 600 11px ui-monospace, Consolas, monospace; }
+.al-it.far svg { filter: blur(1.2px); opacity: .4; }
+.al-lit { animation: al-lit 7s ease-in-out infinite; }
+@keyframes al-lit { 0%, 70%, 100% { fill: transparent; } 8%, 30% { fill: currentColor; } }
+.al-dots { position: absolute; inset: -8%; opacity: .55; color: var(--accent); background-image: radial-gradient(circle, color-mix(in srgb, currentColor 40%, transparent) 1.5px, transparent 2px); background-size: 28px 28px; }
+.al-tag { display: block; font: 700 .72rem/1 ui-monospace, Consolas, monospace; letter-spacing: .1em; padding: 6px 10px; border: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: 6px; color: var(--accent); background: color-mix(in srgb, var(--surface) 55%, transparent); white-space: nowrap; }
+.al-mono { display: block; font: 700 1rem/1.4 ui-monospace, Consolas, monospace; color: var(--accent); white-space: nowrap; letter-spacing: .06em; }
+.al-arr { display: flex; }
+.al-arr span { display: grid; place-items: center; width: 34px; height: 34px; margin-left: -1.8px; border: 1.8px solid var(--accent); font: 700 .9rem ui-monospace, Consolas, monospace; color: var(--accent); background: color-mix(in srgb, var(--surface) 55%, transparent); position: relative; }
+.al-arr span::after { content: attr(data-i); position: absolute; bottom: -15px; font-size: .6rem; opacity: .7; }
+@media (max-width: 760px) { .al-it.nm { display: none; } }
+@media (prefers-reduced-motion: reduce) { .al-bob, .al-lit { animation: none; } .lg-card { transform: none; } }

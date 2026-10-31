@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Backdrop from '../components/Backdrop.jsx';
+import { AlgorithmBack, AlgorithmFront, useSceneParallax } from '../components/AlgorithmScene.jsx';
 import ThemeSwitcher from '../components/ThemeSwitcher.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import '../styles/landing.css';
 
 const ROLES = ['Student', 'Faculty', 'HOD', 'Principal', 'Management', 'Admin'];
 
-// Themed sign-in: same backdrop, glass and clay language as the landing page.
+// Themed sign-in: same backdrop, glass and clay language as the landing page, over a parallax computer-science drawing board.
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
@@ -18,6 +19,8 @@ export default function Login() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const wrap = useRef(null);
+  useSceneParallax(wrap);
 
   if (user) return <Navigate to={from} replace />;
 
@@ -28,8 +31,9 @@ export default function Login() {
   };
 
   return (
-    <div className="lg-wrap" style={{ '--p': 0.25 }}>
+    <div className="lg-wrap" ref={wrap} style={{ '--p': 0.25 }}>
       <Backdrop />
+      <AlgorithmBack />
       <div className="absolute left-3 right-3 top-3 z-10 flex items-center justify-between sm:left-6 sm:right-6 sm:top-5">
         <Link to="/" className="btn min-h-[44px]"><Icon name="arrowL" /> Home</Link>
         <ThemeSwitcher />
@@ -56,6 +60,7 @@ export default function Login() {
           <button className="btn btn-primary btn-lg min-h-[48px]" disabled={busy}>{busy ? 'Signing in…' : <>Sign in <Icon name="chevR" /></>}</button>
       </form>
       </div>
+      <AlgorithmFront />
     </div>
   );
 }
