@@ -108,6 +108,20 @@
 .lp-dept .lp-code, .lp-dept h3, .lp-dept p { padding: 0 8px; display: block; }
 .lp-thumb { position: relative; height: 150px; border-radius: 16px; box-shadow: var(--press); margin-bottom: 34px; background-image: url(/assets/campus/photo-2560.webp); background-repeat: no-repeat; background-color: var(--surface-2); }
 .lp-thumb .lp-ico { position: absolute; left: 14px; bottom: -26px; margin: 0; width: 48px; height: 48px; }
+/* the deck of department cards: each card pins under the top bar and the next one slides over it (Landing.jsx shrinks and dims the ones underneath) */
+.lp-stack { margin-top: 30px; padding-bottom: 6vh; }
+.lp-stack .lp-dept { position: sticky; top: 100px; display: grid; grid-template-columns: minmax(220px, 300px) 1fr; align-items: center; gap: 8px clamp(18px, 3vw, 34px); min-height: 212px; margin-bottom: 24px; padding: 14px clamp(18px, 3vw, 34px) 14px 14px; transform-origin: 50% 0; will-change: transform, filter; }
+.lp-stack .lp-thumb { height: auto; align-self: stretch; min-height: 184px; margin: 0; }
+.lp-stack .lp-thumb .lp-ico { bottom: 14px; }
+.lp-stack .lp-dept .lp-code, .lp-stack .lp-dept h3, .lp-stack .lp-dept p { padding: 0; }
+.lp-stack .lp-dept h3 { font-size: clamp(1.3rem, 2.2vw, 1.7rem); margin: 4px 0 8px; font-family: var(--display); }
+.lp-stack .lp-dept p { font-size: 1.06rem; line-height: 1.55; }
+.lp-stack .lp-code { font-size: .86rem; }
+@media (max-width: 767px) {
+  .lp-stack .lp-dept { grid-template-columns: 1fr; min-height: 0; padding: 10px 10px 20px; margin-bottom: 18px; }
+  .lp-stack .lp-thumb { height: 150px; min-height: 0; margin-bottom: 34px; } .lp-stack .lp-thumb .lp-ico { bottom: -26px; }
+  .lp-stack .lp-dept .lp-code, .lp-stack .lp-dept h3, .lp-stack .lp-dept p { padding: 0 8px; }
+}
 .t-door { background-size: 300%; background-position: 50% 52%; } .t-left { background-size: 360%; background-position: 0% 44%; } .t-lamp { background-size: 420%; background-position: 86% 62%; } .t-dome { background-size: 320%; background-position: 50% 8%; }
 .t-stairs { background-size: 380%; background-position: 50% 64%; } .t-palm { background-size: 360%; background-position: 98% 38%; } .t-statue { background-size: 520%; background-position: 50% 62%; } .t-flow { background-size: 340%; background-position: 56% 96%; }
 
@@ -117,6 +131,7 @@
 .lp-feats { display: grid; gap: 16px; }
 .lp-feats .lp-tile { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: start; }
 .lp-feats .lp-ico { grid-row: span 2; margin: 0; }
+.lp-slide { will-change: transform, opacity; }
 
 /* ================= portals: neumorphic segmented control + clay panel ================= */
 .lp-seg { max-width: 100%; margin: 26px 0 18px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; } .lp-seg::-webkit-scrollbar { display: none; } .lp-seg button { flex: none; min-height: 44px; }
@@ -124,6 +139,24 @@
 .lp-portal ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .lp-portal li { display: flex; gap: 10px; align-items: flex-start; }
 .lp-portal li .ic { color: var(--green); margin-top: 3px; flex: none; }
+/* the huge outlined role name behind the tabs and the panel (it slides sideways with the scroll; the text changes with the tab) */
+.lp-portal-stage { position: relative; isolation: isolate; }
+.lp-bigtype { position: absolute; left: 0; top: -.1em; z-index: -1; font-family: var(--display); font-weight: 800; font-size: clamp(4.5rem, 15vw, 11rem); line-height: 1; text-transform: uppercase; white-space: nowrap; color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--accent) 62%, transparent); pointer-events: none; user-select: none; will-change: transform; }
+.lp-float { will-change: transform; }
+.lp-float .lp-portal ul { will-change: transform; }
+
+/* ================= portals: six cards that flip over to their features ================= */
+.lp-flips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 30px; }
+.lp-flip { height: 340px; perspective: 1100px; will-change: transform; }
+.lp-flip-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; will-change: transform; }
+.lp-face { position: absolute; inset: 0; padding: 22px; border-radius: 22px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lp-front { display: grid; align-content: center; justify-items: start; gap: 10px; }
+.lp-front .lp-ico { width: 64px; height: 64px; border-radius: 18px; margin: 0 0 4px; transform: none; } .lp-front .lp-ico .ic { width: 28px; height: 28px; }
+.lp-front h3 { font-family: var(--display); font-size: 1.7rem; margin: 0; } .lp-front p { color: var(--muted); font-size: 1.04rem; margin: 0; }
+.lp-back { transform: rotateY(180deg); display: grid; align-content: start; gap: 12px; }
+.lp-back h3 { font-family: var(--display); font-size: 1.35rem; margin: 0; }
+.lp-back ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.lp-back li { display: flex; gap: 10px; align-items: flex-start; font-size: 1rem; line-height: 1.5; } .lp-back li .ic { color: var(--green); margin-top: 3px; flex: none; }
 
 /* ================= closing band with the photo behind ================= */
 .lp-band { position: relative; overflow: hidden; border-radius: 30px; text-align: center; color: #fff; padding: clamp(48px, 8vw, 96px) 24px; background: #241a5c; box-shadow: var(--clay-shadow); }
@@ -135,6 +168,7 @@
 
 /* ================= responsive ================= */
 @media (max-width: 1023px) {
+  .lp-flips { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lp-flip { height: 370px; } .lp-back li { font-size: 1.04rem; }
   .lp-lead { font-size: 1.12rem; line-height: 1.6; } .lp-h2 { font-size: clamp(2rem, 5.2vw, 2.5rem); }
   .lp-tile h3 { font-size: 1.2rem; } .lp-tile p, .lp-portal li { font-size: 1.04rem; line-height: 1.55; } .lp-code { font-size: .84rem; } .eyebrow { font-size: .86rem; }
   .lp-stat span { font-size: .98rem; } .lp-stat b { font-size: clamp(1.9rem, 5vw, 2.4rem); }
@@ -150,6 +184,7 @@
   .ht-hint { top: 78px; font-size: .86rem; padding: 6px 12px; } .ht-cue { display: none; }
 }
 @media (max-width: 600px) {
+  .lp-flips { grid-template-columns: 1fr; } .lp-flip { height: 410px; }
   .lp-lead { font-size: 1.1rem; } .lp-h2 { font-size: 2rem; } .ht-welcome h2 { font-size: 2.7rem; } .lp-stat b { font-size: 2rem; } .lp-stat span { font-size: 1rem; }
   .lp-stats2 { gap: 12px; } .lp-stats2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lp-stat { padding: 16px 16px 14px; }
   .lp-grid-cards.g4 { grid-template-columns: 1fr; } .lp-tile { padding: 18px; } .lp-dept { padding: 10px 10px 18px; }
@@ -158,6 +193,8 @@
 @media (max-width: 400px) { .lp-login span { display: none; } .lp-login { padding-left: 14px; padding-right: 14px; } }
 @media (max-width: 340px) { .lp-brand { font-size: .92rem; } }
 @media (prefers-reduced-motion: reduce) {
+  .lp-flip-in { transform: rotateY(180deg) !important; } .lp-flip { transform: none !important; }
+  .lp-stack .lp-dept { position: static; transform: none !important; filter: none !important; }
   .ht { height: auto; } .ht-stick { position: relative; height: min(100svh, 780px); } .ht-motes, .ht-cue, .ht-hint { display: none; }
   .rv { opacity: 1; transform: none; transition: none; } .lp-tile, .lp-tile:hover { transform: none; } .lp-grid, .lp-blob { transform: none !important; }
 }

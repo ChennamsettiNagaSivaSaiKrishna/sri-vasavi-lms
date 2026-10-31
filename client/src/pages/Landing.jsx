@@ -188,6 +188,15 @@ export default function Landing() {
     const el = root.current;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const cta = el.querySelector('.lp-ctabg'), hero = el.querySelector('#top');
+    // The deck: card i pins at tops[i] (each a few pixels lower than the one before, so the edges of the cards underneath stay visible). The nearer the next card
+    // gets to the pinned one, the more the pinned one shrinks (7%) and dims (28%), so the deck reads as layers.
+    // Platform tiles: each slides in from the left or the right in turn and settles as it reaches the middle of the screen
+    const slides = [...el.querySelectorAll('.lp-slide')];
+    // Portals: the big role name behind the panel slides sideways with the scroll, while the panel and its list float at their own, slower speeds
+    const bigtype = el.querySelector('.lp-bigtype'), floater = el.querySelector('.lp-float');
+    const deck = [...el.querySelectorAll('.lp-stack .lp-dept')], tops = [];
+    const layoutDeck = () => { const sm = innerWidth < 768, base = sm ? 84 : 100, step = sm ? 10 : 14; deck.forEach((c, i) => { tops[i] = base + i * step; c.style.top = `${tops[i]}px`; }); };
+    layoutDeck(); addEventListener('resize', layoutDeck);
     let tick = false;
     const onScroll = () => {
       if (tick) return; tick = true;
@@ -196,6 +205,21 @@ export default function Landing() {
         el.style.setProperty('--p', Math.min(1, scrollY / Math.max(1, innerHeight * 1.2)).toFixed(3));
         // over the photo the top bar is bare (white text, hairline); once the hero has scrolled away it becomes the usual glass pill
         el.dataset.hero = scrollY < Math.max(80, (hero?.offsetHeight || 0) - innerHeight) ? '1' : '0';
+        if (!reduce && floater) {
+          const r = floater.getBoundingClientRect(), c = (r.top + r.height / 2 - innerHeight / 2) / innerHeight, k = clamp(c, -1, 1);
+          bigtype.style.transform = `translate3d(${(-c * Math.min(300, innerWidth * 0.3)).toFixed(0)}px, 0, 0)`;
+          floater.style.transform = `translate3d(0, ${(k * 28).toFixed(1)}px, 0)`;
+          const ul = floater.querySelector('ul'); if (ul) ul.style.transform = `translate3d(0, ${(k * 16).toFixed(1)}px, 0)`;
+        }
+        if (!reduce) slides.forEach((s) => {
+          const r = s.getBoundingClientRect(), c = (r.top + r.height / 2 - innerHeight / 2) / innerHeight, a = clamp(c, 0, 1), dir = Number(s.dataset.dir), reach = Math.min(150, innerWidth * 0.26);
+          s.style.transform = a ? `translate3d(${(dir * a * reach).toFixed(1)}px, 0, 0) rotate(${(dir * a * 3).toFixed(2)}deg)` : ''; s.style.opacity = (1 - clamp(c - 0.35, 0, 1) * 0.9).toFixed(2);
+        });
+        if (!reduce) deck.forEach((c, i) => {
+          const next = deck[i + 1]; let cover = 0;
+          if (next) cover = clamp(1 - (next.getBoundingClientRect().top - tops[i]) / Math.max(220, c.offsetHeight * 0.9), 0, 1);
+          c.style.transform = cover ? `scale(${(1 - cover * 0.07).toFixed(3)})` : ''; c.style.filter = cover ? `brightness(${(1 - cover * 0.28).toFixed(3)})` : '';
+        });
         if (cta && !reduce) { const r = cta.parentElement.getBoundingClientRect(); cta.style.transform = `translate3d(0, ${(-(r.top + r.height / 2 - innerHeight / 2) * 0.16).toFixed(1)}px, 0)`; }
       });
     };
@@ -209,7 +233,7 @@ export default function Landing() {
     el.addEventListener('pointermove', tilt); el.addEventListener('pointerout', untilt);
     const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); io.unobserve(x.target); } }), { threshold: 0.12 });
     el.querySelectorAll('.rv').forEach((n) => io.observe(n));
-    return () => { removeEventListener('scroll', onScroll); io.disconnect(); el.removeEventListener('pointermove', tilt); el.removeEventListener('pointerout', untilt); };
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', layoutDeck); io.disconnect(); el.removeEventListener('pointermove', tilt); el.removeEventListener('pointerout', untilt); };
   }, []);
 
   const go = (id) => { setMenu(false); document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
@@ -254,11 +278,11 @@ export default function Landing() {
           <span className="eyebrow rv">Departments</span>
           <h2 className="lp-h2 rv" style={{ '--i': 1 }}>Eight branches, one consistent learning experience</h2>
           <p className="lp-lead rv" style={{ '--i': 2 }}>Every department follows the same structure — course, units, topics — so students and faculty always know where to find things.</p>
-          <div className="lp-grid-cards g4">
-            {BRANCHES.map(([code, name, text, icon, crop], i) => (
-              <article key={code} className="lp-tile lp-dept clay rv" style={{ '--i': i % 4 }}>
+          <div className="lp-stack">
+            {BRANCHES.map(([code, name, text, icon, crop]) => (
+              <article key={code} className="lp-dept clay">
                 <div className={`lp-thumb t-${crop}`} role="img" aria-label={`${name} campus view`}><span className="lp-ico"><Icon name={icon} /></span></div>
-                <span className="lp-code">{code}</span><h3>{name}</h3><p>{text}</p>
+                <div className="lp-dept-body"><span className="lp-code">{code}</span><h3>{name}</h3><p>{text}</p></div>
               </article>
             ))}
           </div>
@@ -273,7 +297,7 @@ export default function Landing() {
             </div>
             <div className="lp-feats">
               {FEATURES.map(([icon, t, d], i) => (
-                <article key={t} className="lp-tile lp-glass rv" style={{ '--i': i % 2 }}><div className="lp-ico"><Icon name={icon} /></div><h3>{t}</h3><p>{d}</p></article>
+                <div key={t} className="lp-slide" data-dir={i % 2 ? 1 : -1}><article className="lp-tile lp-glass"><div className="lp-ico"><Icon name={icon} /></div><h3>{t}</h3><p>{d}</p></article></div>
               ))}
             </div>
           </div>
@@ -282,10 +306,15 @@ export default function Landing() {
         <section id="portals" className="lp-section lp-wrap">
           <span className="eyebrow rv">Portals</span>
           <h2 className="lp-h2 rv" style={{ '--i': 1 }}>The right workspace for every role</h2>
-          <div className="seg lp-seg rv" role="tablist" style={{ '--i': 2 }}>{Object.keys(PORTALS).map((r) => <button key={r} role="tab" aria-selected={portal === r} className={portal === r ? 'on' : ''} onClick={() => setPortal(r)}>{r}</button>)}</div>
-          <div className="clay lp-portal rv" style={{ '--i': 3 }}>
-            <div><h3 className="display" style={{ fontSize: '1.5rem', margin: '0 0 8px' }}>{portal} portal</h3><p className="muted">Switch roles instantly if you hold more than one — for example HOD and Faculty.</p></div>
-            <ul>{PORTALS[portal].map((x) => <li key={x}><Icon name="check" /><span>{x}</span></li>)}</ul>
+          <div className="lp-portal-stage">
+            <div className="lp-bigtype" aria-hidden="true">{portal}</div>
+            <div className="seg lp-seg rv" role="tablist" style={{ '--i': 2 }}>{Object.keys(PORTALS).map((r) => <button key={r} role="tab" aria-selected={portal === r} className={portal === r ? 'on' : ''} onClick={() => setPortal(r)}>{r}</button>)}</div>
+            <div className="lp-float">
+              <div className="clay lp-portal rv" style={{ '--i': 3 }}>
+                <div><h3 className="display" style={{ fontSize: '1.5rem', margin: '0 0 8px' }}>{portal} portal</h3><p className="muted">Switch roles instantly if you hold more than one — for example HOD and Faculty.</p></div>
+                <ul>{PORTALS[portal].map((x) => <li key={x}><Icon name="check" /><span>{x}</span></li>)}</ul>
+              </div>
+            </div>
           </div>
         </section>
 
