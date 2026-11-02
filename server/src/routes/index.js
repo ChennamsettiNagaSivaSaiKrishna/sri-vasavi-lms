@@ -24,7 +24,8 @@ const db = require('../config/db');
 // /health?db=1 also checks the database (and keeps a free-tier database awake when something pings it every few minutes).
 router.get('/health', async (req, res) => {
   if (!req.query.db) return res.json({ ok: true });
-  try { await db.query('SELECT 1'); res.json({ ok: true, db: true }); } catch { res.status(503).json({ ok: false, db: false }); }
+  // `reason` is only the error code (e.g. ETIMEDOUT, ER_ACCESS_DENIED_ERROR), never the host, user or message, so it is safe to show and tells the owner what to fix
+  try { await db.query('SELECT 1'); res.json({ ok: true, db: true }); } catch (e) { res.status(503).json({ ok: false, db: false, reason: String(e.code || e.name || 'unknown').slice(0, 40) }); }
 });
 
 // --- auth
