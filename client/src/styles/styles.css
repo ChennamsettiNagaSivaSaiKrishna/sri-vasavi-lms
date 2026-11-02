@@ -26,7 +26,7 @@
   --press: inset 4px 4px 10px rgba(132, 101, 70, 0.16), inset -4px -4px 10px rgba(255, 255, 255, 0.8);
   --r: 22px;
   --r-sm: 14px;
-  --sb-w: 272px;
+  --sb-w: 292px;
   --sb-w-c: 84px;
   --font: 'Plus Jakarta Sans', system-ui, sans-serif;
   --display: 'Fraunces', Georgia, serif;
@@ -109,14 +109,17 @@ main.enter > * { animation: rise 0.45s cubic-bezier(.2,.8,.2,1) both; }
 .sidebar.collapsed { width: calc(var(--sb-w-c) - 28px); }
 .sb-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 10px; border-bottom: 1px dashed var(--line); }
 .sidebar.collapsed .sb-top { flex-direction: column; }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-mark svg { width: 40px; height: 40px; display: block; filter: drop-shadow(2px 4px 6px rgba(224, 138, 46, 0.35)); }
-.brand-text { font-family: var(--display); font-size: 1.08rem; white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.brand-mark { flex: none; }
+.brand-mark svg { width: 38px; height: 38px; display: block; filter: drop-shadow(2px 4px 6px rgba(224, 138, 46, 0.35)); }
+.brand-text { font-family: var(--display); font-size: 1rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .brand-text b { font-weight: 700; }
 .sb-toggle { width: 34px; height: 34px; border: 0; border-radius: 11px; display: grid; place-items: center; cursor: pointer; background: var(--surface); box-shadow: var(--clay-shadow-sm); color: var(--muted); flex: none; }
 .sb-toggle:hover { color: var(--ink); }
-.sb-nav { display: grid; gap: 6px; }
-.sb-nav a { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-radius: 15px; font-weight: 600; color: var(--ink-2); transition: background 0.2s, color 0.2s; white-space: nowrap; }
+.sb-nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } /* minmax(0,…): a long label must not stretch the column past the rail (it used to clip the highlight) */
+.sb-nav a { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 10px; border-radius: 15px; font-weight: 600; font-size: 0.95rem; color: var(--ink-2); transition: background 0.2s, color 0.2s; white-space: nowrap; min-width: 0; }
+.sb-nav a .ic { flex: none; }
+.sb-nav a .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sb-nav a .ic { width: 22px; height: 22px; }
 .sb-nav a:hover { background: rgba(var(--accent-rgb), 0.07); color: var(--ink); }
 .sb-nav a.active { background: linear-gradient(160deg, var(--accent-from), var(--accent-to)); color: #fff; box-shadow: 5px 8px 16px rgba(var(--accent-dark-rgb), 0.32), inset 2px 2px 3px rgba(255, 255, 255, 0.3); }
