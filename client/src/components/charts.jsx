@@ -61,7 +61,7 @@ export function Bars({ data, days, color = '#6a54e0', empty = 'No activity in th
   const list = [];
   for (let i = days - 1; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); list.push({ day: d, value: byDay.get(d) || 0 }); }
   const max = Math.max(1, ...list.map((d) => d.value));
-  const W = 320, H = 110, pad = 18, bw = (W - 2) / list.length;
+  const W = 320, H = 110, pad = 24, bw = (W - 2) / list.length;
   if (!data.length) return <p className="muted small" style={{ margin: '28px 0' }}>{empty}</p>;
   return (
     <svg viewBox={`0 0 ${W} ${H + pad}`} className="bars" role="img" aria-label={`Bars: ${list.length} days, highest ${max}`}>
@@ -71,9 +71,9 @@ export function Bars({ data, days, color = '#6a54e0', empty = 'No activity in th
           <title>{`${d.day}: ${d.value}`}</title>
         </rect>
       ))}
-      <text x="0" y={H + 13} fontSize="9" fill="var(--muted)">{list[0].day.slice(5)}</text>
-      <text x={W} y={H + 13} fontSize="9" fill="var(--muted)" textAnchor="end">{list[list.length - 1].day.slice(5)}</text>
-      <text x={W} y="9" fontSize="9" fill="var(--muted)" textAnchor="end">max {max}</text>
+      <text x="0" y={H + 16} fontSize="12.5" fill="var(--muted)">{list[0].day.slice(5)}</text>
+      <text x={W} y={H + 16} fontSize="12.5" fill="var(--muted)" textAnchor="end">{list[list.length - 1].day.slice(5)}</text>
+      <text x={W} y="11" fontSize="12.5" fill="var(--muted)" textAnchor="end">max {max}</text>
     </svg>
   );
 }

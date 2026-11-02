@@ -1,0 +1,37 @@
+/* ===== Phones, signed-in app only (the landing page and sign-in screen are untouched: everything is scoped to .app) =====
+   Driven by the responsive audit (e2e/audit): text under 12px, controls under 44px, and endless table scrolls. */
+
+/* Accent picker: four 20px dots become one 44px button that shows the current accent and cycles on tap */
+@media (max-width: 760px) {
+  .sw-compact { padding: 0; gap: 0; }
+  .sw-compact button[aria-checked='false'] { display: none; }
+  .sw-compact button[aria-checked='true'] { width: 44px; height: 44px; border-radius: 50%; border: 0 !important; background-clip: content-box !important; padding: 12px; box-shadow: inset 0 0 0 2px var(--surface); }
+  .sw-compact button[aria-checked='true']::after { inset: 0; }
+}
+
+@media (max-width: 760px) {
+  /* Readable minimum: nothing the student must read sits under 12.5px */
+  .app .chip, .app .eyebrow, .app dt, .app small, .app .small, .app .hint, .app .muted.small { font-size: max(.8rem, 12.5px); }
+  .app .tbl.cards td::before, .app .donut-mid span, .app .hm-months span, .app .unit-prog b, .app .studio-label { font-size: max(.78rem, 12.5px); }
+
+  /* anything else that fell under the floor (small captions, heat-map legends, leaderboard initials, slider labels) */
+  .app :where(small, em, .lb-av, .hm-days span, .heat-legend span) { font-size: max(.78rem, 12px) !important; }
+
+  /* Touch targets: pills, tab buttons, table actions, legend rows and sliders reach 44px */
+  .app .tag, .app .seg button, .app .studio-opts button, .app .rolepick label { min-height: 44px; }
+  .app .tbl td .btn, .app .tbl td button, .app .tbl .btn-sm, .app .row-actions .btn { min-height: 44px; min-width: 44px; }
+  .app .donut-legend button { min-height: 44px; }
+  .app input[type='range'] { min-height: 44px; }
+  .app .input-wrap input, .app .input-wrap select { min-height: 44px; }
+  .app input[type='text'], .app input[type='password'], .app input[type='email'], .app input[type='search'], .app input[type='number'] { min-height: 44px; }
+
+  /* Analytics: folded sections read like a menu */
+  .an-fold { padding: 0; overflow: hidden; }
+  .an-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 0 var(--pad, 18px); cursor: pointer; list-style: none; }
+  .an-fold > summary::-webkit-details-marker { display: none; }
+  .an-fold > summary h3 { margin: 0; }
+  .an-fold > summary .ic { transition: transform .2s ease; flex: none; }
+  .an-fold[open] > summary .ic { transform: rotate(180deg); }
+  .an-fold > :not(summary) { margin-inline: 14px; }
+  .an-fold > :last-child { margin-bottom: 16px; }
+}

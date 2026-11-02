@@ -11,6 +11,7 @@ import './styles/theme.css';
 import './styles/builder.css';
 import './styles/motion.css';
 import './styles/tailwind.css';
+import './styles/mobile.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

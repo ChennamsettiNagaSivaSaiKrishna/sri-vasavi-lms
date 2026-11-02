@@ -19,7 +19,7 @@ function loadApi() {
 export class YouTubeMedia extends EventTarget {
   constructor() {
     super();
-    this._dead = false; this.player = null; this._t = 0; this._paused = true; this._rate = 1; this._dur = 0; this._seeking = false; this._poll = 0; this._last = 0; this._lastWall = 0;
+    this._dead = false; this.errorCode = null; this.player = null; this._t = 0; this._paused = true; this._rate = 1; this._dur = 0; this._seeking = false; this._poll = 0; this._last = 0; this._lastWall = 0;
   }
 
   async mount(el, id) {
@@ -32,7 +32,7 @@ export class YouTubeMedia extends EventTarget {
         events: {
           onReady: () => { this._dur = this.player.getDuration() || 0; this.dispatchEvent(new Event('loadedmetadata')); resolve(); },
           onStateChange: (e) => this._state(e.data),
-          onError: () => this.dispatchEvent(new Event('error')),
+          onError: (e) => { this.errorCode = e.data; this.dispatchEvent(new Event('error')); resolve(); },
         },
       });
     });

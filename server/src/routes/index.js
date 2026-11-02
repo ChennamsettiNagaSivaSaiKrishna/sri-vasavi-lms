@@ -19,8 +19,12 @@ const mentor = require('../controllers/mentorController');
 const express = require('express');
 const db = require('../config/db');
 
-router.get('/health', async (_req, res) => {
-  try { await db.query('SELECT 1'); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
+// Liveness: answers as soon as the process is up, whatever the database is doing. The host (Render) uses this to decide the instance can take
+// traffic, so a sleeping or unreachable database shows the app's own error instead of an endless "service waking up" page.
+// /health?db=1 also checks the database (and keeps a free-tier database awake when something pings it every few minutes).
+router.get('/health', async (req, res) => {
+  if (!req.query.db) return res.json({ ok: true });
+  try { await db.query('SELECT 1'); res.json({ ok: true, db: true }); } catch { res.status(503).json({ ok: false, db: false }); }
 });
 
 // --- auth

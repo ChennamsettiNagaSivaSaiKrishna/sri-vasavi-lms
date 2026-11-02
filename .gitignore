@@ -4,3 +4,5 @@ dist/
 *.log
 server/storage/
 .claude/
+.qa_storage/
+.qa_storage2/

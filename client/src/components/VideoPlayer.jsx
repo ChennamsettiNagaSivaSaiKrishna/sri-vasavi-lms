@@ -5,8 +5,10 @@ import { useUI } from '../context/UIContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { fmt } from '../utils/format.js';
 import { YouTubeMedia, youtubeId } from '../utils/youtube.js';
+import { YT_ERRORS, fileError } from '../utils/videoErrors.js';
 
 const MAX_RATE = 1.5;
+
 const SYNC_EVERY_MS = 12000; // play, pause, end and leaving the page also sync at once; the server clamp allows 1.6x elapsed time + 2 s
 
 // Non-skippable player. Verified watch time is tracked locally for instant feedback and synced to the API, which clamps it
@@ -34,7 +36,7 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
   const [pct, setPct] = useState(0);
   const [notes, setNotes] = useState([]);
   const [verifiedForNotes, setVerifiedForNotes] = useState(live.current.verified);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
   const [ready, setReady] = useState(!yt);
   const media = () => (yt ? mediaRef.current : videoRef.current);
 
@@ -44,7 +46,8 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
     let alive = true; const m = new YouTubeMedia();
     // A fresh element per mount: the YouTube API replaces the element it is given, so reusing one (StrictMode remount) breaks the player.
     const el = document.createElement('div'); holderRef.current.appendChild(el);
-    m.mount(el, yt).then(() => { if (alive) { mediaRef.current = m; setReady(true); } }).catch(() => setFailed(true));
+    m.addEventListener('error', () => { if (alive) setFailed(YT_ERRORS[m.errorCode] || 'This YouTube video could not be loaded.'); });
+    m.mount(el, yt).then(() => { if (alive && !m.errorCode) { mediaRef.current = m; setReady(true); } }).catch(() => setFailed('YouTube could not be reached. Check your connection, or that YouTube is not blocked on this network.'));
     return () => { alive = false; mediaRef.current = null; m.destroy(); holderRef.current?.replaceChildren(); };
   }, [yt, topic.id]);
 
@@ -120,7 +123,7 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
     const onPlay = () => { setPlaying(true); setLeftTab(false); syncNow(); startTimer(); };
     const onPause = () => { L.pos = video.currentTime; setPlaying(false); stopTimer(); syncNow(true); };
     const onEnded = () => { L.verified = Math.max(L.verified, L.dur); setVerifiedForNotes(L.verified); stopTimer(); syncNow(true); };
-    const onError = () => setFailed(true);
+    const onError = () => setFailed(yt ? (YT_ERRORS[video.errorCode] || 'This YouTube video could not be played.') : fileError(video, topic.src));
     const noCtx = (e) => e.preventDefault();
     const onAway = () => { if (!video.paused) { video.pause(); setLeftTab(true); } };
     const onVis = () => { if (document.hidden) onAway(); };
@@ -203,7 +206,7 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
           <span><Icon name="clock" /> Faculty duration <b>{fmt(topic.duration)}</b></span>
           <span><Icon name="target" /> Mandatory watch ({PCT}%) <b>{fmt(L.threshold)}</b></span>
           <span className="vp-status">
-            {failed ? <span className="chip chip-red">Video failed to load — check your connection</span>
+            {failed ? <span className="chip chip-red" role="alert">{failed}</span>
               : completed ? <span className="chip chip-green"><Icon name="check" /> Completed — threshold met</span>
                 : <span className="chip chip-amber">{Math.round(pct)}% of mandatory watch</span>}
           </span>

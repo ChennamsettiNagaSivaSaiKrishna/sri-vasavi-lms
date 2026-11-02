@@ -35,3 +35,13 @@ Render dashboard → **New → Blueprint** → pick the repo. It reads `render.y
 ## Notes
 - Change the demo passwords (`veda@123`) before sharing the link widely.
 - To move to a real deployment later: paid web instance, a paid database, and a persistent disk mounted at `STORAGE_DIR`.
+
+
+## If the site shows "Service waking up" for a long time
+
+Render's free plan puts the service to sleep after 15 minutes without a visit; the next visit shows that page for about a minute while the app starts. That is normal.
+If it never finishes:
+
+1. **The database is asleep.** The free Aiven MySQL powers itself off when idle. Open the Aiven console and power it on, then reload the site. `/api/health?db=1` tells you: it answers `{"ok":true,"db":true}` only when the database is reachable (plain `/api/health` only says the app itself is up).
+2. **Check the Render logs** (service -> Logs). `Access denied` means `DB_PASSWORD` is wrong; `ECONNREFUSED` / `ETIMEDOUT` means the database is off or the host/port is wrong.
+3. **Keep it awake** (optional): a free monitor such as UptimeRobot calling `https://<your-service>.onrender.com/api/health?db=1` every 5-10 minutes keeps both the service and the database from sleeping.

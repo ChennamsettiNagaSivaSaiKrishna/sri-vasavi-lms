@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Pick from '../components/Pick.jsx';
 import { Bars, Donut, group } from '../components/charts.jsx';
+import useMedia from '../hooks/useMedia.js';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
@@ -22,7 +23,13 @@ const QUIZ_COLORS = ['#d6454d', '#e2a53a', '#3a66c4', '#2f9e6a'];
 const ATT_COLORS = ['#d6454d', '#e2a53a', '#2f9e6a'];
 
 const Tile = ({ label, value, sub, accent }) => <div className="an-tile clay"><span className="muted small">{label}</span><b style={accent ? { color: accent } : undefined}>{value}</b>{sub && <small className="muted">{sub}</small>}</div>;
-const Card = ({ title, note, children, wide }) => <section className={`clay pad an-card ${wide ? 'wide' : ''}`}><h3>{title}</h3>{note && <p className="muted small" style={{ margin: '0 0 8px' }}>{note}</p>}{children}</section>;
+// `fold`: long tables collapse behind their title on phones so the page is a short list of headlines instead of one endless scroll.
+const Card = ({ title, note, children, wide, fold }) => {
+  const phone = useMedia('(max-width: 760px)');
+  const body = <>{note && <p className="muted small" style={{ margin: '0 0 8px' }}>{note}</p>}{children}</>;
+  if (fold && phone) return <details className={`clay pad an-card an-fold ${wide ? 'wide' : ''}`}><summary><h3>{title}</h3><Icon name="chevD" /></summary>{body}</details>;
+  return <section className={`clay pad an-card ${wide ? 'wide' : ''}`}><h3>{title}</h3>{body}</section>;
+};
 const Bar = ({ v }) => <div className="progress-row" style={{ minWidth: 110 }}><div className="progress"><span style={{ width: `${v}%` }} /></div><b>{v}%</b></div>;
 
 export default function Analytics() {
@@ -109,7 +116,7 @@ export default function Analytics() {
         <Card title={`New enrolments each day (last ${f.days} days)`} note="Enrolments made from the Courses catalogue."><Bars data={c.enrolments} days={Number(f.days)} color="#2a9d8f" empty="No new enrolments in this period" /></Card>
       </div>
 
-      <Card title="Subjects assigned and their progress" wide note="The subjects the chosen departments own, who teaches them and how the students are doing.">
+      <Card title="Subjects assigned and their progress" wide fold note="The subjects the chosen departments own, who teaches them and how the students are doing.">
         <div className="tbl-wrap"><table className="tbl cards">
           <thead><tr><th>Code</th><th>Subject</th><th>Dept</th><th>Faculty</th><th>Status</th><th>Topics</th><th>Enrolled</th><th>Progress</th><th>Completed</th></tr></thead>
           <tbody>
@@ -123,7 +130,7 @@ export default function Analytics() {
           </tbody></table></div>
       </Card>
 
-      <Card title="Topic feedback — lowest rated first" wide note="Students rate every topic from 1 to 5 stars. Low ratings point at videos and notes that need another look.">
+      <Card title="Topic feedback — lowest rated first" wide fold note="Students rate every topic from 1 to 5 stars. Low ratings point at videos and notes that need another look.">
         {!fb || !fb.topics.length ? <p className="muted" style={{ margin: 0 }}>No topic has been rated yet for these filters.</p> : (
           <div className="tbl-wrap"><table className="tbl cards"><thead><tr><th>Topic</th><th>Subject</th><th>Faculty</th><th>Rating</th><th>Responses</th><th>Rated 1–2</th></tr></thead>
             <tbody>{fb.topics.map((t) => <tr key={t.id}><td data-l="Topic"><b>{t.title}</b></td><td data-l="Subject">{t.code} <small className="muted">{t.course}</small></td><td data-l="Faculty">{t.faculty || '–'}</td><td data-l="Rating"><span className={`chip ${t.avg < 3 ? 'chip-red' : t.avg < 4 ? 'chip-amber' : 'chip-green'}`}>{t.avg} / 5</span></td><td data-l="Responses">{t.responses}</td><td data-l="Rated 1–2">{t.low}%</td></tr>)}</tbody></table></div>
@@ -131,19 +138,19 @@ export default function Analytics() {
       </Card>
 
       <div className="an-grid two">
-        <Card title="Faculty workload" note="Subjects owned, students assigned by the HOD, and how far the scholars in their subjects have got.">
+        <Card title="Faculty workload" fold note="Subjects owned, students assigned by the HOD, and how far the scholars in their subjects have got.">
           <div className="tbl-wrap"><table className="tbl cards"><thead><tr><th>Faculty</th><th>Subjects</th><th>Assigned</th><th>Scholars</th><th>Progress</th></tr></thead>
             <tbody>{data.faculty.map((w) => <tr key={w.id}><td data-l="Faculty"><b>{w.name}</b> <span className="mono muted small">{w.regId}</span></td><td data-l="Subjects">{w.subjects}</td><td data-l="Assigned">{w.assigned}</td><td data-l="Scholars">{w.scholars}</td><td data-l="Progress"><Bar v={w.scholarProgress} /></td></tr>)}
               {!data.faculty.length && <tr><td colSpan={5} className="muted">No faculty in these departments.</td></tr>}</tbody></table></div>
         </Card>
-        <Card title="Students needing attention" note={`Attendance below ${data.filters.attendanceThreshold}% or course progress below 35%.`}>
+        <Card title="Students needing attention" fold note={`Attendance below ${data.filters.attendanceThreshold}% or course progress below 35%.`}>
           {data.truncated ? <p className="muted">Too many students to list — pick a department to see this table.</p> : (
             <div className="tbl-wrap"><table className="tbl cards"><thead><tr><th>Roll</th><th>Name</th><th>Dept</th><th>Why</th></tr></thead>
               <tbody>{data.attention.map((a) => <tr key={a.regId}><td data-l="Roll" className="mono">{a.regId}</td><td data-l="Name">{a.name}</td><td data-l="Dept">{a.dept}</td><td data-l="Why"><span className="chip chip-red">{a.why}</span></td></tr>)}
                 {!data.attention.length && <tr><td colSpan={4} className="muted">Nobody needs attention for these filters.</td></tr>}</tbody></table></div>
           )}
         </Card>
-        <Card title="Top performers" note="Highest course progress among students with at least one enrolment.">
+        <Card title="Top performers" fold note="Highest course progress among students with at least one enrolment.">
           {data.truncated ? <p className="muted">Pick a department to see this table.</p> : (
             <div className="tbl-wrap"><table className="tbl cards"><thead><tr><th>Roll</th><th>Name</th><th>Dept</th><th>Progress</th></tr></thead>
               <tbody>{data.leaders.map((a) => <tr key={a.regId}><td data-l="Roll" className="mono">{a.regId}</td><td data-l="Name">{a.name}</td><td data-l="Dept">{a.dept}</td><td data-l="Progress"><Bar v={a.progress} /></td></tr>)}

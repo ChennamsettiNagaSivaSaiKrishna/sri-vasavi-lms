@@ -16,7 +16,7 @@ import Notices from './pages/Notices.jsx';
 import Builder from './pages/Builder.jsx';
 import CustomPage from './pages/CustomPage.jsx';
 import { useUIConfig } from './context/UIConfigContext.jsx';
-import { buildNav, ROUTE_KEY } from './utils/nav.js';
+import { baseNav, buildNav, ROUTE_KEY } from './utils/nav.js';
 import Studio from './pages/Studio.jsx';
 import Students from './pages/Students.jsx';
 import Analytics from './pages/Analytics.jsx';
@@ -51,7 +51,10 @@ function Shell() {
   // A tab the admin hid for this role is closed here too (the data itself stays protected by the API's own role checks).
   const routeKey = first === 'p' ? `page:${pathname.split('/')[2]}` : (first in ROUTE_KEY ? ROUTE_KEY[first] : first);
   const visibleKeys = new Set(buildNav(user.activeRole, ui, user.toolsUnlocked).map((n) => n.route));
-  const hiddenByAdmin = first !== '' && routeKey !== 'profile' && (first in ALLOW || ['messages', 'notices', 'p'].includes(first)) && !visibleKeys.has(routeKey);
+  // Messages and notices are reached from the header bell / megaphone by every role, so a role whose side menu does not list them (students) must still be let in;
+  // only a tab that is in the role's own menu and that the admin removed is closed.
+  const inRoleMenu = first === 'p' || baseNav(user.activeRole).some((n) => n.route === routeKey);
+  const hiddenByAdmin = first !== '' && routeKey !== 'profile' && inRoleMenu && (first in ALLOW || ['messages', 'notices', 'p'].includes(first)) && !visibleKeys.has(routeKey);
   const allowed = allowedByRole && !hiddenByAdmin;
   const main = useRef(null);
   useTooltips();

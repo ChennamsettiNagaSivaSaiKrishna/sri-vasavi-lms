@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { Block } from '../context/UIConfigContext.jsx';
 
@@ -56,7 +56,6 @@ export default function Profile() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [alerts, setAlerts] = useState({ sms: !!user.alertSms, email: !!user.alertEmail, threshold: user.alertThreshold });
-  const alertsLoaded = useRef(false);
   const [pw, setPw] = useState({ current: '', next: '', again: '' });
   const [pwBusy, setPwBusy] = useState(false);
   const [pwError, setPwError] = useState('');
@@ -96,7 +95,8 @@ export default function Profile() {
 
   // Alert preferences autosave (debounced) like the original live-updating panel.
   useEffect(() => {
-    if (!alertsLoaded.current) { alertsLoaded.current = true; return undefined; }
+    // Only students have alert preferences (the API refuses everyone else with 403), and nothing is sent until a value differs from what is saved.
+    if (!student || (alerts.sms === !!user.alertSms && alerts.email === !!user.alertEmail && alerts.threshold === user.alertThreshold)) return undefined;
     const t = setTimeout(() => { api.put('/profile/alerts', alerts).then(() => patchUser({ alertSms: alerts.sms ? 1 : 0, alertEmail: alerts.email ? 1 : 0, alertThreshold: alerts.threshold })).catch((e) => toast(e.message, 'warn')); }, 400);
     return () => clearTimeout(t);
   }, [alerts]); // eslint-disable-line react-hooks/exhaustive-deps

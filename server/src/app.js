@@ -17,7 +17,9 @@ app.use(helmet({
     useDefaults: true,
     directives: {
       'default-src': ["'self'"],
-      'script-src': ["'self'", 'https://cdn.jsdelivr.net'],
+      // YouTube lessons: the IFrame API script, its iframe, and (below) a referrer, which YouTube requires before it will play an embed
+      'script-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://www.youtube.com', 'https://s.ytimg.com'],
+      'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       'font-src': ["'self'", 'https://fonts.gstatic.com'],
       'img-src': ["'self'", 'data:', 'blob:'],
@@ -27,6 +29,7 @@ app.use(helmet({
     },
   } : false,
   crossOriginEmbedderPolicy: false,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, // helmet's default (no-referrer) makes YouTube refuse embeds (error 153)
 }));
 app.use(cors({ origin: env.clientOrigin.split(','), credentials: false, maxAge: 86400 }));
 app.use(compression());
