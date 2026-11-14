@@ -1,5 +1,6 @@
 import { api } from '../api/client.js';
 import { W, H, fillText, withElements } from './certificateModel.js';
+import { loadCertFonts } from './fonts.js';
 
 // Certificates are drawn on a canvas (PNG) from the design the Admin made in "Certificate Template": a list of free-form elements (text, images, shapes)
 // over a background. Designs saved before the free-form editor existed are converted to elements first (withElements), so one renderer draws everything.
@@ -19,6 +20,7 @@ const loadImage = (src) => {
 
 // Fonts and images must be ready before anything is drawn; returns the loaded images by source.
 export async function prepare(design) {
+  await loadCertFonts();
   const wanted = new Set(design.elements.filter((e) => e.type === 'text').map((e) => `${e.italic ? 'italic ' : ''}${e.weight} 40px "${e.font}"`));
   await Promise.all([...wanted].map((f) => document.fonts.load(f).catch(() => {})));
   await document.fonts.ready;

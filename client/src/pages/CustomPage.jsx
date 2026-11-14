@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
@@ -20,7 +21,7 @@ export default function CustomPage() {
   useEffect(() => { setPage(null); setError(null); api.get(`/ui/pages/${slug}`).then((d) => setPage(d.page)).catch(setError); }, [slug]);
 
   if (error) return <div className="page"><p className="err" role="alert">{error.status === 404 ? 'This page is not available.' : error.message}</p><Link className="btn" to="/">Back to home</Link></div>;
-  if (!page) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!page) return <div className="page"><Loader label="Loading…" /></div>;
   const ctx = { user, analytics: analytics.data, stats: stats.data };
   return (
     <div className="page">

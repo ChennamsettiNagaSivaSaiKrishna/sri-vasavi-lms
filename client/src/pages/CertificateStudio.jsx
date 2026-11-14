@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
@@ -5,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { drawDesign, forgetTemplate, layoutText, prepare, renderCertificate } from '../utils/certificate.js';
 import { FONTS, H, PAPERS, PLACEHOLDERS, SAMPLE, SAMPLE_PATH, W, WEIGHTS, eid, newElement, withElements } from '../utils/certificateModel.js';
+import { loadCertFonts } from '../utils/fonts.js';
 import '../styles/certeditor.css';
 
 const HANDLES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
@@ -25,6 +27,7 @@ const Tool = ({ icon, label, onClick, on, disabled }) => <button type="button" c
 
 // Admin: design the certificate every student downloads, on a free canvas. The canvas is drawn by the same renderer the students' download uses.
 export default function CertificateStudio() {
+  useEffect(() => { loadCertFonts(); }, []); // the font picker previews each family
   const { user } = useAuth();
   const { toast } = useUI();
   const [f, setF] = useState(null);
@@ -193,7 +196,7 @@ export default function CertificateStudio() {
   const download = async () => { const cv = await renderCertificate(fRef.current, kind === 'path' ? SAMPLE_PATH : SAMPLE); cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'certificate_preview.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }); };
 
   const overlay = useMemo(() => (selEl && visible(selEl) ? selEl : null), [selEl, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!f) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!f) return <div className="page"><Loader label="Loading…" /></div>;
   const dirty = JSON.stringify(f) !== saved;
   const box = (e) => ({ left: `${(e.x / W) * 100}%`, top: `${(e.y / H) * 100}%`, width: `${(e.w / W) * 100}%`, height: `${(e.h / H) * 100}%`, transform: `rotate(${e.rot}deg)` });
   const hoverEl = hover && hover !== sel ? els.find((e) => e.id === hover) : null;

@@ -1,38 +1,40 @@
+import Loader from './components/Loader.jsx';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Sidebar from './components/Sidebar.jsx';
 import Login from './pages/Login.jsx';
 import Landing from './pages/Landing.jsx';
-import Courses from './pages/Courses.jsx';
-import CourseDetail from './pages/CourseDetail.jsx';
-import Achievements from './pages/Achievements.jsx';
-import Profile from './pages/Profile.jsx';
-import Tests from './pages/Tests.jsx';
-import Users from './pages/Users.jsx';
-import Settings from './pages/Settings.jsx';
-import RoleHome from './pages/RoleHome.jsx';
-import Messages from './pages/Messages.jsx';
-import Notices from './pages/Notices.jsx';
-import Builder from './pages/Builder.jsx';
-import CustomPage from './pages/CustomPage.jsx';
 import { useUIConfig } from './context/UIConfigContext.jsx';
 import { baseNav, buildNav, ROUTE_KEY } from './utils/nav.js';
-import Studio from './pages/Studio.jsx';
-import Students from './pages/Students.jsx';
-import Analytics from './pages/Analytics.jsx';
 import ForcePassword from './pages/ForcePassword.jsx';
-import CertificateStudio from './pages/CertificateStudio.jsx';
-import Paths from './pages/Paths.jsx';
-import Quizzes from './pages/Quizzes.jsx';
-import Subjects from './pages/Subjects.jsx';
+import NotFound from './pages/NotFound.jsx';
 import PresenceBeacon from './components/PresenceBeacon.jsx';
-import Reports from './pages/Reports.jsx';
-import Proctoring from './pages/Proctoring.jsx';
 import TopBar from './components/TopBar.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import useTooltips from './hooks/useTooltips.js';
 import useSlidingTabs from './hooks/useSlidingTabs.js';
 
+const Courses = lazy(() => import('./pages/Courses.jsx'));
+const CourseDetail = lazy(() => import('./pages/CourseDetail.jsx'));
+const Achievements = lazy(() => import('./pages/Achievements.jsx'));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const Tests = lazy(() => import('./pages/Tests.jsx'));
+const Users = lazy(() => import('./pages/Users.jsx'));
+const Settings = lazy(() => import('./pages/Settings.jsx'));
+const RoleHome = lazy(() => import('./pages/RoleHome.jsx'));
+const Messages = lazy(() => import('./pages/Messages.jsx'));
+const Notices = lazy(() => import('./pages/Notices.jsx'));
+const Builder = lazy(() => import('./pages/Builder.jsx'));
+const CustomPage = lazy(() => import('./pages/CustomPage.jsx'));
+const Studio = lazy(() => import('./pages/Studio.jsx'));
+const Students = lazy(() => import('./pages/Students.jsx'));
+const Analytics = lazy(() => import('./pages/Analytics.jsx'));
+const CertificateStudio = lazy(() => import('./pages/CertificateStudio.jsx'));
+const Paths = lazy(() => import('./pages/Paths.jsx'));
+const Quizzes = lazy(() => import('./pages/Quizzes.jsx'));
+const Subjects = lazy(() => import('./pages/Subjects.jsx'));
+const Reports = lazy(() => import('./pages/Reports.jsx'));
+const Proctoring = lazy(() => import('./pages/Proctoring.jsx'));
 const Exam = lazy(() => import('./pages/Exam.jsx'));
 
 // Route access follows the ACTIVE role; the API enforces the same rules independently.
@@ -40,6 +42,8 @@ const ALLOW = {
   courses: ['student'], course: ['student'], achievements: ['student'], exam: ['student'],
   tests: ['student'], studio: ['faculty', 'admin'], students: ['faculty', 'admin'], analytics: ['hod', 'principal', 'management', 'admin'], certificate: ['admin'], paths: ['faculty', 'hod', 'principal', 'admin'], quizzes: ['faculty', 'admin'], subjects: ['admin', 'principal', 'hod'], builder: ['admin'], reports: ['faculty', 'admin'], proctoring: ['faculty', 'admin'], profile: null, users: ['admin', 'principal', 'management', 'hod'], settings: ['admin'],
 };
+// A signed-out visitor opening one of these is sent to sign in (and comes back after); any other address is a 404.
+const APP_SECTIONS = new Set([...Object.keys(ALLOW), 'messages', 'notices', 'p']);
 
 function Shell() {
   const { user } = useAuth();
@@ -71,7 +75,7 @@ function Shell() {
       <PresenceBeacon />
       <main id="main" tabIndex={-1} ref={main} key={pathname.split('/').slice(0, 3).join('/')} className="enter">
         <TopBar />
-        {!allowed ? <Navigate to="/" replace /> : <Suspense fallback={<div className="page"><p className="muted">Loading…</p></div>}>
+        {!allowed ? <Navigate to="/" replace /> : <Suspense fallback={<div className="page"><Loader label="Loading…" /></div>}>
           <Routes>
             <Route path="/" element={<RoleHome />} />
             <Route path="/users" element={<Users />} />
@@ -96,7 +100,7 @@ function Shell() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/tests" element={<Tests />} />
             <Route path="/exam/:id" element={<Exam />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>}
       </main>
@@ -108,13 +112,13 @@ export default function App() {
   const { user, booting } = useAuth();
   const { pathname } = useLocation();
   useSlidingTabs();
-  if (booting) return null;
+  if (booting) return <Loader variant="screen" label="Getting your class ready…" />;
   if (user) return user.mustChangePassword ? <ForcePassword /> : pathname === '/login' ? <Navigate to="/" replace /> : <Shell />;
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
-      <Route path="*" element={<Navigate to="/login" replace state={{ from: pathname }} />} />
+      <Route path="*" element={APP_SECTIONS.has(pathname.split('/')[1]) ? <Navigate to="/login" replace state={{ from: pathname }} /> : <NotFound standalone />} />
     </Routes>
   );
 }

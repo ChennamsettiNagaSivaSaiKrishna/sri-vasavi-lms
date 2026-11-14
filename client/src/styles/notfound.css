@@ -1,0 +1,32 @@
+/* ============ 404 "Marked absent" ============ */
+.nf-screen { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 16px; }
+.nf { max-width: 640px; margin: 0 auto; display: grid; justify-items: center; text-align: center; gap: 12px; padding: clamp(28px, 6vw, 56px) clamp(16px, 4vw, 40px); border-radius: 28px; background: var(--surface); box-shadow: var(--clay-shadow); }
+.page > .nf { margin-top: clamp(8px, 4vh, 40px); }
+.nf h1 { font-size: clamp(1.6rem, 4.4vw, 2.4rem); margin: 0; }
+.nf > p.muted { max-width: 46ch; margin: 0; }
+.nf .eyebrow { margin: 6px 0 0; }
+.nf-inline { color: var(--ink); font-family: var(--mono); font-size: .9em; overflow-wrap: anywhere; }
+.nf-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+.nf-acts .btn { min-height: 44px; }
+
+/* the report card is always paper, so its ink is fixed (it stays readable in dark mode) */
+.nf-card { position: relative; width: min(420px, 100%); margin-bottom: 14px; padding: 20px 22px 24px; border-radius: 10px; text-align: left; color: #2a2140;
+  background: #fffdf6 repeating-linear-gradient(transparent 0 31px, rgba(74, 63, 99, .1) 31px 32px);
+  box-shadow: 5px 8px 18px rgba(132, 101, 70, .2), inset 1px 1px 2px rgba(255, 255, 255, .9);
+  transform: rotate(-1.5deg); animation: nfFloat 6s ease-in-out infinite; }
+.nf-card h4 { margin: 0 0 6px; padding-bottom: 6px; border-bottom: 2px solid #2b2266; color: #2b2266; font-family: var(--display); font-size: .95rem; letter-spacing: .08em; text-transform: uppercase; }
+.nf-card dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 14px; font-family: var(--mono); font-size: .84rem; line-height: 32px; }
+.nf-card dt { color: #7a6f8c; }
+.nf-card dd { margin: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 96px; }
+.nf-stamp { position: absolute; right: 16px; bottom: 18px; padding: 4px 14px; border: 4px solid #e5484d; border-radius: 10px; color: #e5484d; font-family: var(--display); font-weight: 700; font-size: 1.8rem; letter-spacing: .08em; opacity: .9;
+  transform: rotate(-12deg); mix-blend-mode: multiply; animation: nfStamp .55s cubic-bezier(.2, .9, .3, 1.2) .45s both; }
+@keyframes nfStamp { 0% { transform: rotate(-12deg) scale(2.6); opacity: 0; } 70% { transform: rotate(-12deg) scale(.94); opacity: .95; } 100% { transform: rotate(-12deg) scale(1); opacity: .9; } }
+@keyframes nfFloat { 0%, 100% { transform: rotate(-1.5deg) translateY(0); } 50% { transform: rotate(-1deg) translateY(-6px); } }
+
+@media (max-width: 420px) {
+  .nf-card { padding: 16px 16px 20px; }
+  .nf-card dl { font-size: .78rem; gap: 0 10px; }
+  .nf-card dd { padding-right: 0; }
+  .nf-stamp { font-size: 1.4rem; right: 10px; bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .nf-card, .nf-stamp { animation: none; } }

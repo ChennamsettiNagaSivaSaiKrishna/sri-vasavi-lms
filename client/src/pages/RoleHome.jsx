@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { Link } from 'react-router-dom';
 import Home from './Home.jsx';
 import StaffHome from './StaffHome.jsx';
@@ -37,7 +38,7 @@ export default function RoleHome() {
   const canSee = ANALYTICS_ROLES.includes(user.activeRole);
   const analytics = useApi('/analytics/overview', { enabled: canSee });
   const stats = useApi('/analytics/stats', { enabled: canSee });
-  if (layout.loading || (canSee && analytics.loading && !analytics.data && !analytics.error)) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (layout.loading || (canSee && analytics.loading && !analytics.data && !analytics.error)) return <div className="page"><Loader label="Loading…" /></div>;
 
   const custom = layout.data?.widgets;
   const ctx = { user, analytics: analytics.data, stats: stats.data };

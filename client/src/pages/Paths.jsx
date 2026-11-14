@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
@@ -75,7 +76,7 @@ export default function Paths() {
         <p className="muted">Bundle published courses — from any department — into one journey. Students enrol in the whole path in one click, follow one progress bar and earn one certificate.</p></div>
         <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="sparkles" /> New path</button></header>
       {form && <PathForm key={form.id || 'new'} initial={form} courses={courses} onSave={save} onCancel={() => setForm(null)} />}
-      {!data ? <p className="muted">Loading…</p> : (
+      {!data ? <Loader inline label="Loading…" /> : (
         <div className="path-grid">
           {data.paths.map((p) => (
             <article key={p.id} className="clay pad path-card">

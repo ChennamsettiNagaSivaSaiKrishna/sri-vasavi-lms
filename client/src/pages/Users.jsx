@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Pick from '../components/Pick.jsx';
@@ -176,7 +177,7 @@ export default function Users() {
   // HODs pick from their own departments; everyone else from the whole department table
   const deptOptions = useMemo(() => (meta ? (user.activeRole === 'hod' ? meta.departments.filter((d) => user.departments.some((u) => u.id === d.id)) : meta.departments) : []), [meta, user]);
 
-  if (!meta) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!meta) return <div className="page"><Loader label="Loading…" /></div>;
   const canManage = meta.manageable.length > 0;
   const canAssign = ['admin', 'principal', 'hod'].includes(user.activeRole);
   const setF = (k, v) => { setPage(0); setQ((s) => ({ ...s, [k]: v })); };

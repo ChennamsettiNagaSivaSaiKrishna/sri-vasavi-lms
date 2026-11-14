@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
@@ -46,7 +47,7 @@ export default function Notices() {
         </form>
       )}
       <div className="seg" role="tablist">{CATS.map(([k, l]) => <button key={k} className={cat === k ? 'on' : ''} onClick={() => setCat(k)}>{l}</button>)}</div>
-      {!data ? <p className="muted">Loading…</p> : (
+      {!data ? <Loader inline label="Loading…" /> : (
         <div style={{ display: 'grid', gap: 14 }}>
           {data.notices.map((n) => (
             <article key={n.id} className="clay pad" style={{ display: 'grid', gap: 6 }}>

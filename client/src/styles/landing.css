@@ -106,7 +106,7 @@
 .lp-code { font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; color: var(--accent); font-weight: 700; }
 .lp-dept { padding: 12px 12px 20px; }
 .lp-dept .lp-code, .lp-dept h3, .lp-dept p { padding: 0 8px; display: block; }
-.lp-thumb { position: relative; height: 150px; border-radius: 16px; box-shadow: var(--press); margin-bottom: 34px; background-image: url(/assets/campus/photo-2560.webp); background-repeat: no-repeat; background-color: var(--surface-2); }
+.lp-thumb { position: relative; height: 150px; border-radius: 16px; box-shadow: var(--press); margin-bottom: 34px; background-image: url(/assets/campus/photo-1600.webp); background-repeat: no-repeat; background-color: var(--surface-2); }
 .lp-thumb .lp-ico { position: absolute; left: 14px; bottom: -26px; margin: 0; width: 48px; height: 48px; }
 /* the deck of department cards: each card pins under the top bar and the next one slides over it (Landing.jsx shrinks and dims the ones underneath) */
 .lp-stack { margin-top: 30px; padding-bottom: 6vh; }
@@ -160,7 +160,8 @@
 
 /* ================= closing band with the photo behind ================= */
 .lp-band { position: relative; overflow: hidden; border-radius: 30px; text-align: center; color: #fff; padding: clamp(48px, 8vw, 96px) 24px; background: #241a5c; box-shadow: var(--clay-shadow); }
-.lp-ctabg { position: absolute; left: 0; right: 0; top: -25%; bottom: -25%; background: url(/assets/campus/photo-2560.webp) 50% 62% / cover no-repeat; will-change: transform; }
+.lp-ctabg { position: absolute; left: 0; right: 0; top: -25%; bottom: -25%; background: url(/assets/campus/photo-1600.webp) 50% 62% / cover no-repeat; will-change: transform; }
+@media (min-width: 1700px) { .lp-ctabg { background-image: url(/assets/campus/photo-2560.webp); } }
 .lp-band::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(var(--accent-dark-rgb), .84), rgba(20, 16, 50, .6)); }
 .lp-band-in { position: relative; z-index: 2; }
 .lp-band h2 { font-family: var(--display); font-size: clamp(1.6rem, 3.4vw, 2.6rem); margin: 0 0 10px; }

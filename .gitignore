@@ -6,3 +6,6 @@ server/storage/
 .claude/
 .qa_storage/
 .qa_storage2/
+
+# loader / 404 design samples (local only)
+client/public/_proto/

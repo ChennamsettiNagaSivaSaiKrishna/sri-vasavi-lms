@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api, fetchBlob } from '../api/client.js';
@@ -90,7 +91,7 @@ export default function Settings() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { api.get('/admin/settings').then((d) => { setData(d); setVals(d.settings); }).catch((e) => toast(e.message, 'warn')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!vals) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!vals) return <div className="page"><Loader label="Loading…" /></div>;
 
   const save = async (e) => {
     e.preventDefault(); setBusy(true);

@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
@@ -71,7 +72,7 @@ function CourseEditor({ id }) {
 
   const load = useCallback(() => api.get(`/author/courses/${id}`).then(setData).catch((e) => toast(e.message, 'warn')), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); api.get('/author/tests').then((d) => setQuizzes(d.tests)).catch(() => {}); }, [load]);
-  if (!data) return <div className="page"><p className="muted">Loading…</p></div>;
+  if (!data) return <div className="page"><Loader label="Loading…" /></div>;
 
   const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok, 'success'); await load(); } catch (e) { toast(e.message, 'warn'); } };
   const confirmDel = (what, fn, extra = 'This also removes every student\'s progress on it.') => modal({ title: `Delete ${what}?`, body: <p>{extra} It cannot be undone.</p>, tone: 'danger',
@@ -177,7 +178,7 @@ function CourseList() {
   return (
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Faculty</span><h1 className="display">Course Studio</h1><p className="muted">Build each subject as units and topics. Every topic can hold videos, study PDFs, notes, assignments and a quiz together. Publish a subject so students of any department can enrol.</p></div></header>
-      {!courses ? <p className="muted">Loading…</p> : (
+      {!courses ? <Loader inline label="Loading…" /> : (
         <div className="course-grid">
           {courses.map((c) => (
             <article key={c.id} className="course-card clay" tabIndex={0} role="link" aria-label={c.title} onClick={() => navigate(`/studio/${c.id}`)} onKeyDown={(e) => e.key === 'Enter' && navigate(`/studio/${c.id}`)}>

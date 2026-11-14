@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
@@ -27,7 +28,7 @@ export default function Tests() {
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Section 4</span><h1 className="display">Tests &amp; Quizzes</h1><p className="muted">Proctored examination suite — webcam presence checks, randomized papers and auto-save.</p></div></header>
       {error && <p className="err" role="alert">{error.message}</p>}
-      {loading && !data ? <p className="muted">Loading tests…</p> : (
+      {loading && !data ? <Loader inline label="Loading tests…" /> : (
         <div className="test-grid">
           {tests.map((t) => {
             const closed = t.status === 'completed' && t.score == null && user.activeRole === 'student'; // the faculty's last date passed and the student never took it

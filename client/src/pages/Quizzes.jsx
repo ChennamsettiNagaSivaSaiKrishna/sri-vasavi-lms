@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
@@ -115,7 +116,7 @@ export default function Quizzes() {
       <header className="page-head"><div><span className="eyebrow">Faculty</span><h1 className="display">Quizzes &amp; Exams</h1><p className="muted">Create proctored quizzes for the students of your courses. Questions and options are shuffled per student; answers never leave the server.</p></div>
         <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="clipboard" /> New quiz</button></header>
       {form && <QuizForm initial={form} courses={courses} onSave={save} onCancel={() => setForm(null)} />}
-      {!tests ? <p className="muted">Loading…</p> : (
+      {!tests ? <Loader inline label="Loading…" /> : (
         <div style={{ display: 'grid', gap: 16 }}>
           {tests.map((t) => (
             <article key={t.id} className={`test-card clay ${t.status}`} style={{ display: 'grid', gap: 10 }}>

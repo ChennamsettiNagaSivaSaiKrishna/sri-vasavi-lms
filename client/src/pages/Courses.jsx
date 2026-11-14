@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
@@ -58,7 +59,7 @@ function PathsPanel({ user }) {
   const cert = async (p) => {
     try { const { certificate } = await api.get(`/paths/${p.id}/certificate`); await downloadCertificate(user, certificate); toast('Certificate downloaded', 'success'); } catch (e) { toast(e.message, 'warn'); }
   };
-  if (loading && !data) return <p className="muted">Loading learning paths…</p>;
+  if (loading && !data) return <Loader inline label="Loading learning paths…" />;
   return (
     <div className="pane-in" key="paths">
       <section className="clay pad"><p className="muted small" style={{ margin: 0 }}>A learning path bundles courses (from any department) into one journey. Enrol once, follow one progress bar, and earn a single certificate when every course in it is finished.</p></section>
@@ -126,7 +127,7 @@ export default function Courses() {
       {error && <p className="err" role="alert">{error.message} <button className="btn btn-sm" onClick={() => reload()}>Retry</button></p>}
       {view === 'paths' ? <PathsPanel user={user} /> : view === 'mine' ? (
         <div className="pane-in" key="mine" style={{ '--dx': '-22px' }}>
-          {loading && !data ? <p className="muted">Loading courses…</p> : (
+          {loading && !data ? <Loader inline label="Loading courses…" /> : (
             <>
               <div className="course-grid">{courses.map((c) => <CourseCard key={c.id} c={c} onOpen={(id) => navigate(`/course/${id}`)} onCert={cert} />)}</div>
               {data && !courses.length && <section className="clay pad"><p style={{ margin: 0 }}>You have not enrolled in any course yet. Open <b>Browse all courses</b> to enrol in subjects from any department.</p></section>}
@@ -143,7 +144,7 @@ export default function Courses() {
             </div>
           </section>
           {cat.error && <p className="err" role="alert">{cat.error.message}</p>}
-          {cat.loading && !cat.data ? <p className="muted">Loading the catalogue…</p> : (
+          {cat.loading && !cat.data ? <Loader inline label="Loading the catalogue…" /> : (
             <div className="course-grid">{shown.map((c) => <CatalogCard key={c.id} c={c} busy={busy} onEnrol={enrol} onOpen={(id) => navigate(`/course/${id}`)} />)}{!shown.length && <p className="muted">No published courses match.</p>}</div>
           )}
         </div>

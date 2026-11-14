@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { ROLE_LABEL } from '../components/TopBar.jsx';
@@ -85,7 +86,7 @@ export default function Messages() {
       {tab === 'compose' && opts?.canSend && <Compose opts={opts} onSent={() => setTab('sent')} />}
       {tab !== 'compose' && (
         <section className="clay pad" style={{ display: 'grid', gap: 8 }}>
-          {!list ? <p className="muted">Loading…</p> : list.map((m) => (
+          {!list ? <Loader inline label="Loading…" /> : list.map((m) => (
             <button key={m.id} type="button" onClick={() => open(m)} className="btn" style={{ justifyContent: 'flex-start', textAlign: 'left', whiteSpace: 'normal', width: '100%', gap: 12, fontWeight: m.isRead === false ? 800 : 500 }}>
               <span className="chip">{CAT[m.category]}</span>
               <span className="grow" style={{ minWidth: 0 }}><b>{m.subject}</b><br /><small className="muted">{tab === 'sent' ? `${m.readCount} read` : `${m.sender}`} · {m.preview}</small></span>

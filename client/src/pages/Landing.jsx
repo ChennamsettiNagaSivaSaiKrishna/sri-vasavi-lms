@@ -53,7 +53,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ZOOM = 0.3; // share of each layer's walk-in zoom that is kept; more than this and the photo starts to look blocky on large screens
 const DIM = 0.5, DIM_NIGHT = 0.34; // how dark the photo gets behind the welcome card (0-1); the night photo is already dark, so it needs less
 const LAYERS = { sky: [8, 0.2, '50% 40%'], sun: [14, 0.25, '50% 40%'], campus: [26, 0.45, '50% 54%'], sides: [50, 0.75, '50% 54%'], fg: [78, 1.0, '50% 54%'], branch: [104, 1.3, '50% 54%'] };
-const IMG = (k) => ({ src: `/assets/campus/${k}-2560.webp`, srcSet: `/assets/campus/${k}-1600.webp 1600w, /assets/campus/${k}-2560.webp 2560w, /assets/campus/${k}-3840.webp 3840w`, sizes: '130vw' });
+const IMG = (k) => ({ src: `/assets/campus/${k}-2560.webp`, srcSet: `/assets/campus/${k}-1600.webp 1600w, /assets/campus/${k}-2560.webp 2560w, /assets/campus/${k}-3840.webp 3840w`, sizes: '100vw' });
 const WORD = 'SRI VASAVI';
 const IMG_RATIO = 16 / 9, RIDGE = 0.274, PORTICO = 0.256; // where the two side wings' roofs and the central roof start, as fractions of the photo's height (measured on the cut-out layer; the dome rises above)
 const RISE = 0.3; // the word finishes rising after this share of the hero's scroll
@@ -152,9 +152,9 @@ function HeroTour({ dark, onExplore }) {
           <div className="ht-sun" data-l="sun" />
           <div className="ht-word" aria-hidden="true"><div className="ht-word-in">{[...WORD].map((ch, i) => (ch === ' ' ? <span key={i} className="sp" /> : <span key={i}>{ch}</span>))}</div></div>
           <img className="ht-img" alt="" aria-hidden="true" data-l="campus" decoding="async" fetchpriority="high" onLoad={(e) => markReady(e.currentTarget)} ref={(n) => { if (n && n.complete && n.naturalWidth) markReady(n); }} {...IMG('cut')} />
-          <img className="ht-img" alt="" aria-hidden="true" data-l="sides" decoding="async" {...IMG('sides')} />
-          <img className="ht-img" alt="" aria-hidden="true" data-l="fg" decoding="async" {...IMG('fg')} />
-          <img className="ht-img" alt="" aria-hidden="true" data-l="branch" decoding="async" {...IMG('branch')} />
+          <img className="ht-img" alt="" aria-hidden="true" data-l="sides" decoding="async" fetchpriority="low" {...IMG('sides')} />
+          <img className="ht-img" alt="" aria-hidden="true" data-l="fg" decoding="async" fetchpriority="low" {...IMG('fg')} />
+          <img className="ht-img" alt="" aria-hidden="true" data-l="branch" decoding="async" fetchpriority="low" {...IMG('branch')} />
           <div className="ht-tint" />
         </div>
         <div className="ht-scrim" />

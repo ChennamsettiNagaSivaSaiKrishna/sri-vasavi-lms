@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
@@ -143,7 +144,7 @@ export default function CourseDetail() {
   }, [c]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error?.status === 404) return <Navigate to="/courses" replace />;
-  if (!c) return <div className="page"><Link className="back" to="/courses"><Icon name="arrowL" /> All courses</Link>{error ? <p className="err" role="alert">{error.message}</p> : <p className="muted">Loading course…</p>}</div>;
+  if (!c) return <div className="page"><Link className="back" to="/courses"><Icon name="arrowL" /> All courses</Link>{error ? <p className="err" role="alert">{error.message}</p> : <Loader inline label="Loading course…" />}</div>;
 
   const refresh = () => reload(true);
   const cert = async () => {

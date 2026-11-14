@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Pick from '../components/Pick.jsx';
@@ -19,7 +20,7 @@ function Photos() {
   const [attempts, setAttempts] = useState(null);
   useEffect(() => { api.get('/proctor/review').then((d) => setAttempts(d.attempts)).catch((e) => toast(e.message, 'warn')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (src) => modal({ title: 'Captured photo', body: <img src={src} alt="Captured" style={{ width: '100%', borderRadius: 12 }} />, actions: [{ label: 'Close', cls: 'btn-primary', onClick: (c) => c() }] });
-  if (!attempts) return <p className="muted">Loading…</p>;
+  if (!attempts) return <Loader inline label="Loading…" />;
   if (!attempts.length) return <section className="clay pad"><p className="muted">No suspicious moments have been captured on your quizzes.</p></section>;
   return (
     <div className="pane-in">

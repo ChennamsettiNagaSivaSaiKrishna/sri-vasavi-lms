@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Pick from '../components/Pick.jsx';
@@ -57,7 +58,7 @@ export default function Analytics() {
     try { await exportTable(await api.get(`/insights/report/${rep}?${qs}`), format); } catch (e) { toast(e.message || 'Could not create the file', 'warn'); } finally { setDl(false); }
   };
 
-  if (!data) return <div className="page"><p className="muted">Loading analytics…</p></div>;
+  if (!data) return <div className="page"><Loader label="Loading analytics…" /></div>;
   const k = data.kpis, c = data.charts;
   const subjectPie = group(c.enrolBySubject, 6);
   const scope = data.options.departments.find((d) => String(d.id) === f.deptId);

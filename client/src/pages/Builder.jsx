@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { ROLE_LABEL } from '../utils/roles.js';
@@ -195,7 +196,7 @@ function BlocksTab({ reg, reloadUI, analytics, stats }) {
   const openSwap = () => setSwap({ key: sel.key, layout: meta?.layout || [] });
   const applySwap = () => { patch(swap.key, { layout: swap.layout }); setSwap(null); };
 
-  if (!state) return <section className="clay pad"><p className="muted">Loading…</p></section>;
+  if (!state) return <section className="clay pad"><Loader label="Loading…" /></section>;
   const route = SCREEN_ROUTE[screen];
   return (
     <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
@@ -298,7 +299,7 @@ function SubsTab({ reg, pages }) {
     <section className="clay pad" style={{ display: 'grid', gap: 12 }}>
       <div className="row gap"><label className="field" style={{ minWidth: 260 }}><span>Form</span><div className="input-wrap"><select style={sel0} value={target} onChange={(e) => setTarget(e.target.value)}>{targets.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div></label>
         <span className="grow" />{table && <><button className="btn btn-sm" onClick={() => exportTable(table, 'xlsx')}><Icon name="download" /> Excel</button><button className="btn btn-sm" onClick={() => exportTable(table, 'csv')}><Icon name="download" /> CSV</button><button className="btn btn-sm" onClick={() => exportTable(table, 'pdf')}><Icon name="download" /> PDF</button></>}</div>
-      {!rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No submissions yet. Add input fields and a Submit button to a page to collect data.</p> : (
+      {!rows ? <Loader inline label="Loading…" /> : !rows.length ? <p className="muted">No submissions yet. Add input fields and a Submit button to a page to collect data.</p> : (
         <div className="tbl-wrap"><table className="tbl"><thead><tr><th>When</th><th>ID</th><th>Name</th>{keys.map((k) => <th key={k}>{k}</th>)}</tr></thead>
           <tbody>{rows.slice(0, 200).map((r) => <tr key={r.id}><td>{new Date(r.at).toLocaleString()}</td><td className="mono">{r.regId}</td><td>{r.name}</td>{keys.map((k) => <td key={k}>{cell(r.data[k])}</td>)}</tr>)}</tbody></table></div>
       )}
@@ -322,7 +323,7 @@ export default function Builder() {
   const loadPages = useCallback(() => api.get('/admin/ui/pages').then((d) => setPages(d.pages)).catch(() => {}), []);
   useEffect(() => { loadReg(); loadPages(); api.get('/analytics/overview').then(setAnalytics).catch(() => {}); api.get('/analytics/stats').then(setStats).catch(() => {}); }, [loadReg, loadPages]);
 
-  if (!reg) return <div className="page"><p className="muted">Loading builder…</p></div>;
+  if (!reg) return <div className="page"><Loader label="Loading builder…" /></div>;
   return (
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Admin</span><h1 className="display">UI Builder</h1><p className="muted">Create tabs, design screens by drag and drop, control every tab and screen component per role, and add new roles.</p></div></header>

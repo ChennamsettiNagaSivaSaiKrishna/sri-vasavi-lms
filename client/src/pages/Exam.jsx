@@ -1,3 +1,4 @@
+import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
@@ -378,7 +379,7 @@ export default function Exam() {
   const reset = async () => { try { await api.del(`/tests/${id}/attempt`); } catch { /* ignore */ } navigate('/tests'); };
 
   const { loading, attempt, test, error } = boot;
-  if (loading) return <div className="page"><p className="muted">Loading exam…</p></div>;
+  if (loading) return <div className="page"><Loader label="Loading exam…" /></div>;
   if (error || !test || (test.status !== 'live' && !attempt)) {
     return <div className="page"><p>{error ? error.message : 'This test is not open.'}</p><Link className="btn" to={back || '/tests'}>{back ? 'Back to the course' : 'Back to tests'}</Link></div>;
   }
