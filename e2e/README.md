@@ -32,3 +32,9 @@ to change the defaults. Tests use `reducedMotion: reduce` because the sign-in sc
 `node audit/responsive.js [roles] [sizes]` signs in as every demo role (seed the demo data into a second database, API :4200, app :5175),
 opens every screen at phone / tablet / laptop / 2560 px and writes `audit/out/report.json` (overflow, tiny text, small touch targets, console errors)
 plus a full-page screenshot per screen.
+
+## Phone scroll performance
+
+`node audit/perf-hero.js [url] [label]` emulates a 393x851 phone at 2.75x with the CPU slowed 4x, scrolls the landing page and prints how many elements get their own
+compositor layer, the graphics memory they need, and the share of slow frames. Run it before and after any change to the landing page (needs a production build served on
+:5190: `npm run build -w client`, then `npx vite preview --port 5190` from `client/`). Phones that run out of layer memory drop tiles, which shows as blank patches while scrolling.

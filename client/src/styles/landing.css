@@ -33,7 +33,7 @@
 
 /* ================= hero: photo depth layers ================= */
 .ht { position: relative; z-index: 1; height: 330vh; height: 330svh; }
-.ht-stick { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0e0c24; }
+.ht-stick { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; background: #0e0c24; }
 .ht-stack { position: absolute; inset: 0; overflow: hidden; background: #8fb3dc url(data:image/webp;base64,UklGRlgDAABXRUJQVlA4IEwDAABQDwCdASpAACQAPrVKnkqnJCKhsBqoAOAWiWoAsR+Oi0hivAnoHPlWT5Xc2KNoyzNZVjnxxkrIGqeR8kQUb8boMO1OjW2o2cy/8tnItebcbIHqfaepmisJ8+ibFYM2ngCmJCpZwi2GCqxY23Vc7Ey714m73J6uLTVbM5O7Va5LmAL6AAD+7Jmh0Rgrbdsz+YDdTLC4EsWOStMKCrESwUdwlgG7CkRcDtXe2fKTBjORU4GlGMJ6eenGPf4g1WEtGEDJ/uJgJ5qDf3aPx+qglltYxuD/LZHuzP7WW7HrJsEogl0kl+tHOsLpqWTyt+okoO6yXoRn0CpzaIwCjPET/nSLdWNJ1xcV1KeAwRqyvqxP/dXXPD2ucpGilNKDH7q/73yiWI7SpYyXxEjFZKQqqMhwWXk7ylnahocCyirHaRkV4KXAQfxciKBwypB4lawuvaHhPYGBdUy11DjrKhzKPhvurrA3Ov2KmXsIUcdK+ZSLQMudPMrsvz+0o0eE+bAttI37Xne+nEuDlC3o4+GuiDW5sKeGSvq3MdtMfB0fqlCDaTcfKC7jrP77SeVjlVFfvrZ85oxrviSBkQO1kRkM1AdYyhHjDPKLm5CJnmb0KmQce7T5w/9pGFC2Nd2LVczFo2A9Ac6xBxxu4d+uzIZWkbjIOv9mv9+hLPbB/FeZCYJ5EH7YUij1Zqk1hGJdCtx8pWcYD8NkPTLwbAmqVLy/miJmqqHqJwEZIWWYT1+7xfgMmKXfp+Hm+0hxRPpH/Tg+m4hZNF/sZr3R0U/WGPNhgCWk6V0sApuyROClxprVHkvMdkifccOFu9Bk5wRMuNbY6BehEwjfQaOHhtyEupv5CjVwCbWnZTV3AkQAgjlgGnBkMStldnHKZLNkCtY8ZKE9l3Tr1bvqZGmc3OhDe/x73yY2SLNE+tyCeOnZIu6+NgWj6+kKTXNd9k9UIGv+Ukx1WdTxyqIFAJGMI0xAcNvTwheYXGtgxxow7z/Q4HGXV8EOjgEIp6rYZ2y2q9xnGqarfx9TAOWiHF2gJ3QdxR+YmAwATsa3TujuItWm9Qa9WJdrF7L/PwaLPCopwO5Xnn8UotaWVdE2gJtj4gbqr/o8ElkIpl/YrGxwKaQgAAAA) 50% 80% / cover no-repeat; }
 .ht:not(.ready) .ht-sky, .ht:not(.ready) .ht-sun { visibility: hidden; }
 .ht-sky, .ht-sun { transition: visibility 0s; }
@@ -47,7 +47,7 @@
 .ht-stack { z-index: 2; }
 .ht-motes { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
 .ht-motes i { position: absolute; border-radius: 50%; background: rgba(255, 248, 225, .85); box-shadow: 0 0 8px 2px rgba(255, 236, 190, .55); will-change: transform; animation: htbob 7s ease-in-out infinite; }
-@keyframes htbob { 50% { margin-top: -14px; opacity: .45; } }
+@keyframes htbob { 50% { translate: 0 -14px; opacity: .45; } }
 .ht-vig { position: absolute; inset: 0; z-index: 5; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, transparent 55%, rgba(8, 6, 28, .45)), linear-gradient(180deg, rgba(10, 10, 30, .34), rgba(10, 10, 30, 0) 22%); }
 /* night (dark theme): same photo, graded down, with stars and a night sky */
 .ht[data-dark='1'] .ht-sky { background: linear-gradient(180deg, #050816 0%, #141b3a 55%, #3a3050 84%); }
@@ -234,3 +234,20 @@
 .al-arr span::after { content: attr(data-i); position: absolute; bottom: -15px; font-size: .6rem; opacity: .7; }
 @media (max-width: 760px) { .al-it.nm { display: none; } }
 @media (prefers-reduced-motion: reduce) { .al-bob, .al-lit { animation: none; } .lg-card { transform: none; } }
+
+/* ================= phones and touch screens: the same hero and page, built from far less =================
+   The hero repaints every frame while the page scrolls. On a phone its layers (oversized sky, ten filtered letters, twenty glowing motes, blurred blobs,
+   live backdrop blur) needed about 150 MB of graphics memory; Android answers that by dropping tiles, which showed as blank patches while scrolling.
+   The stage is 100lvh (the tall viewport) so it still fills the screen after the address bar hides; svh left a strip of page below it. */
+@media (max-width: 767px), (pointer: coarse) {
+  .ht-sky { left: -4%; right: -4%; top: -6%; bottom: -4%; will-change: auto; }
+  .ht-sun { will-change: auto; }
+  .ht-word-in span, .ht[data-dark='1'] .ht-word-in span { will-change: auto; filter: none; text-shadow: 0 6px 18px rgba(20, 40, 100, .3); }
+  .ht-motes i:nth-child(n+8) { display: none; }
+  .ht-motes i { box-shadow: 0 0 5px 1px rgba(255, 236, 190, .5); }
+  .lp-blob { filter: none; }
+  .lp-grid, .lp-blob.b1, .lp-blob.b2 { transform: none; }
+  .lp-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--surface) 92%, transparent); }
+}
+/* while the hero fills the screen nothing behind it is visible, so the page backdrop is not drawn (it is ~10 MB of layers on a phone) */
+.lp-root[data-hero='1'] .lp-back { visibility: hidden; }

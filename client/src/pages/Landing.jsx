@@ -74,8 +74,9 @@ function HeroTour({ dark, onExplore }) {
     const motes = [...el.querySelectorAll('[data-dp]')];
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const lite = matchMedia('(pointer: coarse), (max-width: 767px)').matches; // phones and touch screens: no pointer parallax, still sky and sun, no dust drift (see landing.css)
     const T = { mx: 0, my: 0, p: 0 }, C = { mx: 0, my: 0, p: 0 };
-    let hide = 0; // how far below its resting place the word waits, fully inside the building
+    let hide = 0, heroTop = 0, heroH = 1, stickH = 1; // the hero's place on the page is measured once, so scrolling never has to ask the layout for it // how far below its resting place the word waits, fully inside the building
 
     // Lay the word exactly over the photo (object-fit: cover) so image coordinates mean the same thing, and size it to the sky that is on screen.
     // Wide screens crop the photo top and bottom; the focal point moves up just enough to keep a band of sky above the roof for the word.
@@ -101,15 +102,16 @@ function HeroTour({ dark, onExplore }) {
       const fs = clamp(Math.min((baseline - navBottom - 8) / cap, across / (em * minSqueeze), h * 0.3), 30, 380);
       const squeeze = clamp(across / (em * fs), minSqueeze, maxStretch);
       hide = fs * 1.1 + h * 0.06;
-      Object.assign(word.style, { left: `${left}px`, width: `${w}px`, height: `${vh}px`, transformOrigin: `50% ${0.54 * vh}px` });
+      Object.assign(word.style, { left: 0, width: `${vw}px`, height: `${vh}px`, transformOrigin: `50% ${0.54 * vh}px` }); // the word is centred, so a box as wide as the screen (not the whole photo) places it identically and needs a third of the graphics memory on a phone
       wordIn.style.fontSize = `${fs}px`; wordIn.style.top = `${baseline - fs * (0.5 + (asc - desc) / 2)}px`; wordIn.style.transform = `translateX(-50%) scaleX(${squeeze.toFixed(3)})`; // line-height is 1em: the baseline sits half a leading plus the ascent below the top
     };
-    measure();
-    const ro = new ResizeObserver(measure); ro.observe(stick);
+    const place = () => { heroTop = el.getBoundingClientRect().top + scrollY; heroH = el.offsetHeight; stickH = stick.clientHeight; };
+    place(); measure();
+    const ro = new ResizeObserver(() => { place(); measure(); }); ro.observe(stick);
     document.fonts?.ready.then(measure); // the word's width depends on the display font
-    let raf = 0, last = 0, visible = true;
+    let raf = 0, last = 0, visible = true, drawn = false, shade = ''; // drawn: the settled frame is on screen, so an idle page costs nothing
 
-    const readScroll = () => { const r = el.getBoundingClientRect(); T.p = reduce ? 0 : clamp(-r.top / Math.max(1, r.height - innerHeight), 0, 1); };
+    const readScroll = () => { T.p = reduce ? 0 : clamp((scrollY - heroTop) / Math.max(1, heroH - stickH), 0, 1); }; // the stage height is fixed (lvh); innerHeight changes as the address bar slides away
     const onMove = (e) => { if (!fine || reduce || e.pointerType !== 'mouse') return; const r = stick.getBoundingClientRect(); T.mx = (e.clientX - r.left) / r.width - 0.5; T.my = (e.clientY - r.top) / r.height - 0.5; };
     const onLeave = () => { T.mx = 0; T.my = 0; };
 
@@ -120,15 +122,17 @@ function HeroTour({ dark, onExplore }) {
       readScroll();
       const km = 1 - Math.exp(-7 * dt), kp = 1 - Math.exp(-9 * dt);
       C.mx += (T.mx - C.mx) * km; C.my += (T.my - C.my) * km; C.p += (T.p - C.p) * kp;
+      if (el.dataset.dark !== shade) { shade = el.dataset.dark; drawn = false; }
+      if (Math.abs(T.p - C.p) < 5e-4 && Math.abs(T.mx - C.mx) < 5e-4 && Math.abs(T.my - C.my) < 5e-4) { C.p = T.p; C.mx = T.mx; C.my = T.my; if (drawn) return; drawn = true; } else drawn = false;
       const p = C.p, e = p * p * (3 - 2 * p), gone = 1 - clamp((p - 0.42) * 3.2, 0, 1); // the word leaves as the camera walks in
       for (const [n, [amp, zoom, org]] of Object.entries(LAYERS)) {
         const a = amp * (1 - e * 0.55); // the mouse effect eases off a little as the camera walks in
-        const node = layers[n];
+        if (lite && (n === 'sky' || n === 'sun')) continue; const node = layers[n];
         node.style.transformOrigin = org;
         node.style.transform = `translate3d(${(-C.mx * a).toFixed(2)}px, ${(-C.my * a * 0.6).toFixed(2)}px, 0) scale(${(1 + e * zoom * ZOOM).toFixed(4)})`;
       }
       scrim.style.opacity = ((el.dataset.dark === '1' ? DIM_NIGHT : DIM) * clamp((p - 0.2) / 0.4, 0, 1)).toFixed(3);
-      for (const m of motes) { const d = parseFloat(m.dataset.dp); m.style.transform = `translate3d(${(-C.mx * 90 * d).toFixed(1)}px, ${(-C.my * 60 * d - p * 160 * d).toFixed(1)}px, 0)`; }
+      if (!lite) for (const m of motes) { const d = parseFloat(m.dataset.dp); m.style.transform = `translate3d(${(-C.mx * 90 * d).toFixed(1)}px, ${(-C.my * 60 * d - p * 160 * d).toFixed(1)}px, 0)`; }
       // the word shares the building's transform, so it stays attached to it while the camera moves, and rises from behind it as the page scrolls
       const [aw, zw] = LAYERS.campus, a2 = aw * (1 - e * 0.55);
       word.style.transform = `translate3d(${(-C.mx * a2).toFixed(2)}px, ${(-C.my * a2 * 0.6).toFixed(2)}px, 0) scale(${(1 + e * zw * ZOOM).toFixed(4)})`; word.style.opacity = gone;
@@ -187,7 +191,8 @@ export default function Landing() {
   useEffect(() => {
     const el = root.current;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const cta = el.querySelector('.lp-ctabg'), hero = el.querySelector('#top');
+    const cta = el.querySelector('.lp-ctabg'), hero = el.querySelector('#top'), stickEl = hero?.querySelector('.ht-stick'), back = el.querySelector('.lp-back');
+    const lite = matchMedia('(pointer: coarse), (max-width: 767px)').matches; // touch screens skip the page parallax and the card dimming
     // The deck: card i pins at tops[i] (each a few pixels lower than the one before, so the edges of the cards underneath stay visible). The nearer the next card
     // gets to the pinned one, the more the pinned one shrinks (7%) and dims (28%), so the deck reads as layers.
     // Platform tiles: each slides in from the left or the right in turn and settles as it reaches the middle of the screen
@@ -197,30 +202,39 @@ export default function Landing() {
     const deck = [...el.querySelectorAll('.lp-stack .lp-dept')], tops = [];
     const layoutDeck = () => { const sm = innerWidth < 768, base = sm ? 84 : 100, step = sm ? 10 : 14; deck.forEach((c, i) => { tops[i] = base + i * step; c.style.top = `${tops[i]}px`; }); };
     layoutDeck(); addEventListener('resize', layoutDeck);
-    let tick = false;
+    let tick = false, heroFlag = '';
     const onScroll = () => {
       if (tick) return; tick = true;
       requestAnimationFrame(() => {
         tick = false;
-        el.style.setProperty('--p', Math.min(1, scrollY / Math.max(1, innerHeight * 1.2)).toFixed(3));
+        const vh = innerHeight, y = scrollY;
+        // everything is measured first and written afterwards: alternating the two made the browser redo the layout for every element on every frame
+        const floatR = !reduce && floater ? floater.getBoundingClientRect() : null;
+        const slideR = reduce ? [] : slides.map((s) => s.getBoundingClientRect());
+        const deckTop = reduce ? [] : deck.map((d) => d.getBoundingClientRect().top);
+        const ctaR = cta && !reduce ? cta.parentElement.getBoundingClientRect() : null;
+        const heroEnd = (hero?.offsetHeight || 0) - (stickEl?.clientHeight || vh);
+        if (!lite) back?.style.setProperty('--p', Math.min(1, y / Math.max(1, vh * 1.2)).toFixed(3)); // only the backdrop reads --p, so it is set there and not on the whole page
         // over the photo the top bar is bare (white text, hairline); once the hero has scrolled away it becomes the usual glass pill
-        el.dataset.hero = scrollY < Math.max(80, (hero?.offsetHeight || 0) - innerHeight) ? '1' : '0';
-        if (!reduce && floater) {
-          const r = floater.getBoundingClientRect(), c = (r.top + r.height / 2 - innerHeight / 2) / innerHeight, k = clamp(c, -1, 1);
+        const flag = y < Math.max(80, heroEnd) ? '1' : '0';
+        if (flag !== heroFlag) { heroFlag = flag; el.dataset.hero = flag; }
+        if (floatR) {
+          const c = (floatR.top + floatR.height / 2 - vh / 2) / vh, k = clamp(c, -1, 1);
           bigtype.style.transform = `translate3d(${(-c * Math.min(300, innerWidth * 0.3)).toFixed(0)}px, 0, 0)`;
           floater.style.transform = `translate3d(0, ${(k * 28).toFixed(1)}px, 0)`;
           const ul = floater.querySelector('ul'); if (ul) ul.style.transform = `translate3d(0, ${(k * 16).toFixed(1)}px, 0)`;
         }
-        if (!reduce) slides.forEach((s) => {
-          const r = s.getBoundingClientRect(), c = (r.top + r.height / 2 - innerHeight / 2) / innerHeight, a = clamp(c, 0, 1), dir = Number(s.dataset.dir), reach = Math.min(150, innerWidth * 0.26);
+        slides.forEach((s, i) => {
+          const r = slideR[i]; if (!r || r.bottom < -vh * 0.5 || r.top > vh * 1.5) return; // far off screen: nothing to update
+          const c = (r.top + r.height / 2 - vh / 2) / vh, a = clamp(c, 0, 1), dir = Number(s.dataset.dir), reach = Math.min(150, innerWidth * 0.26);
           s.style.transform = a ? `translate3d(${(dir * a * reach).toFixed(1)}px, 0, 0) rotate(${(dir * a * 3).toFixed(2)}deg)` : ''; s.style.opacity = (1 - clamp(c - 0.35, 0, 1) * 0.9).toFixed(2);
         });
         if (!reduce) deck.forEach((c, i) => {
-          const next = deck[i + 1]; let cover = 0;
-          if (next) cover = clamp(1 - (next.getBoundingClientRect().top - tops[i]) / Math.max(220, c.offsetHeight * 0.9), 0, 1);
-          c.style.transform = cover ? `scale(${(1 - cover * 0.07).toFixed(3)})` : ''; c.style.filter = cover ? `brightness(${(1 - cover * 0.28).toFixed(3)})` : '';
+          let cover = 0; if (deck[i + 1]) cover = clamp(1 - (deckTop[i + 1] - tops[i]) / Math.max(220, c.offsetHeight * 0.9), 0, 1);
+          c.style.transform = cover ? `scale(${(1 - cover * 0.07).toFixed(3)})` : '';
+          if (!lite) c.style.filter = cover ? `brightness(${(1 - cover * 0.28).toFixed(3)})` : '';
         });
-        if (cta && !reduce) { const r = cta.parentElement.getBoundingClientRect(); cta.style.transform = `translate3d(0, ${(-(r.top + r.height / 2 - innerHeight / 2) * 0.16).toFixed(1)}px, 0)`; }
+        if (ctaR) cta.style.transform = `translate3d(0, ${(-(ctaR.top + ctaR.height / 2 - vh / 2) * 0.16).toFixed(1)}px, 0)`;
       });
     };
     addEventListener('scroll', onScroll, { passive: true }); onScroll();
