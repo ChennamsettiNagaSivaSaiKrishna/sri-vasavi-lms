@@ -56,6 +56,11 @@ const env = require('../src/config/env');
       await conn.query("UPDATE topics SET type = 'topic'");
     });
   }
+  // the paged catalogue reads published courses in department and title order: this index serves it without sorting every course
+  {
+    const [idx] = await conn.query("SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'courses' AND INDEX_NAME = 'ix_course_catalog'", [env.db.database]);
+    if (!idx.length) await step('courses catalogue index', () => conn.query('ALTER TABLE courses ADD KEY ix_course_catalog (tenant_id, published, department, title)'));
+  }
   // quizzes can close at a chosen date and time
   if (!(await has('tests', 'closes_at'))) await step('tests.closes_at', () => conn.query('ALTER TABLE tests ADD COLUMN closes_at DATETIME(3) NULL'));
 

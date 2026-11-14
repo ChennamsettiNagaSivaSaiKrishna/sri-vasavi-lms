@@ -35,3 +35,8 @@
   .an-fold > :not(summary) { margin-inline: 14px; }
   .an-fold > :last-child { margin-bottom: 16px; }
 }
+
+/* catalogue pager: big buttons, and the page count wraps below them on a phone */
+.cat-pager { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.cat-pager .btn { min-height: 44px; }
+@media (max-width: 520px) { .cat-pager > span { order: 3; flex-basis: 100%; text-align: center; } .cat-pager .btn { flex: 1 1 40%; } }

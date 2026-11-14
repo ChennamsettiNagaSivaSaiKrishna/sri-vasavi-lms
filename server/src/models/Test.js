@@ -32,6 +32,10 @@ const Test = {
 
   find: (testId) => db.one("SELECT id, tenant_id AS tenantId, title, IF(closes_at IS NOT NULL AND closes_at <= NOW(3), 'completed', status) AS status, UNIX_TIMESTAMP(closes_at) * 1000 AS closesAt, duration_sec AS durationSec, min_submit_sec AS minSubmitSec, marks, shuffle_questions AS shuffleQuestions, shuffle_options AS shuffleOptions FROM tests WHERE id = ?", [testId]),
 
+  // The same quiz settings (length, closing time, shuffle flags) are needed by every answer saved and every submit, from every student of the quiz.
+  // Read once per 10 s instead of once per save: a change to the closing time reaches a running attempt within 10 s.
+  findCached: (testId) => cache.wrap(`tmeta:${testId}`, 10, () => Test.find(testId)),
+
   // Full bank including the answer key: server-side only, cached, invalidated whenever faculty replace it.
   bank: (testId) => cache.wrap(`bank:${testId}`, 600, async () => (await db.query('SELECT body AS q, options, answer_idx AS answer FROM questions WHERE test_id = ? ORDER BY position', [testId]))
     .map((r) => ({ q: r.q, options: typeof r.options === 'string' ? JSON.parse(r.options) : r.options, answer: r.answer }))),

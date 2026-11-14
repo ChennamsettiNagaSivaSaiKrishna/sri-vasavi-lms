@@ -38,3 +38,28 @@ and the sign-in page retries by itself with growing pauses (about 4 min in all).
 ## Statistics page
 
 `node server/db/seed_stats_page.js` installs (or refreshes) the "College statistics" page - pie / donut charts, summary cards, bar charts, tables, filters, tabs and a request-a-report wizard - for Admin, Principal, Management and HOD. It is built from UI Builder components, so it opens and edits under UI Builder > Pages & dashboards. Safe to run again (it replaces the page with the same address).
+
+## Scale test (`scale.js`): Telusko courses, 100 x 100-question quizzes, 10,000 students
+
+1,000 faculty x 10 courses x 10 units x 20 video topics (2,000,000 topics) built from the public playlists of the Telusko YouTube channel,
+100 quizzes x 100 questions written through the authoring API, then 10,000 students signing in, enrolling, taking the quizzes at once,
+and watching videos at once, with the real client's timings (save after every answer, video sync every 12 s, unread check 60 s, presence 120 s).
+
+```bash
+node server/loadtest/telusko-fetch.js                      # playlists, video ids, titles and lengths -> telusko.json
+# a throw-away MariaDB on :3307 (database name must contain "load"), schema + base data, then the API in production mode on :4010
+DB_HOST=127.0.0.1 DB_PORT=3307 DB_USER=root DB_PASSWORD= DB_NAME=veda_loadtest STORAGE_DIR=/scratch node server/db/migrate.js   # then seed_clean.js the same way
+NODE_ENV=production PORT=4010 WEB_CONCURRENCY=4 DB_PORT=3307 DB_PASSWORD= DB_NAME=veda_loadtest JWT_SECRET=... node server/src/cluster.js &
+node server/loadtest/scale.js --phase people,content,quizzes,login,enrol,repair,exam,watch,verify
+node server/loadtest/report-data.js <out-dir>               # CSV files for the report
+```
+Results are written to `results/scale-*.json`; `scale-state.json` holds the throw-away users' sessions and is not committed.
+
+### Options and helpers added with the speed and cost fixes
+
+- `--tag <name>` writes the result files to `results/<name>/` instead of overwriting `results/`. `results/before-fixes/` holds the first run, `after-fixes/` and `after-fixes-2/` the runs after the catalogue paging, cache and worker limits.
+- `--course shared` (watch phase): every student opens the course their quiz belongs to (100 courses for 10,000 students, like a real class). The default gives each student a different one of the 10,000 courses, the hardest case for the cache.
+- Result files list `connectionErrors` (why a request ended without an HTTP answer, for example `ECONNREFUSED`).
+- `node burst.js --port 4011 --n 8000` opens N connections at the same instant and reports how each ended.
+- To measure the budget setup, start MariaDB with a small cache (`innodb_buffer_pool_size=512M`, `max_connections=200`) and the API with no `WEB_CONCURRENCY` or `DB_POOL_SIZE` set, so it uses the defaults a Railway deploy would.
+- The server suite (`npm test -w server`) needs a freshly seeded database and a freshly started API each time; a second run against the same state fails for unrelated reasons.

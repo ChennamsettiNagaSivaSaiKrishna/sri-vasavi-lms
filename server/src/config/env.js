@@ -12,7 +12,8 @@ const env = {
     user: process.env.DB_USER || 'veda',
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'veda_academy',
-    poolSize: num(process.env.DB_POOL_SIZE, 40),
+    // connections per worker (budget workers x this against the database's max_connections); each open connection also costs the database memory
+    poolSize: num(process.env.DB_POOL_SIZE, 20),
     queueLimit: num(process.env.DB_QUEUE_LIMIT, 2000),
     // Hosted MySQL services (Aiven, TiDB Cloud, ...) require TLS: set DB_SSL=true. The certificate is verified against the system CAs,
     // or against DB_SSL_CA (the provider's CA certificate pasted as text) / DB_SSL_CA_FILE (a path to it). DB_SSL=insecure encrypts without verifying (samples only).

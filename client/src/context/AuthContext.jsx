@@ -24,7 +24,9 @@ export function AuthProvider({ children }) {
         const { token, user: u } = await api.post('/auth/login', { regId, password });
         tokenStore.set(token); setUser(u); return u;
       } catch (e) {
-        if (e.status !== 503 || attempt >= 20) throw e;
+        // "busy" (503) is retried for about 4 minutes; a refused or dropped connection (status 0) is retried for about 40 seconds, then the student is told
+        // (a sign-in that was never received is safe to send again, and a student who is really offline should not wait minutes to hear it)
+        if ((e.status !== 503 && e.status !== 0) || attempt >= (e.status === 0 ? 8 : 20)) throw e;
         // back off (2.5 s growing to 20 s, with jitter) so a crowd does not keep knocking at the same moment; about 4 minutes in all
         await new Promise((r) => setTimeout(r, Math.min(20000, 2500 * 1.25 ** attempt) * (0.7 + Math.random() * 0.6)));
       }

@@ -85,9 +85,12 @@ async function buildList(user) {
 }
 
 // The catalogue: every published subject of every department. Students enrol themselves; enrolments are kept even if the subject is unpublished later.
-async function browse(user) {
-  const rows = await Course.browse(user.tenantId, user.id);
-  return rows.map((r) => ({ id: r.id, code: r.code, title: r.title, instructor: r.instructor, department: r.department, hue: [r.hue1, r.hue2], glyph: r.glyph, topics: Number(r.topics), students: Number(r.students), enrolled: !!r.enrolled }));
+async function browse(user, opts) {
+  const [{ total, rows }, departments] = await Promise.all([Course.browse(user.tenantId, user.id, opts), Course.catalogDepartments(user.tenantId)]);
+  return {
+    courses: rows.map((r) => ({ id: r.id, code: r.code, title: r.title, instructor: r.instructor, department: r.department, hue: [r.hue1, r.hue2], glyph: r.glyph, topics: Number(r.topics), students: Number(r.students), enrolled: !!r.enrolled })),
+    total, page: opts.page, limit: opts.limit, pages: Math.max(1, Math.ceil(total / opts.limit)), departments,
+  };
 }
 
 async function enrol(user, courseId) {
@@ -101,10 +104,11 @@ async function getCourse(user, courseId) {
   if (!(await Course.isEnrolled(user.id, courseId))) throw notFound('Course not found');
   const [cat, th] = await Promise.all([Course.catalog(courseId), thresholds(user.tenantId)]);
   if (!cat) throw notFound('Course not found');
-  if (await healQuizzes(user, cat)) await dropList(user.id);
-  const [prog, opened] = await Promise.all([Progress.forCourse(user.id, courseId), Course.unlockedUnits(user.id, courseId)]);
+  // independent reads run together; progress is read after the quiz check, which may mark an item done
+  const [healed, opened, fb] = await Promise.all([healQuizzes(user, cat), Course.unlockedUnits(user.id, courseId), require('./feedbackService').mineFor(user.id, courseId)]);
+  if (healed) await dropList(user.id);
+  const prog = await Progress.forCourse(user.id, courseId);
   const out = compose(cat, prog, { unlockAt: th.unlockAt, opened });
-  const fb = await require('./feedbackService').mineFor(user.id, courseId);
   out.units.forEach((u) => u.topics.forEach((t) => { t.feedback = fb.get(t.id) || null; }));
   await Course.rememberUnlocks(user.id, courseId, out.units.filter((u) => u.unlocked && !opened.has(u.id)).map((u) => u.id));
   const now = Date.now();

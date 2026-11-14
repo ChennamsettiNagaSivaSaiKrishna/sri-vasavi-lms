@@ -14,18 +14,32 @@ const Course = {
 
   // Every published subject of the college (any department), flagged with whether this student is already in it.
   // The list and its counts are the same for every student, so they are cached (30 s; publishing drops it). Only "am I in it" is read per student.
-  browse: async (tenantId, studentId) => {
-    const [rows, mine] = await Promise.all([
-      cache.wrap(`browse:${tenantId}`, 30, () => db.query(
+  // The catalogue is read one page at a time (24 courses, searched and filtered by the database), never as one list of every course: with thousands of
+  // courses the whole list is ~100 KB for every student and a count over every course for every request. A page is the same for every student, so it is
+  // cached for 30 s; only "am I in it" is read per student (one lookup by primary key for the 24 ids). The tenant's cache key is a generation stamp:
+  // dropping browse:<tenant> (publishing a subject does) retires every cached page at once.
+  browse: async (tenantId, studentId, { page = 1, limit = 24, q = '', dept = '' } = {}) => {
+    const gen = await cache.wrap(`browse:${tenantId}`, 3600, async () => Date.now());
+    const shared = await cache.wrap(`browse:${tenantId}:${gen}:${dept}:${q}:${page}:${limit}`, 30, async () => {
+      const where = ['c.tenant_id = ?', 'c.published = 1'], args = [tenantId];
+      if (dept) { where.push('c.department = ?'); args.push(dept); }
+      if (q) { const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`; where.push('(c.title LIKE ? OR c.code LIKE ? OR c.instructor LIKE ?)'); args.push(like, like, like); }
+      const total = Number((await db.one(`SELECT COUNT(*) AS n FROM courses c WHERE ${where.join(' AND ')}`, args)).n);
+      // page and limit are validated integers, so they go into the text (a bound LIMIT is refused by some MySQL 8 versions)
+      const rows = await db.query(
         `SELECT c.id, c.code, c.title, c.instructor, c.department, c.hue1, c.hue2, c.glyph,
                 (SELECT COUNT(*) FROM topics t WHERE t.course_id = c.id) AS topics,
                 (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS students
-           FROM courses c WHERE c.tenant_id = ? AND c.published = 1 ORDER BY c.department, c.title`, [tenantId])),
-      db.query('SELECT course_id FROM enrollments WHERE student_id = ?', [studentId]),
-    ]);
+           FROM courses c WHERE ${where.join(' AND ')} ORDER BY c.department, c.title, c.id LIMIT ${limit} OFFSET ${(page - 1) * limit}`, args);
+      return { total, rows };
+    });
+    const ids = shared.rows.map((r) => r.id);
+    const mine = ids.length ? await db.query(`SELECT course_id FROM enrollments WHERE student_id = ? AND course_id IN (${ids.map(() => '?').join(',')})`, [studentId, ...ids]) : [];
     const joined = new Set(mine.map((r) => r.course_id));
-    return rows.map((r) => ({ ...r, enrolled: joined.has(r.id) }));
+    return { total: shared.total, rows: shared.rows.map((r) => ({ ...r, enrolled: joined.has(r.id) })) };
   },
+  // Department names for the catalogue's filter (a handful of values, cached for a minute).
+  catalogDepartments: (tenantId) => cache.wrap(`browse-depts:${tenantId}`, 60, async () => (await db.query('SELECT DISTINCT department FROM courses WHERE tenant_id = ? AND published = 1 ORDER BY department', [tenantId])).map((r) => r.department)),
   isPublished: async (tenantId, courseId) => !!(await db.one('SELECT 1 AS ok FROM courses WHERE id = ? AND tenant_id = ? AND published = 1', [courseId, tenantId])),
   enrol: (studentId, courseId) => db.query('INSERT IGNORE INTO enrollments (student_id, course_id) VALUES (?,?)', [studentId, courseId]),
 

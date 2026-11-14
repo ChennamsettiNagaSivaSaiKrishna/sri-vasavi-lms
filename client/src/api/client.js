@@ -14,11 +14,12 @@ export const tokenStore = {
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 
-// A read that meets "busy" (503) is repeated up to twice after a short pause, so a burst is a small delay for the student, not an error.
+// A read that meets "busy" (503), or a connection that was refused or dropped (status 0: a crowded campus network or a server catching up),
+// is repeated up to twice after a short pause, so a burst is a small delay for the student, not an error. Only reads: a write is never repeated blindly.
 async function request(method, path, body, opts = {}) {
   for (let attempt = 0; ; attempt++) {
     try { return await requestOnce(method, path, body, opts); } catch (e) {
-      if (method !== 'GET' || e.status !== 503 || attempt >= 2) throw e;
+      if (method !== 'GET' || (e.status !== 503 && e.status !== 0) || attempt >= 2) throw e;
       await new Promise((r) => setTimeout(r, 1500 + Math.random() * 2500));
     }
   }

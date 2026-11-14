@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS courses (
   department_id SMALLINT UNSIGNED NULL,
   published   TINYINT(1)   NOT NULL DEFAULT 0,       -- published subjects appear in every student's catalogue and can be enrolled in
   KEY ix_course_tenant (tenant_id, position),
+  KEY ix_course_catalog (tenant_id, published, department, title),
   KEY ix_course_owner (owner_id),
   CONSTRAINT fk_course_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

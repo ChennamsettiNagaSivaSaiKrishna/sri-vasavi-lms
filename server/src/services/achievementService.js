@@ -5,7 +5,16 @@ const certificateService = require('./certificateService');
 const MULTIPLIER = 1.5;
 // Staff accounts have no XP row; every screen still gets a well-formed (zero) result instead of an error.
 const EMPTY_XP = { current: 0, next: 100, level: 1, tier: 'Novice', streakDays: 0, bestStreak: 0, videos: 0, tests: 0, logins: 0, badges: 0 };
-const xpOf = async (id) => (await Achievement.xp(id)) || EMPTY_XP;
+// Nothing stores a level-up: XP is only ever added. A student whose XP has passed the stored target therefore gets level, tier and target from the XP itself.
+// Level n starts at 50 x n x (n - 1) XP (100, 300, 600, 1,000 ...). A stored level that still fits the XP (the demo seed) is kept as it is.
+const TIER_AT = [[15, 'Grandmaster Scholar'], [8, 'Scholar'], [4, 'Apprentice'], [1, 'Novice']];
+const levelFor = (xp) => { let n = 1; while (50 * (n + 1) * n <= xp) n++; return n; };
+const settle = (r) => {
+  if (!r || r.current < r.next) return r;
+  const level = levelFor(r.current);
+  return { ...r, level, tier: TIER_AT.find(([from]) => level >= from)[1], next: 50 * (level + 1) * level };
+};
+const xpOf = async (id) => settle(await Achievement.xp(id)) || EMPTY_XP;
 
 async function overview(user) {
   const me = { id: user.id, tenantId: user.tenantId };

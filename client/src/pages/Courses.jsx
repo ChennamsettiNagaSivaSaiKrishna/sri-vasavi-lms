@@ -1,5 +1,5 @@
 import Loader from '../components/Loader.jsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import { Block } from '../context/UIConfigContext.jsx';
@@ -95,17 +95,21 @@ export default function Courses() {
   const { toast } = useUI();
   const navigate = useNavigate();
   const { data, error, loading, reload } = useApi('/courses');
-  const cat = useApi('/courses/catalog');
   const [view, setView] = useState('mine');
   const [dept, setDept] = useState('');
   const [q, setQ] = useState('');
+  // The catalogue is read one page (24 courses) at a time and is searched and filtered by the server, and it is only fetched while its tab is open.
+  const [qs, setQs] = useState('');
+  const [page, setPage] = useState(1);
+  useEffect(() => { const t = setTimeout(() => { setQs(q.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [q]);
+  const cat = useApi(`/courses/catalog?page=${page}&q=${encodeURIComponent(qs)}&dept=${encodeURIComponent(dept)}`, { enabled: view === 'browse' });
   const [busy, setBusy] = useState(null);
   const courses = data?.courses || [];
   const avg = courses.length ? Math.round(courses.reduce((s, c) => s + c.pct, 0) / courses.length) : 0;
 
-  const all = cat.data?.courses || [];
-  const depts = [...new Set(all.map((c) => c.department))].sort();
-  const shown = all.filter((c) => (!dept || c.department === dept) && (!q || `${c.title} ${c.code} ${c.instructor}`.toLowerCase().includes(q.toLowerCase())));
+  const shown = cat.data?.courses || [];
+  const depts = cat.data?.departments || [];
+  const pages = cat.data?.pages || 1;
   const enrol = async (c) => {
     setBusy(c.id);
     try { await api.post(`/courses/${c.id}/enrol`, {}); toast(`Enrolled in ${c.title}`, 'success'); await Promise.all([reload(), cat.reload()]); } catch (e) { toast(e.message, 'warn'); } finally { setBusy(null); }
@@ -121,7 +125,7 @@ export default function Courses() {
         <p className="muted">{user.programme} · {courses.length} enrolled courses · {avg}% average completion</p></div></header>
       <div className="seg" role="tablist" aria-label="Courses">
         <button role="tab" aria-selected={view === 'mine'} className={view === 'mine' ? 'on' : ''} onClick={() => setView('mine')}>My courses ({courses.length})</button>
-        <button role="tab" aria-selected={view === 'browse'} className={view === 'browse' ? 'on' : ''} onClick={() => setView('browse')}>Browse all courses{all.length ? ` (${all.length})` : ''}</button>
+        <button role="tab" aria-selected={view === 'browse'} className={view === 'browse' ? 'on' : ''} onClick={() => setView('browse')}>Browse all courses{cat.data ? ` (${cat.data.total.toLocaleString()})` : ''}</button>
         <button role="tab" aria-selected={view === 'paths'} className={view === 'paths' ? 'on' : ''} onClick={() => setView('paths')}>Learning paths</button>
       </div>
       {error && <p className="err" role="alert">{error.message} <button className="btn btn-sm" onClick={() => reload()}>Retry</button></p>}
@@ -140,12 +144,21 @@ export default function Courses() {
             <p className="muted small" style={{ margin: 0 }}>Every published course of the college is open to you, whichever department it belongs to. Enrol to add it to My courses.</p>
             <div className="filters-bar">
               <label className="field"><span>Search</span><div className="input-wrap"><Icon name="user" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, code or faculty" /></div></label>
-              <label className="field"><span>Department</span><div className="input-wrap"><select value={dept} onChange={(e) => setDept(e.target.value)}><option value="">All departments</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}</select></div></label>
+              <label className="field"><span>Department</span><div className="input-wrap"><select value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }}><option value="">All departments</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}</select></div></label>
             </div>
           </section>
           {cat.error && <p className="err" role="alert">{cat.error.message}</p>}
           {cat.loading && !cat.data ? <Loader inline label="Loading the catalogue…" /> : (
-            <div className="course-grid">{shown.map((c) => <CatalogCard key={c.id} c={c} busy={busy} onEnrol={enrol} onOpen={(id) => navigate(`/course/${id}`)} />)}{!shown.length && <p className="muted">No published courses match.</p>}</div>
+            <>
+              <div className="course-grid" style={{ opacity: cat.loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={cat.loading}>{shown.map((c) => <CatalogCard key={c.id} c={c} busy={busy} onEnrol={enrol} onOpen={(id) => navigate(`/course/${id}`)} />)}{!shown.length && <p className="muted">No published courses match.</p>}</div>
+              {pages > 1 && (
+                <nav className="cat-pager" aria-label="Catalogue pages">
+                  <button type="button" className="btn" disabled={page <= 1 || cat.loading} onClick={() => setPage((p) => Math.max(1, p - 1))}><Icon name="chevL" /> Previous</button>
+                  <span className="muted small">Page {page.toLocaleString()} of {pages.toLocaleString()} · {cat.data.total.toLocaleString()} courses</span>
+                  <button type="button" className="btn" disabled={page >= pages || cat.loading} onClick={() => setPage((p) => Math.min(pages, p + 1))}>Next <Icon name="chevR" /></button>
+                </nav>
+              )}
+            </>
           )}
         </div>
       )}

@@ -1,0 +1,1749 @@
+{
+ "phase": "4-exam-10000-students",
+ "students": 10000,
+ "quizzes": 100,
+ "questionsEach": 100,
+ "thinkSec": [
+  3,
+  6
+ ],
+ "submitted": 10000,
+ "scoreCorrect": 10000,
+ "scoreWrong": 0,
+ "startFailed": 0,
+ "saveFailed": 0,
+ "submitFailed": 0,
+ "answers": 1000000,
+ "examMinutesMedian": 10.6,
+ "examMinutesMax": 11,
+ "seconds": 800.4,
+ "readsFailedForStudent": {},
+ "peakInflight": 7797,
+ "peakRps": 2166,
+ "peakCpuPct": 99,
+ "peakDbConns": 76,
+ "minFreeMemGB": 6,
+ "rows": [
+  {
+   "group": "quiz-list",
+   "n": 10000,
+   "err": 174,
+   "errPct": 1.74,
+   "p50": 1690,
+   "p95": 3104,
+   "p99": 3176,
+   "max": 3212,
+   "status": {
+    "0": 174,
+    "200": 9826
+   },
+   "avgKB": 0.3
+  },
+  {
+   "group": "unread-poll",
+   "n": 55216,
+   "err": 12,
+   "errPct": 0.02,
+   "p50": 1204,
+   "p95": 3160,
+   "p99": 5129,
+   "max": 5652,
+   "status": {
+    "0": 12,
+    "200": 55204
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "presence-ping",
+   "n": 55218,
+   "err": 16,
+   "errPct": 0.03,
+   "p50": 1206,
+   "p95": 3306,
+   "p99": 5647,
+   "max": 6564,
+   "status": {
+    "0": 16,
+    "200": 55202
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "quiz-open",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 3229,
+   "p95": 3967,
+   "p99": 4103,
+   "max": 4209,
+   "status": {
+    "200": 10000
+   },
+   "avgKB": 0.3
+  },
+  {
+   "group": "quiz-start",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 3730,
+   "p95": 5325,
+   "p99": 5552,
+   "max": 5645,
+   "status": {
+    "201": 10000
+   },
+   "avgKB": 1.9
+  },
+  {
+   "group": "health-probe",
+   "n": 398,
+   "err": 0,
+   "errPct": 0,
+   "p50": 12,
+   "p95": 32,
+   "p99": 361,
+   "max": 976,
+   "status": {
+    "200": 398
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "quiz-autosave",
+   "n": 1000000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1438,
+   "p95": 2735,
+   "p99": 4050,
+   "max": 6141,
+   "status": {
+    "200": 1000000
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "quiz-submit",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 6821,
+   "p95": 9442,
+   "p99": 9962,
+   "max": 10097,
+   "status": {
+    "200": 10000
+   },
+   "avgKB": 0.1
+  },
+  {
+   "group": "quiz-result-list",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 2508,
+   "p95": 4886,
+   "p99": 5060,
+   "max": 5176,
+   "status": {
+    "200": 10000
+   },
+   "avgKB": 0.3
+  }
+ ],
+ "timeline": [
+  {
+   "t": 5,
+   "rps": 1646,
+   "errPerSec": 40.4,
+   "inflight": 4007,
+   "cpuPct": 99,
+   "freeMemGB": 8.3,
+   "dbConns": 76,
+   "dbRunning": 7
+  },
+  {
+   "t": 10,
+   "rps": 1814,
+   "errPerSec": 0,
+   "inflight": 7660,
+   "cpuPct": 96,
+   "freeMemGB": 8.2,
+   "dbConns": 76,
+   "dbRunning": 6
+  },
+  {
+   "t": 15,
+   "rps": 2119,
+   "errPerSec": 0,
+   "inflight": 7432,
+   "cpuPct": 91,
+   "freeMemGB": 8.1,
+   "dbConns": 76,
+   "dbRunning": 11
+  },
+  {
+   "t": 20,
+   "rps": 1519,
+   "errPerSec": 0,
+   "inflight": 5607,
+   "cpuPct": 92,
+   "freeMemGB": 8.1,
+   "dbConns": 76,
+   "dbRunning": 7
+  },
+  {
+   "t": 25,
+   "rps": 1689,
+   "errPerSec": 0,
+   "inflight": 3800,
+   "cpuPct": 92,
+   "freeMemGB": 7.8,
+   "dbConns": 76,
+   "dbRunning": 9
+  },
+  {
+   "t": 30,
+   "rps": 1693,
+   "errPerSec": 0,
+   "inflight": 3368,
+   "cpuPct": 86,
+   "freeMemGB": 7.8,
+   "dbConns": 76,
+   "dbRunning": 8
+  },
+  {
+   "t": 35,
+   "rps": 1749,
+   "errPerSec": 0,
+   "inflight": 3162,
+   "cpuPct": 93,
+   "freeMemGB": 7.7,
+   "dbConns": 76,
+   "dbRunning": 8
+  },
+  {
+   "t": 40,
+   "rps": 1819,
+   "errPerSec": 0,
+   "inflight": 2814,
+   "cpuPct": 84,
+   "freeMemGB": 7.6,
+   "dbConns": 76,
+   "dbRunning": 11
+  },
+  {
+   "t": 45,
+   "rps": 1861,
+   "errPerSec": 0,
+   "inflight": 2670,
+   "cpuPct": 80,
+   "freeMemGB": 7.4,
+   "dbConns": 76,
+   "dbRunning": 9
+  },
+  {
+   "t": 50,
+   "rps": 1862,
+   "errPerSec": 0,
+   "inflight": 2497,
+   "cpuPct": 81,
+   "freeMemGB": 7.3,
+   "dbConns": 76,
+   "dbRunning": 9
+  },
+  {
+   "t": 55,
+   "rps": 1872,
+   "errPerSec": 0,
+   "inflight": 2393,
+   "cpuPct": 79,
+   "freeMemGB": 7.1,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 60,
+   "rps": 1932,
+   "errPerSec": 0,
+   "inflight": 2263,
+   "cpuPct": 79,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 65,
+   "rps": 1834,
+   "errPerSec": 0,
+   "inflight": 2731,
+   "cpuPct": 88,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 8
+  },
+  {
+   "t": 70,
+   "rps": 1891,
+   "errPerSec": 0,
+   "inflight": 2424,
+   "cpuPct": 82,
+   "freeMemGB": 6.6,
+   "dbConns": 76,
+   "dbRunning": 6
+  },
+  {
+   "t": 75,
+   "rps": 1929,
+   "errPerSec": 0,
+   "inflight": 2285,
+   "cpuPct": 79,
+   "freeMemGB": 6.5,
+   "dbConns": 76,
+   "dbRunning": 8
+  },
+  {
+   "t": 80,
+   "rps": 1976,
+   "errPerSec": 0,
+   "inflight": 1833,
+   "cpuPct": 81,
+   "freeMemGB": 6.5,
+   "dbConns": 76,
+   "dbRunning": 7
+  },
+  {
+   "t": 85,
+   "rps": 1901,
+   "errPerSec": 0,
+   "inflight": 2312,
+   "cpuPct": 77,
+   "freeMemGB": 6.5,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 90,
+   "rps": 1935,
+   "errPerSec": 0,
+   "inflight": 2188,
+   "cpuPct": 81,
+   "freeMemGB": 6.5,
+   "dbConns": 76,
+   "dbRunning": 7
+  },
+  {
+   "t": 95,
+   "rps": 1775,
+   "errPerSec": 0,
+   "inflight": 2943,
+   "cpuPct": 90,
+   "freeMemGB": 6.5,
+   "dbConns": 76,
+   "dbRunning": 24
+  },
+  {
+   "t": 100,
+   "rps": 1865,
+   "errPerSec": 0,
+   "inflight": 2571,
+   "cpuPct": 82,
+   "freeMemGB": 6.6,
+   "dbConns": 76,
+   "dbRunning": 7
+  },
+  {
+   "t": 105,
+   "rps": 1292,
+   "errPerSec": 0,
+   "inflight": 4992,
+   "cpuPct": 97,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 8
+  },
+  {
+   "t": 110,
+   "rps": 1852,
+   "errPerSec": 0,
+   "inflight": 3021,
+   "cpuPct": 86,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 115,
+   "rps": 1921,
+   "errPerSec": 0,
+   "inflight": 2431,
+   "cpuPct": 80,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 120,
+   "rps": 1985,
+   "errPerSec": 0,
+   "inflight": 2288,
+   "cpuPct": 82,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 6
+  },
+  {
+   "t": 125,
+   "rps": 1905,
+   "errPerSec": 0,
+   "inflight": 2029,
+   "cpuPct": 88,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 130,
+   "rps": 1965,
+   "errPerSec": 0,
+   "inflight": 1681,
+   "cpuPct": 81,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 9
+  },
+  {
+   "t": 136,
+   "rps": 1840,
+   "errPerSec": 0,
+   "inflight": 2525,
+   "cpuPct": 82,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 24
+  },
+  {
+   "t": 140,
+   "rps": 2049,
+   "errPerSec": 0,
+   "inflight": 1818,
+   "cpuPct": 82,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 145,
+   "rps": 1945,
+   "errPerSec": 0,
+   "inflight": 2128,
+   "cpuPct": 81,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 11
+  },
+  {
+   "t": 150,
+   "rps": 2022,
+   "errPerSec": 0,
+   "inflight": 1815,
+   "cpuPct": 81,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 11
+  },
+  {
+   "t": 155,
+   "rps": 1887,
+   "errPerSec": 0,
+   "inflight": 2509,
+   "cpuPct": 87,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 75
+  },
+  {
+   "t": 160,
+   "rps": 1646,
+   "errPerSec": 0,
+   "inflight": 3240,
+   "cpuPct": 64,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 165,
+   "rps": 1965,
+   "errPerSec": 0,
+   "inflight": 2192,
+   "cpuPct": 80,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 75
+  },
+  {
+   "t": 170,
+   "rps": 1746,
+   "errPerSec": 0,
+   "inflight": 2816,
+   "cpuPct": 67,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 19
+  },
+  {
+   "t": 175,
+   "rps": 1880,
+   "errPerSec": 0,
+   "inflight": 2607,
+   "cpuPct": 78,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 75
+  },
+  {
+   "t": 180,
+   "rps": 1616,
+   "errPerSec": 0,
+   "inflight": 3720,
+   "cpuPct": 60,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 56
+  },
+  {
+   "t": 185,
+   "rps": 1699,
+   "errPerSec": 0,
+   "inflight": 3274,
+   "cpuPct": 74,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 17
+  },
+  {
+   "t": 190,
+   "rps": 1649,
+   "errPerSec": 0,
+   "inflight": 3784,
+   "cpuPct": 66,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 57
+  },
+  {
+   "t": 195,
+   "rps": 1741,
+   "errPerSec": 0,
+   "inflight": 3030,
+   "cpuPct": 71,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 200,
+   "rps": 2166,
+   "errPerSec": 0,
+   "inflight": 1249,
+   "cpuPct": 82,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 39
+  },
+  {
+   "t": 205,
+   "rps": 1335,
+   "errPerSec": 0,
+   "inflight": 4733,
+   "cpuPct": 54,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 81
+  },
+  {
+   "t": 210,
+   "rps": 1960,
+   "errPerSec": 0,
+   "inflight": 2228,
+   "cpuPct": 77,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 19
+  },
+  {
+   "t": 215,
+   "rps": 1627,
+   "errPerSec": 0,
+   "inflight": 3658,
+   "cpuPct": 76,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 64
+  },
+  {
+   "t": 220,
+   "rps": 1742,
+   "errPerSec": 0,
+   "inflight": 2937,
+   "cpuPct": 70,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 63
+  },
+  {
+   "t": 225,
+   "rps": 1971,
+   "errPerSec": 0,
+   "inflight": 1956,
+   "cpuPct": 76,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 13
+  },
+  {
+   "t": 230,
+   "rps": 1591,
+   "errPerSec": 0,
+   "inflight": 3809,
+   "cpuPct": 60,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 67
+  },
+  {
+   "t": 235,
+   "rps": 1660,
+   "errPerSec": 0,
+   "inflight": 3688,
+   "cpuPct": 62,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 240,
+   "rps": 2002,
+   "errPerSec": 0,
+   "inflight": 2116,
+   "cpuPct": 77,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 245,
+   "rps": 1761,
+   "errPerSec": 0,
+   "inflight": 2924,
+   "cpuPct": 74,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 42
+  },
+  {
+   "t": 250,
+   "rps": 1514,
+   "errPerSec": 0,
+   "inflight": 4065,
+   "cpuPct": 56,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 17
+  },
+  {
+   "t": 256,
+   "rps": 1940,
+   "errPerSec": 0,
+   "inflight": 2209,
+   "cpuPct": 83,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 38
+  },
+  {
+   "t": 260,
+   "rps": 1749,
+   "errPerSec": 0,
+   "inflight": 3290,
+   "cpuPct": 58,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 37
+  },
+  {
+   "t": 265,
+   "rps": 1852,
+   "errPerSec": 0,
+   "inflight": 2525,
+   "cpuPct": 80,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 15
+  },
+  {
+   "t": 270,
+   "rps": 1631,
+   "errPerSec": 0,
+   "inflight": 3787,
+   "cpuPct": 64,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 48
+  },
+  {
+   "t": 275,
+   "rps": 1546,
+   "errPerSec": 0,
+   "inflight": 4122,
+   "cpuPct": 63,
+   "freeMemGB": 6.1,
+   "dbConns": 76,
+   "dbRunning": 17
+  },
+  {
+   "t": 280,
+   "rps": 1920,
+   "errPerSec": 0,
+   "inflight": 2583,
+   "cpuPct": 70,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 285,
+   "rps": 1780,
+   "errPerSec": 0,
+   "inflight": 2963,
+   "cpuPct": 79,
+   "freeMemGB": 6,
+   "dbConns": 76,
+   "dbRunning": 26
+  },
+  {
+   "t": 290,
+   "rps": 2003,
+   "errPerSec": 0,
+   "inflight": 2005,
+   "cpuPct": 81,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 21
+  },
+  {
+   "t": 295,
+   "rps": 1858,
+   "errPerSec": 0,
+   "inflight": 2428,
+   "cpuPct": 73,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 43
+  },
+  {
+   "t": 300,
+   "rps": 1692,
+   "errPerSec": 0,
+   "inflight": 3394,
+   "cpuPct": 64,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 74
+  },
+  {
+   "t": 305,
+   "rps": 1850,
+   "errPerSec": 0,
+   "inflight": 2844,
+   "cpuPct": 82,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 310,
+   "rps": 2070,
+   "errPerSec": 0,
+   "inflight": 1665,
+   "cpuPct": 81,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 19
+  },
+  {
+   "t": 316,
+   "rps": 1913,
+   "errPerSec": 0,
+   "inflight": 2232,
+   "cpuPct": 76,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 79
+  },
+  {
+   "t": 321,
+   "rps": 1894,
+   "errPerSec": 0,
+   "inflight": 2111,
+   "cpuPct": 79,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 6
+  },
+  {
+   "t": 326,
+   "rps": 1575,
+   "errPerSec": 0,
+   "inflight": 3921,
+   "cpuPct": 71,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 57
+  },
+  {
+   "t": 331,
+   "rps": 1673,
+   "errPerSec": 0,
+   "inflight": 3480,
+   "cpuPct": 62,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 46
+  },
+  {
+   "t": 336,
+   "rps": 1821,
+   "errPerSec": 0,
+   "inflight": 2783,
+   "cpuPct": 85,
+   "freeMemGB": 6.3,
+   "dbConns": 76,
+   "dbRunning": 11
+  },
+  {
+   "t": 341,
+   "rps": 1799,
+   "errPerSec": 0,
+   "inflight": 2928,
+   "cpuPct": 75,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 32
+  },
+  {
+   "t": 346,
+   "rps": 1738,
+   "errPerSec": 0,
+   "inflight": 3141,
+   "cpuPct": 79,
+   "freeMemGB": 6.2,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 351,
+   "rps": 1918,
+   "errPerSec": 0,
+   "inflight": 2404,
+   "cpuPct": 76,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 30
+  },
+  {
+   "t": 356,
+   "rps": 1420,
+   "errPerSec": 0,
+   "inflight": 4582,
+   "cpuPct": 58,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 20
+  },
+  {
+   "t": 361,
+   "rps": 1849,
+   "errPerSec": 0,
+   "inflight": 2569,
+   "cpuPct": 68,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 366,
+   "rps": 1946,
+   "errPerSec": 0,
+   "inflight": 2199,
+   "cpuPct": 86,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 79
+  },
+  {
+   "t": 371,
+   "rps": 1602,
+   "errPerSec": 0,
+   "inflight": 3437,
+   "cpuPct": 60,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 376,
+   "rps": 2003,
+   "errPerSec": 0,
+   "inflight": 1821,
+   "cpuPct": 83,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 21
+  },
+  {
+   "t": 381,
+   "rps": 1766,
+   "errPerSec": 0,
+   "inflight": 3061,
+   "cpuPct": 65,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 81
+  },
+  {
+   "t": 386,
+   "rps": 1457,
+   "errPerSec": 0,
+   "inflight": 4232,
+   "cpuPct": 53,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 13
+  },
+  {
+   "t": 391,
+   "rps": 2118,
+   "errPerSec": 0,
+   "inflight": 1544,
+   "cpuPct": 83,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 396,
+   "rps": 1757,
+   "errPerSec": 0,
+   "inflight": 3101,
+   "cpuPct": 79,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 81
+  },
+  {
+   "t": 401,
+   "rps": 1856,
+   "errPerSec": 0,
+   "inflight": 2414,
+   "cpuPct": 71,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 7
+  },
+  {
+   "t": 406,
+   "rps": 2048,
+   "errPerSec": 0,
+   "inflight": 1634,
+   "cpuPct": 77,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 69
+  },
+  {
+   "t": 411,
+   "rps": 1588,
+   "errPerSec": 0,
+   "inflight": 3772,
+   "cpuPct": 63,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 416,
+   "rps": 1858,
+   "errPerSec": 0,
+   "inflight": 2437,
+   "cpuPct": 68,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 13
+  },
+  {
+   "t": 421,
+   "rps": 1916,
+   "errPerSec": 0,
+   "inflight": 2395,
+   "cpuPct": 74,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 37
+  },
+  {
+   "t": 426,
+   "rps": 1739,
+   "errPerSec": 0,
+   "inflight": 2979,
+   "cpuPct": 72,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 19
+  },
+  {
+   "t": 431,
+   "rps": 2105,
+   "errPerSec": 0,
+   "inflight": 1557,
+   "cpuPct": 77,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 45
+  },
+  {
+   "t": 436,
+   "rps": 1516,
+   "errPerSec": 0,
+   "inflight": 4034,
+   "cpuPct": 61,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 66
+  },
+  {
+   "t": 441,
+   "rps": 1687,
+   "errPerSec": 0,
+   "inflight": 3358,
+   "cpuPct": 63,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 446,
+   "rps": 2153,
+   "errPerSec": 0,
+   "inflight": 1231,
+   "cpuPct": 79,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 16
+  },
+  {
+   "t": 451,
+   "rps": 1717,
+   "errPerSec": 0,
+   "inflight": 3301,
+   "cpuPct": 63,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 69
+  },
+  {
+   "t": 456,
+   "rps": 1956,
+   "errPerSec": 0,
+   "inflight": 2151,
+   "cpuPct": 86,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 461,
+   "rps": 1822,
+   "errPerSec": 0,
+   "inflight": 2807,
+   "cpuPct": 69,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 22
+  },
+  {
+   "t": 466,
+   "rps": 1421,
+   "errPerSec": 0,
+   "inflight": 4510,
+   "cpuPct": 51,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 51
+  },
+  {
+   "t": 471,
+   "rps": 2083,
+   "errPerSec": 0,
+   "inflight": 1680,
+   "cpuPct": 78,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 13
+  },
+  {
+   "t": 476,
+   "rps": 1908,
+   "errPerSec": 0,
+   "inflight": 2354,
+   "cpuPct": 70,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 52
+  },
+  {
+   "t": 481,
+   "rps": 1786,
+   "errPerSec": 0,
+   "inflight": 2599,
+   "cpuPct": 65,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 486,
+   "rps": 1897,
+   "errPerSec": 0,
+   "inflight": 2439,
+   "cpuPct": 80,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 69
+  },
+  {
+   "t": 491,
+   "rps": 1691,
+   "errPerSec": 0,
+   "inflight": 3369,
+   "cpuPct": 62,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 22
+  },
+  {
+   "t": 496,
+   "rps": 1653,
+   "errPerSec": 0,
+   "inflight": 3256,
+   "cpuPct": 63,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 501,
+   "rps": 2166,
+   "errPerSec": 0,
+   "inflight": 935,
+   "cpuPct": 83,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 15
+  },
+  {
+   "t": 506,
+   "rps": 1604,
+   "errPerSec": 0,
+   "inflight": 3605,
+   "cpuPct": 64,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 43
+  },
+  {
+   "t": 511,
+   "rps": 1946,
+   "errPerSec": 0,
+   "inflight": 2104,
+   "cpuPct": 74,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 516,
+   "rps": 1819,
+   "errPerSec": 0,
+   "inflight": 2710,
+   "cpuPct": 78,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 81
+  },
+  {
+   "t": 521,
+   "rps": 1498,
+   "errPerSec": 0,
+   "inflight": 4202,
+   "cpuPct": 55,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 49
+  },
+  {
+   "t": 526,
+   "rps": 1975,
+   "errPerSec": 0,
+   "inflight": 2222,
+   "cpuPct": 76,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 531,
+   "rps": 1923,
+   "errPerSec": 0,
+   "inflight": 2444,
+   "cpuPct": 72,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 78
+  },
+  {
+   "t": 536,
+   "rps": 1738,
+   "errPerSec": 0,
+   "inflight": 2820,
+   "cpuPct": 64,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 21
+  },
+  {
+   "t": 541,
+   "rps": 1937,
+   "errPerSec": 0,
+   "inflight": 2308,
+   "cpuPct": 77,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 69
+  },
+  {
+   "t": 546,
+   "rps": 1624,
+   "errPerSec": 0,
+   "inflight": 3615,
+   "cpuPct": 67,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 59
+  },
+  {
+   "t": 551,
+   "rps": 1765,
+   "errPerSec": 0,
+   "inflight": 3030,
+   "cpuPct": 67,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 12
+  },
+  {
+   "t": 556,
+   "rps": 2017,
+   "errPerSec": 0,
+   "inflight": 1958,
+   "cpuPct": 81,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 561,
+   "rps": 1727,
+   "errPerSec": 0,
+   "inflight": 3326,
+   "cpuPct": 67,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 41
+  },
+  {
+   "t": 566,
+   "rps": 1749,
+   "errPerSec": 0,
+   "inflight": 2990,
+   "cpuPct": 83,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 21
+  },
+  {
+   "t": 571,
+   "rps": 1587,
+   "errPerSec": 0,
+   "inflight": 3779,
+   "cpuPct": 77,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 15
+  },
+  {
+   "t": 576,
+   "rps": 1404,
+   "errPerSec": 0,
+   "inflight": 4632,
+   "cpuPct": 73,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 59
+  },
+  {
+   "t": 581,
+   "rps": 1885,
+   "errPerSec": 0,
+   "inflight": 2602,
+   "cpuPct": 74,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 16
+  },
+  {
+   "t": 586,
+   "rps": 2078,
+   "errPerSec": 0,
+   "inflight": 1489,
+   "cpuPct": 85,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 591,
+   "rps": 1623,
+   "errPerSec": 0,
+   "inflight": 3454,
+   "cpuPct": 63,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 35
+  },
+  {
+   "t": 596,
+   "rps": 1788,
+   "errPerSec": 0,
+   "inflight": 3069,
+   "cpuPct": 84,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 14
+  },
+  {
+   "t": 601,
+   "rps": 1692,
+   "errPerSec": 0,
+   "inflight": 3657,
+   "cpuPct": 69,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 32
+  },
+  {
+   "t": 606,
+   "rps": 1374,
+   "errPerSec": 0,
+   "inflight": 4924,
+   "cpuPct": 68,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 62
+  },
+  {
+   "t": 611,
+   "rps": 1775,
+   "errPerSec": 0,
+   "inflight": 3701,
+   "cpuPct": 78,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 18
+  },
+  {
+   "t": 616,
+   "rps": 1572,
+   "errPerSec": 0,
+   "inflight": 4906,
+   "cpuPct": 79,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 31
+  },
+  {
+   "t": 621,
+   "rps": 1496,
+   "errPerSec": 0,
+   "inflight": 5426,
+   "cpuPct": 76,
+   "freeMemGB": 6.7,
+   "dbConns": 76,
+   "dbRunning": 10
+  },
+  {
+   "t": 626,
+   "rps": 1275,
+   "errPerSec": 0,
+   "inflight": 6124,
+   "cpuPct": 74,
+   "freeMemGB": 6.7,
+   "dbConns": 76,
+   "dbRunning": 32
+  },
+  {
+   "t": 631,
+   "rps": 1179,
+   "errPerSec": 0,
+   "inflight": 6588,
+   "cpuPct": 71,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 61
+  },
+  {
+   "t": 636,
+   "rps": 1024,
+   "errPerSec": 0,
+   "inflight": 6360,
+   "cpuPct": 64,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 60
+  },
+  {
+   "t": 641,
+   "rps": 1055,
+   "errPerSec": 0,
+   "inflight": 6258,
+   "cpuPct": 67,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 13
+  },
+  {
+   "t": 646,
+   "rps": 1332,
+   "errPerSec": 0,
+   "inflight": 4285,
+   "cpuPct": 92,
+   "freeMemGB": 6.9,
+   "dbConns": 76,
+   "dbRunning": 26
+  },
+  {
+   "t": 651,
+   "rps": 1410,
+   "errPerSec": 0,
+   "inflight": 1920,
+   "cpuPct": 90,
+   "freeMemGB": 6.8,
+   "dbConns": 76,
+   "dbRunning": 13
+  },
+  {
+   "t": 656,
+   "rps": 1147,
+   "errPerSec": 0,
+   "inflight": 7,
+   "cpuPct": 72,
+   "freeMemGB": 6.8,
+   "dbConns": 40,
+   "dbRunning": 10
+  },
+  {
+   "t": 661,
+   "rps": 265,
+   "errPerSec": 0,
+   "inflight": 5,
+   "cpuPct": 27,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 7
+  },
+  {
+   "t": 666,
+   "rps": 190,
+   "errPerSec": 0,
+   "inflight": 3,
+   "cpuPct": 26,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 8
+  },
+  {
+   "t": 671,
+   "rps": 114,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 17,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 676,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 12,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 681,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 9,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 686,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 11,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 691,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 8,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 696,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 14,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 701,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 10,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 706,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 8,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 711,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 7,
+   "freeMemGB": 6.9,
+   "dbConns": 40,
+   "dbRunning": 6
+  },
+  {
+   "t": 716,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 10,
+   "freeMemGB": 6.9,
+   "dbConns": 22,
+   "dbRunning": 6
+  },
+  {
+   "t": 721,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 8,
+   "freeMemGB": 6.9,
+   "dbConns": 19,
+   "dbRunning": 6
+  },
+  {
+   "t": 726,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 12,
+   "freeMemGB": 7,
+   "dbConns": 10,
+   "dbRunning": 6
+  },
+  {
+   "t": 731,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 7,
+   "freeMemGB": 7,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 736,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 5,
+   "freeMemGB": 7,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 741,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 7,
+   "freeMemGB": 7.4,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 746,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 7,
+   "freeMemGB": 7.4,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 751,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 6,
+   "freeMemGB": 7.4,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 756,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 11,
+   "freeMemGB": 7.4,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 761,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 8,
+   "freeMemGB": 7.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 766,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 8,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 771,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 7,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 776,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 6,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 781,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 6,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 786,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 12,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 791,
+   "rps": 1,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 9,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  },
+  {
+   "t": 796,
+   "rps": 0,
+   "errPerSec": 0,
+   "inflight": 0,
+   "cpuPct": 9,
+   "freeMemGB": 10.8,
+   "dbConns": 4,
+   "dbRunning": 6
+  }
+ ]
+}

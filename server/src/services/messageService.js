@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../config/db');
 const env = require('../config/env');
+const storageGuard = require('./storageGuard');
 const cache = require('../config/cache');
 const User = require('../models/User');
 const { bad, forbidden, notFound } = require('../utils/errors');
@@ -160,6 +161,7 @@ async function attach(user, id, buf, name) {
   const safe = String(name || 'document').replace(/[^\w. -]/g, '_').slice(0, 150);
   const rel = `documents/${id}-${safe}`;
   await fsp.mkdir(path.join(env.storageDir, 'documents'), { recursive: true });
+  await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   await db.query('UPDATE messages SET file_path = ?, file_name = ? WHERE id = ?', [rel, safe, id]);
   return { ok: true };

@@ -6,6 +6,7 @@ const Author = require('../models/Author');
 const Student = require('../models/Student');
 const cache = require('../config/cache');
 const env = require('../config/env');
+const storageGuard = require('./storageGuard');
 const { bad, forbidden, notFound } = require('../utils/errors');
 
 const KINDS = ['video', 'material', 'note', 'assignment', 'quiz'];
@@ -188,6 +189,7 @@ async function saveFile(user, id, buf, name) {
   if (!Buffer.isBuffer(buf) || buf.length < 8 || buf.subarray(0, 5).toString() !== '%PDF-') throw bad('Upload a PDF file (max 15 MB)', 'validation');
   const rel = path.join('materials', `${item.id}.pdf`);
   await fsp.mkdir(path.join(env.storageDir, 'materials'), { recursive: true });
+  await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   await Author.setItemFile(item.id, rel.replace(/\\/g, '/'), String(name || 'material.pdf').replace(/[^\w. -]/g, '_').slice(0, 200));
   await bust(item.courseId, [item.id, item.topicId]);

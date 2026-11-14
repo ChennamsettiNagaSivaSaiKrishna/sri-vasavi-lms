@@ -67,7 +67,7 @@ export default function Achievements() {
   const a = ach.data;
   const today = new Date().getDay();
   const xp = a?.xp, streak = a?.streak;
-  const pctXP = xp ? (xp.current / xp.next) * 100 : 0;
+  const pctXP = xp ? Math.min(100, Math.max(0, (xp.current / Math.max(1, xp.next)) * 100)) : 0; // never wider than its track, whatever the stored numbers are
   const BREAK = xp ? [['var(--violet)', 'Videos', xp.breakdown.videos], ['var(--saffron)', 'Tests', xp.breakdown.tests], ['var(--green)', 'Logins', xp.breakdown.logins], ['var(--lotus)', 'Badges', xp.breakdown.badges]] : [];
 
   return (
@@ -89,7 +89,7 @@ export default function Achievements() {
           </section></Block>
           <Block id="ach.xp"><section className="clay xp-card">
             <div className="xp-head"><span className="lvl-orb"><small>LEVEL</small><b>{xp.level}</b></span>
-              <div><span className="eyebrow">Academic XP &amp; tier</span><h3 className="display">{xp.tier}</h3><p className="muted"><b className="ink">{xp.current.toLocaleString()}</b> / {xp.next.toLocaleString()} XP · {xp.next - xp.current} XP to Level {xp.level + 1}</p></div></div>
+              <div><span className="eyebrow">Academic XP &amp; tier</span><h3 className="display">{xp.tier}</h3><p className="muted"><b className="ink">{xp.current.toLocaleString()}</b> / {xp.next.toLocaleString()} XP · {Math.max(0, xp.next - xp.current).toLocaleString()} XP to Level {xp.level + 1}</p></div></div>
             <div className="xp-bar" role="progressbar" aria-valuenow={xp.current} aria-valuemax={xp.next}><span style={{ width: `${pctXP}%` }} /><i style={{ left: `${pctXP}%` }} /></div>
             <div className="xp-break">{BREAK.map(([c, l, v]) => <span key={l}><i style={{ background: c }} />{l} {v.toLocaleString()}</span>)}</div>
           </section></Block>

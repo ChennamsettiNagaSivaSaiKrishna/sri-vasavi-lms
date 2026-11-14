@@ -3,7 +3,10 @@ const env = require('./config/env');
 const db = require('./config/db');
 const { startScheduler } = require('./services/attendanceService');
 
-const server = app.listen(env.port, () => console.log(`Sri Vasavi LMS API listening on :${env.port} (${env.nodeEnv}, pid ${process.pid})`));
+// The waiting line for connections the workers have not accepted yet. Node's default (511) overflows when thousands of people press Sign in in the same
+// seconds, because every worker is busy hashing passwords: the overflow is refused outright (ECONNREFUSED) instead of waiting its turn. The operating
+// system may cap this lower; it costs no memory to ask.
+const server = app.listen({ port: env.port, backlog: Number(process.env.LISTEN_BACKLOG) || 4096 }, () => console.log(`Sri Vasavi LMS API listening on :${env.port} (${env.nodeEnv}, pid ${process.pid})`));
 
 startScheduler();
 require('./config/revocation').start();

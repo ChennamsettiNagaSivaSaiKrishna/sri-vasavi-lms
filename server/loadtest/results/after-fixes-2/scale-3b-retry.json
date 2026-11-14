@@ -1,0 +1,177 @@
+{
+ "phase": "3b-retry",
+ "signInsRetried": 6875,
+ "signedIn": 6875,
+ "enrolmentsRetried": 0,
+ "enrolled": 0,
+ "studentsWithSession": 10000,
+ "seconds": 66.6,
+ "readsFailedForStudent": {},
+ "peakInflight": 61,
+ "peakRps": 110,
+ "peakCpuPct": 100,
+ "peakDbConns": 72,
+ "minFreeMemGB": 9.2,
+ "rows": [
+  {
+   "group": "retry-login",
+   "n": 6875,
+   "err": 0,
+   "errPct": 0,
+   "p50": 542,
+   "p95": 1115,
+   "p99": 1228,
+   "max": 1505,
+   "status": {
+    "200": 6875
+   },
+   "avgKB": 0.6
+  },
+  {
+   "group": "health-probe",
+   "n": 33,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1,
+   "p95": 11,
+   "p99": 13,
+   "max": 13,
+   "status": {
+    "200": 33
+   },
+   "avgKB": 0
+  }
+ ],
+ "timeline": [
+  {
+   "t": 5,
+   "rps": 95,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 59,
+   "dbRunning": 10
+  },
+  {
+   "t": 10,
+   "rps": 102,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.4,
+   "dbConns": 49,
+   "dbRunning": 13
+  },
+  {
+   "t": 15,
+   "rps": 103,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 60,
+   "dbRunning": 9
+  },
+  {
+   "t": 20,
+   "rps": 99,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 61,
+   "dbRunning": 6
+  },
+  {
+   "t": 25,
+   "rps": 102,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 54,
+   "dbRunning": 8
+  },
+  {
+   "t": 30,
+   "rps": 96,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 62,
+   "dbRunning": 8
+  },
+  {
+   "t": 35,
+   "rps": 107,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.4,
+   "dbConns": 63,
+   "dbRunning": 13
+  },
+  {
+   "t": 40,
+   "rps": 93,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.2,
+   "dbConns": 72,
+   "dbRunning": 12
+  },
+  {
+   "t": 45,
+   "rps": 103,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 53,
+   "dbRunning": 13
+  },
+  {
+   "t": 50,
+   "rps": 110,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 52,
+   "dbRunning": 14
+  },
+  {
+   "t": 55,
+   "rps": 110,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 47,
+   "dbRunning": 9
+  },
+  {
+   "t": 60,
+   "rps": 109,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 52,
+   "dbRunning": 6
+  },
+  {
+   "t": 65,
+   "rps": 110,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 100,
+   "freeMemGB": 9.3,
+   "dbConns": 62,
+   "dbRunning": 13
+  }
+ ]
+}

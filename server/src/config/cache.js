@@ -9,19 +9,29 @@ if (env.redisUrl) {
   redis.on('error', () => { /* degrade to memory cache */ });
 }
 
-const MAX_ENTRIES = 5000;
+// The in-process cache is bounded by size as well as by count: on a host that bills for memory (Railway) an unbounded cache is a bill that grows
+// with traffic. Course outlines can be tens of KB each, so a count limit alone is not enough. MEM_CACHE_MB sets the ceiling per worker (default 24).
+const MAX_ENTRIES = 3000;
+const MAX_BYTES = (Number(process.env.MEM_CACHE_MB) || 24) * 1024 * 1024;
 const mem = new Map();
+let memBytes = 0;
 const inflight = new Map();
 
+const memDrop = (key) => { const old = mem.get(key); if (old) { memBytes -= old.size; mem.delete(key); } };
 function memGet(key) {
   const hit = mem.get(key);
   if (!hit) return undefined;
-  if (hit.exp < Date.now()) { mem.delete(key); return undefined; }
+  if (hit.exp < Date.now()) { memDrop(key); return undefined; }
   return hit.v;
 }
 function memSet(key, v, ttlMs) {
-  if (mem.size >= MAX_ENTRIES) mem.delete(mem.keys().next().value);
-  mem.set(key, { v, exp: Date.now() + ttlMs });
+  let size = 0;
+  try { size = JSON.stringify(v).length * 2; } catch { size = 0; } // UTF-16 in memory: about two bytes a character
+  if (size > MAX_BYTES / 4) return; // one huge answer must not push everything else out
+  memDrop(key);
+  while ((mem.size >= MAX_ENTRIES || memBytes + size > MAX_BYTES) && mem.size) memDrop(mem.keys().next().value); // oldest first
+  mem.set(key, { v, exp: Date.now() + ttlMs, size });
+  memBytes += size;
 }
 
 async function get(key) {
@@ -35,7 +45,7 @@ async function set(key, value, ttlSec) {
   if (redis && redis.status === 'ready') { try { await redis.set(key, JSON.stringify(value), 'EX', ttlSec); } catch { /* ignore */ } }
 }
 async function del(...keys) {
-  keys.forEach((k) => mem.delete(k));
+  keys.forEach(memDrop);
   if (redis && redis.status === 'ready') { try { await redis.del(...keys); } catch { /* ignore */ } }
 }
 

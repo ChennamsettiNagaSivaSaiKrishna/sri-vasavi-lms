@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const cache = require('../config/cache');
 const env = require('../config/env');
+const storageGuard = require('./storageGuard');
 const reg = require('../config/uiRegistry');
 const schema = require('./widgetSchema');
 const { bad, forbidden, notFound, conflict } = require('../utils/errors');
@@ -231,6 +232,7 @@ async function upload(user, buf, name) {
   const safe = String(name || 'file').replace(/[^\w. -]/g, '_').slice(0, 100);
   const rel = `uploads/${crypto.randomBytes(6).toString('hex')}-${safe}`.replace(/[ ]/g, '_');
   await fsp.mkdir(path.join(env.storageDir, 'uploads'), { recursive: true });
+  await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   return { path: rel, name: safe };
 }

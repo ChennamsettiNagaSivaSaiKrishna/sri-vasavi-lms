@@ -4,6 +4,7 @@ const path = require('path');
 const { ZipArchive } = require('archiver');
 const db = require('../config/db');
 const env = require('../config/env');
+const storageGuard = require('./storageGuard');
 const { bad, forbidden, notFound, conflict } = require('../utils/errors');
 
 const MAX_CAPTURES = 3;
@@ -21,6 +22,7 @@ async function capture(user, attemptId, buf, reason) {
   const n = Number(have) + 1;
   const rel = path.join('proctor', String(attemptId), `${n}.jpg`).replace(/\\/g, '/');
   await fsp.mkdir(path.join(env.storageDir, 'proctor', String(attemptId)), { recursive: true });
+  await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   await db.query('INSERT INTO proctor_captures (attempt_id, n, file_path, bytes, reason) VALUES (?,?,?,?,?)', [attemptId, n, rel, buf.length, String(reason || 'anomaly').slice(0, 60)]);
   return { stored: true, n, remaining: MAX_CAPTURES - n };

@@ -5,7 +5,12 @@ const { wrap, bad } = require('../utils/errors');
 
 exports.list = wrap(async (req, res) => res.json({ courses: await courseService.listCourses(req.user) }));
 
-exports.browse = wrap(async (req, res) => res.json({ courses: await courseService.browse(req.user) }));
+// ?page=1&limit=24&q=java&dept=Computer+Science (all optional). A page is at most 48 courses.
+exports.browse = wrap(async (req, res) => {
+  const int = (v, d, min, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+  const text = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  res.json(await courseService.browse(req.user, { page: int(req.query.page, 1, 1, 100000), limit: int(req.query.limit, 24, 1, 48), q: text(req.query.q, 40), dept: text(req.query.dept, 80) }));
+});
 
 exports.enrol = wrap(async (req, res) => res.json(await courseService.enrol(req.user, req.params.courseId)));
 

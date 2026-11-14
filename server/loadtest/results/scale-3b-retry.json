@@ -1,0 +1,91 @@
+{
+ "phase": "3b-retry",
+ "signInsRetried": 1290,
+ "signedIn": 1290,
+ "enrolmentsRetried": 5550,
+ "enrolled": 5550,
+ "studentsWithSession": 10000,
+ "seconds": 18.4,
+ "readsFailedForStudent": {},
+ "peakInflight": 101,
+ "peakRps": 79,
+ "peakCpuPct": 71,
+ "peakDbConns": 65,
+ "minFreeMemGB": 6.2,
+ "rows": [
+  {
+   "group": "retry-login",
+   "n": 1290,
+   "err": 0,
+   "errPct": 0,
+   "p50": 682,
+   "p95": 1319,
+   "p99": 1450,
+   "max": 1547,
+   "status": {
+    "200": 1290
+   },
+   "avgKB": 0.6
+  },
+  {
+   "group": "health-probe",
+   "n": 9,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1,
+   "p95": 10,
+   "p99": 10,
+   "max": 10,
+   "status": {
+    "200": 9
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "retry-enrol",
+   "n": 5550,
+   "err": 0,
+   "errPct": 0,
+   "p50": 43,
+   "p95": 58,
+   "p99": 81,
+   "max": 98,
+   "status": {
+    "200": 5550
+   },
+   "avgKB": 0
+  }
+ ],
+ "timeline": [
+  {
+   "t": 5,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 66,
+   "freeMemGB": 6.2,
+   "dbConns": 65,
+   "dbRunning": 7
+  },
+  {
+   "t": 10,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 71,
+   "freeMemGB": 6.2,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 15,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 66,
+   "freeMemGB": 6.2,
+   "dbConns": 29,
+   "dbRunning": 6
+  }
+ ]
+}

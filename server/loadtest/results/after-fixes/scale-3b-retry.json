@@ -1,0 +1,17 @@
+{
+ "phase": "3b-retry",
+ "signInsRetried": 0,
+ "signedIn": 0,
+ "enrolmentsRetried": 0,
+ "enrolled": 0,
+ "studentsWithSession": 10000,
+ "seconds": 0.1,
+ "readsFailedForStudent": {},
+ "peakInflight": 0,
+ "peakRps": 0,
+ "peakCpuPct": 0,
+ "peakDbConns": 0,
+ "minFreeMemGB": 99,
+ "rows": [],
+ "timeline": []
+}

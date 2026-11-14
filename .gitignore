@@ -9,3 +9,6 @@ server/storage/
 
 # loader / 404 design samples (local only)
 client/public/_proto/
+# load test state (holds session tokens of the throwaway load-test users)
+server/loadtest/scale-state.json
+server/loadtest/campus-state.json

@@ -57,7 +57,7 @@ async function finalize(user, attempt, test, reason, state) {
 async function loadOwned(user, attemptId) {
   const attempt = await Attempt.byId(attemptId);
   if (!attempt || attempt.studentId !== user.id) throw notFound('Attempt not found');
-  const test = await Test.find(attempt.testId);
+  const test = await Test.findCached(attempt.testId);
   return { attempt, test };
 }
 

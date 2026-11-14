@@ -1,0 +1,148 @@
+{
+ "phase": "3b-retry",
+ "signInsRetried": 4501,
+ "signedIn": 4501,
+ "enrolmentsRetried": 0,
+ "enrolled": 0,
+ "studentsWithSession": 10000,
+ "seconds": 54.4,
+ "connectionErrors": {},
+ "readsFailedForStudent": {},
+ "peakInflight": 61,
+ "peakRps": 90,
+ "peakCpuPct": 69,
+ "peakDbConns": 29,
+ "minFreeMemGB": 10.8,
+ "rows": [
+  {
+   "group": "retry-login",
+   "n": 4501,
+   "err": 0,
+   "errPct": 0,
+   "p50": 674,
+   "p95": 1325,
+   "p99": 1363,
+   "max": 1506,
+   "status": {
+    "200": 4501
+   },
+   "avgKB": 0.6
+  },
+  {
+   "group": "health-probe",
+   "n": 27,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1,
+   "p95": 3,
+   "p99": 11,
+   "max": 11,
+   "status": {
+    "200": 27
+   },
+   "avgKB": 0
+  }
+ ],
+ "timeline": [
+  {
+   "t": 5,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 68,
+   "freeMemGB": 10.9,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 10,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 66,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 15,
+   "rps": 90,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 66,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 20,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 64,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 25,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 63,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 30,
+   "rps": 90,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 69,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 35,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 66,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 40,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 64,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 45,
+   "rps": 90,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 65,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  },
+  {
+   "t": 50,
+   "rps": 79,
+   "errPerSec": 0,
+   "inflight": 60,
+   "cpuPct": 67,
+   "freeMemGB": 10.8,
+   "dbConns": 29,
+   "dbRunning": 6
+  }
+ ]
+}

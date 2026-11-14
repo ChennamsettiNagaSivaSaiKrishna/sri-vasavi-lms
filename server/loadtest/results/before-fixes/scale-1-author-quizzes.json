@@ -1,0 +1,107 @@
+{
+ "phase": "1-author-quizzes",
+ "quizzes": 100,
+ "failed": 0,
+ "questions": 10000,
+ "seconds": 12.2,
+ "readsFailedForStudent": {},
+ "peakInflight": 101,
+ "peakRps": 937,
+ "peakCpuPct": 48,
+ "peakDbConns": 32,
+ "minFreeMemGB": 9.2,
+ "rows": [
+  {
+   "group": "faculty-login",
+   "n": 100,
+   "err": 0,
+   "errPct": 0,
+   "p50": 1349,
+   "p95": 1356,
+   "p99": 1426,
+   "max": 1426,
+   "status": {
+    "200": 100
+   },
+   "avgKB": 0.6
+  },
+  {
+   "group": "author-create-quiz",
+   "n": 100,
+   "err": 0,
+   "errPct": 0,
+   "p50": 104,
+   "p95": 146,
+   "p99": 151,
+   "max": 151,
+   "status": {
+    "201": 100
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "author-add-question",
+   "n": 10000,
+   "err": 0,
+   "errPct": 0,
+   "p50": 103,
+   "p95": 130,
+   "p99": 142,
+   "max": 184,
+   "status": {
+    "201": 10000
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "health-probe",
+   "n": 6,
+   "err": 0,
+   "errPct": 0,
+   "p50": 7,
+   "p95": 16,
+   "p99": 16,
+   "max": 16,
+   "status": {
+    "200": 6
+   },
+   "avgKB": 0
+  },
+  {
+   "group": "author-add-quiz-topic",
+   "n": 100,
+   "err": 0,
+   "errPct": 0,
+   "p50": 116,
+   "p95": 148,
+   "p99": 162,
+   "max": 162,
+   "status": {
+    "201": 100
+   },
+   "avgKB": 0
+  }
+ ],
+ "timeline": [
+  {
+   "t": 5,
+   "rps": 685,
+   "errPerSec": 0,
+   "inflight": 100,
+   "cpuPct": 47,
+   "freeMemGB": 9.3,
+   "dbConns": 32,
+   "dbRunning": 8
+  },
+  {
+   "t": 10,
+   "rps": 937,
+   "errPerSec": 0,
+   "inflight": 100,
+   "cpuPct": 48,
+   "freeMemGB": 9.2,
+   "dbConns": 32,
+   "dbRunning": 9
+  }
+ ]
+}
