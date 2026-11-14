@@ -1,0 +1,109 @@
+/* ============ Home page for phones and tablets (MobileHome.jsx) ============
+   Flicker-free by construction: one still photo, no scroll-driven script, no stacked moving layers, no blur, no backdrop filter.
+   Only taps animate (transform / colour). Every box has its shape before its picture loads, so nothing jumps.
+   Light theme by default; :root[data-theme='dark'] switches the whole page to the night palette. */
+.mh {
+  --mh-page: #f5eee3; --mh-page-rgb: 245, 238, 227; --mh-text: #2a2140; --mh-head: #2a2140; --mh-muted: #6f6482;
+  --mh-card: #fffaf3; --mh-edge: rgba(74, 63, 99, .1); --mh-card-shadow: 0 1px 2px rgba(60, 40, 20, .07), 0 8px 18px -12px rgba(60, 40, 20, .3);
+  --mh-accent: #b4530b; --mh-chip: rgba(239, 143, 52, .16); --mh-tab-text: #4a3f63; --mh-tab-edge: rgba(74, 63, 99, .14); --mh-list: #4a3f63; --mh-ghost: rgba(42, 33, 64, .35);
+  --mh-ratio: 4 / 5;
+  --mh-fade: linear-gradient(180deg, rgba(18, 12, 51, .45) 0%, rgba(18, 12, 51, 0) 20%, rgba(245, 238, 227, 0) 80%, #f5eee3 100%);
+  min-height: 100vh; min-height: 100dvh; background: var(--mh-page); color: var(--mh-text); font-family: var(--font); -webkit-tap-highlight-color: transparent;
+}
+:root[data-theme='dark'] .mh {
+  --mh-page: #120c33; --mh-page-rgb: 18, 12, 51; --mh-text: #efeaff; --mh-head: #fff; --mh-muted: #b8afd9;
+  --mh-card: #1d1648; --mh-edge: rgba(255, 255, 255, .08); --mh-card-shadow: none;
+  --mh-accent: #ffcf8a; --mh-chip: rgba(239, 143, 52, .14); --mh-tab-text: #d9d3ff; --mh-tab-edge: rgba(255, 255, 255, .12); --mh-list: #d9d3ff; --mh-ghost: rgba(255, 255, 255, .35);
+  --mh-ratio: 3 / 4;
+  --mh-fade: linear-gradient(180deg, rgba(18, 12, 51, .55) 0%, rgba(18, 12, 51, 0) 22%, rgba(18, 12, 51, 0) 45%, #120c33 98%);
+}
+.mh h1, .mh h2, .mh h3, .mh p { margin: 0; }
+.mh > main.mh-main { margin: 0; min-height: 0; padding: 0; transition: none; }
+
+/* ---- hero: the photo, the top bar over it, and the title (on the photo in dark mode, just below it in light mode) ---- */
+.mh-hero { position: relative; }
+.mh-photo { position: relative; aspect-ratio: var(--mh-ratio); background: #8fb3dc; overflow: hidden; }
+.mh-photo picture, .mh-photo img { display: block; width: 100%; height: 100%; }
+.mh-photo img { object-fit: cover; }
+.mh-photo::after { content: ''; position: absolute; inset: 0; background: var(--mh-fade); pointer-events: none; }
+.mh-bar { position: absolute; inset: 0 0 auto 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 16px 12px; color: #fff; }
+.mh-brand { display: flex; align-items: center; gap: 8px; min-height: 44px; font: 600 1.02rem var(--display); white-space: nowrap; color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); }
+.mh-brand svg { width: 34px; height: 34px; flex: none; }
+.mh-brand b { color: #ffb561; font-weight: 600; }
+.mh-grow { flex: 1; }
+.mh-round { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .92); color: #2a2140; cursor: pointer; }
+.mh-intro { position: relative; padding: 6px 20px 0; color: var(--mh-head); }
+:root[data-theme='dark'] .mh-intro { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 0 20px 4px; color: #fff; }
+.mh-eyebrow { font-size: .8rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--mh-accent); }
+.mh-intro h1 { font: 700 clamp(2.1rem, 9vw, 3.2rem)/1.06 var(--display); margin-top: 8px; letter-spacing: -.01em; }
+
+/* ---- buttons ---- */
+.mh-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; font: 700 1rem var(--font); cursor: pointer; transition: transform .15s; }
+.mh-btn:active { transform: scale(.97); }
+.mh-btn .ic { width: 20px; height: 20px; }
+.mh-btn-p { background: linear-gradient(160deg, #ffb561, #ef8f34); color: #2a1a05; box-shadow: 0 10px 24px -12px rgba(239, 143, 52, .8); }
+.mh-btn-w { background: #fff; color: #2a2140; }
+.mh-btn-g { background: transparent; color: var(--mh-text); border: 1.5px solid var(--mh-ghost); }
+.mh-login { min-height: 44px; padding: 0 16px; }
+
+/* ---- body ---- */
+.mh-lede { padding: 12px 20px 0; color: var(--mh-muted); font-size: 1rem; line-height: 1.55; }
+.mh-acts { display: flex; flex-wrap: wrap; gap: 10px; padding: 18px 20px 0; }
+.mh-card { background: var(--mh-card); border: 1px solid var(--mh-edge); box-shadow: var(--mh-card-shadow); }
+.mh-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 22px 16px 0; scroll-margin-top: 12px; }
+.mh-stat { border-radius: 18px; padding: 14px; }
+.mh-stat b { display: block; font: 700 1.6rem var(--display); color: var(--mh-head); }
+.mh-stat span { font-size: .84rem; color: var(--mh-muted); }
+.mh-h2 { font: 700 1.5rem/1.15 var(--display); padding: 28px 16px 12px; color: var(--mh-head); }
+
+.mh-swipe { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 16px 12px; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.mh-swipe::-webkit-scrollbar { display: none; }
+.mh-branch { flex: none; width: min(250px, 78vw); scroll-snap-align: start; scroll-margin-left: 16px; border-radius: 20px; padding: 16px; }
+.mh-branch code { font: 700 .78rem var(--mono); color: var(--mh-accent); background: var(--mh-chip); padding: 3px 8px; border-radius: 8px; }
+.mh-branch h3 { font: 700 1.05rem/1.25 var(--display); margin: 10px 0 6px; color: var(--mh-head); }
+.mh-branch p { font-size: .88rem; color: var(--mh-muted); }
+
+.mh-feats { display: grid; gap: 10px; padding: 0 16px; }
+.mh-feat { display: grid; grid-template-columns: 44px 1fr; gap: 12px; border-radius: 18px; padding: 14px; }
+.mh-ib { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, #8b7cf6, #4b3cc4); }
+.mh-ib .ic { width: 20px; height: 20px; }
+.mh-feat h3 { font-size: .98rem; font-weight: 700; color: var(--mh-head); }
+.mh-feat p { font-size: .86rem; color: var(--mh-muted); margin-top: 2px; }
+
+.mh-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 16px 10px; }
+.mh-tabs::-webkit-scrollbar { display: none; }
+.mh-tabs button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 99px; font: 700 .9rem var(--font); cursor: pointer; background: var(--mh-card); color: var(--mh-tab-text); border: 1px solid var(--mh-tab-edge); box-shadow: var(--mh-card-shadow); transition: background-color .15s, color .15s; }
+.mh-tabs button.on { background: #ef8f34; color: #2a1a05; border-color: transparent; }
+.mh-panel { margin: 0 16px; border-radius: 20px; padding: 16px; }
+.mh-panel ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.mh-panel li { display: flex; gap: 10px; align-items: flex-start; font-size: .95rem; color: var(--mh-list); }
+.mh-panel li .ic { width: 18px; height: 18px; color: var(--green); margin-top: 3px; }
+
+.mh-cta { margin: 26px 16px 0; padding: 22px; border-radius: 24px; color: #fff; background: linear-gradient(160deg, #6c5ce7, #3a2f86); }
+.mh-cta h2 { font: 700 1.5rem/1.15 var(--display); padding-bottom: 6px; }
+.mh-cta p { opacity: .85; font-size: .92rem; margin-bottom: 14px; }
+.mh-foot { padding: 26px 16px 110px; text-align: center; color: var(--mh-muted); font-size: .84rem; }
+.mh-dock { position: sticky; bottom: 0; z-index: 5; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(var(--mh-page-rgb), 0), var(--mh-page) 40%); }
+.mh-dock .mh-btn { width: 100%; }
+
+@media (max-width: 360px) { .mh-login span { display: none; } .mh-login { width: 44px; padding: 0; } }
+
+/* ---- tablets: a landscape photo, a centred column, four stats across and two feature columns ---- */
+@media (min-width: 600px) {
+  .mh { --mh-ratio: 16 / 9; }
+  :root[data-theme='dark'] .mh { --mh-ratio: 16 / 9; }
+  .mh-photo { max-height: 70vh; width: 100%; }
+  .mh-intro, .mh-lede, .mh-acts { max-width: 860px; margin-left: auto; margin-right: auto; padding-left: 32px; padding-right: 32px; }
+  :root[data-theme='dark'] .mh-intro { max-width: none; padding-left: max(32px, calc((100% - 860px) / 2 + 32px)); padding-right: 32px; }
+  .mh-main { max-width: 860px; margin: 0 auto !important; }
+  .mh-lede, .mh-acts { padding-left: 32px; padding-right: 32px; }
+  .mh-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-left: 28px; padding-right: 28px; }
+  .mh-h2, .mh-swipe, .mh-tabs { padding-left: 28px; padding-right: 28px; }
+  .mh-branch { width: 280px; scroll-margin-left: 28px; }
+  .mh-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 28px; }
+  .mh-panel, .mh-cta { margin-left: 28px; margin-right: 28px; }
+  .mh-dock { max-width: 560px; margin: 0 auto; }
+  .mh-bar { padding-left: 28px; padding-right: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .mh-btn, .mh-tabs button { transition: none; } }

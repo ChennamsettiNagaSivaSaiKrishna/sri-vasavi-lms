@@ -54,7 +54,8 @@ const probe = ([vw, vh, dpr]) => {
 
   // drive the scroll from the page itself, one frame at a time at ~900 px/s (a firm flick), down the hero and beyond, then back up
   const total = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  const run = (to) => page.evaluate((target) => new Promise((resolve) => {
+  const run = (to) => page.evaluate((goal) => new Promise((resolve) => {
+    const target = Math.max(0, Math.min(goal, document.documentElement.scrollHeight - innerHeight)); // short pages stop at their bottom
     const speed = 900; let last = performance.now();
     const step = (t) => { const dt = (t - last) / 1000; last = t; const dir = Math.sign(target - scrollY); scrollBy(0, dir * speed * dt); if ((dir > 0 && scrollY >= target) || (dir < 0 && scrollY <= target) || dir === 0) resolve(); else requestAnimationFrame(step); };
     requestAnimationFrame(step);

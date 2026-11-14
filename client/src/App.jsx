@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Sidebar from './components/Sidebar.jsx';
 import Login from './pages/Login.jsx';
-import Landing from './pages/Landing.jsx';
+import useMedia from './hooks/useMedia.js';
 import { useUIConfig } from './context/UIConfigContext.jsx';
 import { baseNav, buildNav, ROUTE_KEY } from './utils/nav.js';
 import ForcePassword from './pages/ForcePassword.jsx';
@@ -36,6 +36,16 @@ const Subjects = lazy(() => import('./pages/Subjects.jsx'));
 const Reports = lazy(() => import('./pages/Reports.jsx'));
 const Proctoring = lazy(() => import('./pages/Proctoring.jsx'));
 const Exam = lazy(() => import('./pages/Exam.jsx'));
+const Landing = lazy(() => import('./pages/Landing.jsx'));
+const MobileHome = lazy(() => import('./pages/MobileHome.jsx'));
+
+// Phones and tablets (narrow screens, or any screen whose main input is touch) get the light, flicker-free home page;
+// laptops and desktops keep the parallax Landing page. Each is loaded only on the devices that show it.
+const TOUCH_HOME = '(max-width: 1023px), (hover: none) and (pointer: coarse)';
+function Home() {
+  const touch = useMedia(TOUCH_HOME);
+  return <Suspense fallback={<Loader variant="screen" label="Loading…" />}>{touch ? <MobileHome /> : <Landing />}</Suspense>;
+}
 
 // Route access follows the ACTIVE role; the API enforces the same rules independently.
 const ALLOW = {
@@ -116,7 +126,7 @@ export default function App() {
   if (user) return user.mustChangePassword ? <ForcePassword /> : pathname === '/login' ? <Navigate to="/" replace /> : <Shell />;
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="*" element={APP_SECTIONS.has(pathname.split('/')[1]) ? <Navigate to="/login" replace state={{ from: pathname }} /> : <NotFound standalone />} />
     </Routes>
