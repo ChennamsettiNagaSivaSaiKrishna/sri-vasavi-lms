@@ -48,7 +48,7 @@ The dev database was backed up to JSON (scratchpad), dropped, recreated with `np
 | 5,000 students, mixed behaviour | ≈ 500 req/s, 0 errors, p50 3–5 ms, p99 ≤ 26 ms |
 | 30,000 students, mixed behaviour | 748,776 requests, **0 errors**, 29,977 concurrent sessions, but demand (≈ 3k req/s) exceeded capacity so p50 was 6–28 s |
 | Saturation, 4 separate API processes + MariaDB + 2 generators | ≈ **1,700 req/s** total (≈ 425 per Node process, ≈ 2.1 ms CPU per request); MariaDB used 1.8 cores |
-| Windows `cluster` | Spread connections badly (one worker took almost everything). Linux/Railway round-robins; on Windows run separate processes behind nginx. |
+| Windows `cluster` | Spread connections badly (one worker took almost everything). Linux round-robins; on Windows run separate processes behind nginx. |
 
 Model used: per active student ≈ 0.1 request/s (unread poll 60 s, presence 120 s, a page every 60 s, 30 % watching video with a sync every 6 s). **This laptop therefore carries about 16,000 simultaneously active students.** 30,000 needs roughly twice the capacity or less traffic per student. The video sync (28 % of requests, the only heavy write) and the unread poll (35 %) are the levers.
 
@@ -63,7 +63,7 @@ Same laptop, same 4 API processes, same saturation test, measured back to back (
 About twice the capacity on the same hardware (≈ 29 % cheaper per request, ≈ 36 % fewer requests per student). 30,000 is now within reach with a second core's worth of headroom, a database with a proper buffer pool, and Linux round-robin workers; confirm on production-like hardware with `server/loadtest/`.
 
 ## 6. Enhancements recommended
-Traffic (to reach 30k on the Railway plan):
+Traffic (to reach 30k on a modest hosted plan):
 1. ~~Video sync every 6 s → 12 s~~ **done** (play/pause/end/leave also sync at once). Still open: batch writes in memory and flush multi-row every 2 s.
 2. ~~Unread poll 120 s and short caches for unread and course cards~~ **done** (cache entries drop when you read a message or finish a topic).
 3. Production MySQL: `innodb_buffer_pool_size` ≥ 1 GB, `innodb_flush_log_at_trx_commit=2` for progress tables if a 1 s loss window is acceptable.
@@ -82,8 +82,8 @@ Product:
 ## 7. Not covered (be aware)
 - Real Safari, Firefox, iOS and Android devices: only Chromium (the in-app browser) was available. Compatibility was assessed by CSS feature scan (`svh` has `vh` fallbacks; `:has`, container queries and `color-mix` need Chrome 111 / Safari 16.2 / Firefox 121 or newer) plus the browserslist/prefix fix.
 - Real webcam proctoring: camera is blocked in the test browser; the exam was driven with a synthetic camera stream.
-- Real-network latency, a separate DB host, and Railway limits.
+- Real-network latency, a separate DB host, and the limits of the hosting plan.
 - Email/SMS alert delivery (preferences are stored; no sender is wired).
 
 ## 8. Repeat it
-`npm test -w server` (needs the API running and a fresh seed) · `server/loadtest/README.md` for the load tools.
+`npm test -w server` (needs the API running and a fresh seed) · the load tools and their README are kept in the archive folder (see the README, "Archived tools").

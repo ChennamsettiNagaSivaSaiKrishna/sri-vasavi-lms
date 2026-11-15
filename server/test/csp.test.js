@@ -44,3 +44,24 @@ test('CSP still allows https video files and blocks inline scripts', () => {
 test('the referrer policy sends the origin to YouTube (it refuses embeds without one)', () => {
   assert.equal(headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
 });
+
+test('CSP trusts no public script host (the spreadsheet and PDF libraries ship inside the app) and locks plugins, base URL, forms and framing', () => {
+  const policy = headers.get('content-security-policy') || '';
+  assert.doesNotMatch(policy, /jsdelivr|cdnjs|unpkg/i);
+  assert.match(directive('object-src'), /'none'/);
+  assert.match(directive('base-uri'), /'self'/);
+  assert.match(directive('form-action'), /'self'/);
+  assert.match(directive('frame-ancestors'), /'self'/);
+  assert.match(directive('connect-src'), /^connect-src 'self'$/);
+});
+
+test('the other security headers are on: HSTS for a year, nosniff, no framing, camera only, nothing cached, no server banner', () => {
+  assert.match(headers.get('strict-transport-security') || '', /max-age=31536000/);
+  assert.match(headers.get('x-content-type-options') || '', /nosniff/);
+  assert.match(headers.get('x-frame-options') || '', /SAMEORIGIN|DENY/i);
+  assert.match(headers.get('permissions-policy') || '', /camera=\(self\)/);
+  assert.match(headers.get('permissions-policy') || '', /microphone=\(\)/);
+  assert.match(headers.get('permissions-policy') || '', /geolocation=\(\)/);
+  assert.match(headers.get('cache-control') || '', /no-store/);
+  assert.equal(headers.get('x-powered-by'), null);
+});

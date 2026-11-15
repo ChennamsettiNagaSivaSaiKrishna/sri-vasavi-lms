@@ -38,7 +38,7 @@ export default function Reports() {
     try { setData(await api.get(`${kind.path}?${p}`)); } catch (e) { toast(e.message, 'warn'); } finally { setBusy(false); }
   };
   useEffect(() => { setData(null); }, [kind]);
-  const download = async (f) => { try { await exportTable(data, f); } catch { toast('Could not generate the file (is the export library blocked?)', 'warn'); } };
+  const download = async (f) => { try { await exportTable(data, f); } catch { toast('Could not generate the file', 'warn'); } };
 
   return (
     <div className="page">

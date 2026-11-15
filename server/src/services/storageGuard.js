@@ -1,6 +1,6 @@
-// A ceiling on stored files. Uploaded PDFs, message attachments and proctoring photos sit on a volume that is billed per GB-month; without a
-// limit, one faculty member uploading large PDFs for many courses could grow the bill on their own. STORAGE_MAX_MB (default 3072 = 3 GB, about $0.45
-// a month on Railway; 0 turns the check off) is the most the files may take. New uploads are refused with a clear message once it is reached.
+// A ceiling on stored files. Uploaded PDFs, message attachments and proctoring photos sit on a volume that hosts bill per GB-month; without a
+// limit, one faculty member uploading large PDFs for many courses could grow the bill on their own. STORAGE_MAX_MB (default 3072 = 3 GB;
+// 0 turns the check off) is the most the files may take. New uploads are refused with a clear message once it is reached.
 const fsp = require('fs/promises');
 const path = require('path');
 const env = require('../config/env');

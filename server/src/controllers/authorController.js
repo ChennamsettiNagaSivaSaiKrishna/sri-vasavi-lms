@@ -4,6 +4,8 @@ const { assertItemAccessible } = require('../services/courseService');
 const { wrap, notFound } = require('../utils/errors');
 
 const id = (req) => Number(req.params.id);
+// the browser sends the file name percent-encoded; a malformed one is ignored instead of failing the request
+function fileNameOf(req) { try { return decodeURIComponent(req.headers['x-file-name'] || 'material.pdf'); } catch { return 'material.pdf'; } }
 exports.courses = wrap(async (req, res) => res.json({ courses: await svc.listCourses(req.user) }));
 exports.course = wrap(async (req, res) => res.json(await svc.getCourse(req.user, req.params.courseId)));
 exports.setPublished = wrap(async (req, res) => res.json(await svc.setPublished(req.user, req.params.courseId, !!(req.body && req.body.published))));
@@ -23,7 +25,7 @@ exports.addItem = wrap(async (req, res) => res.status(201).json(await svc.addIte
 exports.updateItem = wrap(async (req, res) => res.json(await svc.updateItem(req.user, req.params.itemId, req.body || {})));
 exports.deleteItem = wrap(async (req, res) => res.json(await svc.deleteItem(req.user, req.params.itemId)));
 exports.moveItem = wrap(async (req, res) => res.json(await svc.moveItem(req.user, req.params.itemId, Number(req.body && req.body.dir))));
-exports.uploadFile = wrap(async (req, res) => res.json(await svc.saveFile(req.user, pid(req), req.body, decodeURIComponent(req.headers['x-file-name'] || 'material.pdf'))));
+exports.uploadFile = wrap(async (req, res) => res.json(await svc.saveFile(req.user, pid(req), req.body, fileNameOf(req))));
 
 // Download of a PDF. Students: enrolment and unit lock are enforced like every other progress read.
 // Faculty and admin: the subject must be theirs (so they can preview what they uploaded).

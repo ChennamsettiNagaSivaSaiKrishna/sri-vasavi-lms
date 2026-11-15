@@ -18,7 +18,8 @@ server/
   src/middleware/       auth (JWT), rate limits, validation, error handling
   db/schema.sql         tables + indexes     db/seed.js  demo data
   test/api.test.js      integration tests
-legacy/                 the original no-build prototype (safe to delete)
+The browser tests (e2e/), the load-test tools (server/loadtest/), the original prototype (legacy/) and design samples are not needed to build or run the app,
+so they are kept outside the project, in a separate folder (see "Archived tools" below).
 ```
 
 ## Run it
@@ -36,7 +37,7 @@ npm run dev:client                      # React on :5173 (proxies /api to :4000)
 
 Demo logins (password `veda@123`): student `VA22CSE1047`, faculty `FAC1001` (faculty sees the question-bank upload on Tests).
 
-Production: `npm run build` then `NODE_ENV=production node server/src/cluster.js` — the API serves `client/dist` with SPA fallback (or put `dist` on a CDN and keep the API separate). Set `JWT_SECRET`, `REDIS_URL`, `DB_*`, `CLIENT_ORIGIN`. Also set `HIDDEN_TABS_PHRASE` (default `jujubi`): the access code that opens the Admin's two hidden tabs, UI Builder and Certificate Template. The Admin types it into the faint field at the bottom of Personal Information; it lasts until sign-out, and the server refuses both tools without it. `npm test -w server` runs the integration tests against a freshly seeded database.
+Production: `npm run build` then `NODE_ENV=production node server/src/cluster.js` — the API serves `client/dist` with SPA fallback (or serve `dist` from a CDN or nginx **on the same address** and route `/api` to the API, as in `deploy/nginx.conf`: the browser always calls its own site's `/api`, no separate API address is built into the app). Set `JWT_SECRET` (long and random, see Security below), `REDIS_URL`, `DB_*`, `CLIENT_ORIGIN`. Also set `HIDDEN_TABS_PHRASE` (required in production; in development the sample code `jujubi` works): the access code that opens the Admin's two hidden tabs, UI Builder and Certificate Template. The Admin types it into the faint field at the bottom of Personal Information; it lasts until sign-out, and the server refuses both tools without it. `npm test -w server` runs the integration tests against a freshly seeded database.
 
 ## REST API (all JSON, Bearer JWT except login)
 
@@ -59,7 +60,7 @@ Production: `npm run build` then `NODE_ENV=production node server/src/cluster.js
 - **Automatic attendance** (no manual marking): the student app sends a heartbeat every ~2 min while the tab is visible. A student is present for the day after the admin-set minutes online (default 10, Global Parameters). Attendance % = days present / college days (days with at least one present student) over the last 60 college days; refreshed on presence and every 6 hours.
 - **Reports**: quiz results, student active hours (verified video time), period attendance; on-screen preview, then Excel / CSV / PDF (`utils/exporter.js`).
 - **Proctoring**: during an exam the HUD sends up to 3 JPEGs per attempt when it sees no face, several faces, an obstructed lens or the student leaves the window. Files go to `STORAGE_DIR/proctor/<attempt>/<n>.jpg`; only the path is in MySQL. Faculty review them at `/proctoring`; Admin (Global Parameters) can download a `.zip` backup (with a manifest CSV) and clear all or old photos.
-- **Railway**: container disk is wiped on each deploy. Add a Railway Volume and set `STORAGE_DIR` to its mount path so PDFs and photos survive.
+- **Hosted containers**: the container disk is wiped on each deploy. Mount a persistent volume and set `STORAGE_DIR` to its path so PDFs and photos survive.
 
 
 ## Leadership, messaging and the dashboard builder (Milestones 4 and 5)
@@ -159,3 +160,36 @@ Logged-out visitors see `client/src/pages/Landing.jsx`: no sidebar, a glass head
 
 ## Starting from an empty database
 `npm run seed:clean -w server` wipes every table and the uploaded files and leaves only the college, the built-in roles, the 8 departments, the global parameters, the badge catalogue and one account: **T-CSE-248** (Admin + Faculty; CSE, IT) with the default password `Srivasavi@123`, which must be replaced at first sign-in. It refuses to run against a database that is not on this machine. `npm run seed` still loads the demo data used by the automated tests.
+
+## Security
+**What the app does for you**
+- **The browser is never trusted.** Anyone can open the developer tools and change the page, its scripts, the saved sign-in or any request. So every rule is decided on the server: roles and scopes on every route, exam grading (answers are never sent to the browser), the exam clock, watch time (capped at real elapsed time), attendance and XP. Changing the page changes only what that one person sees.
+- **Nothing secret reaches the browser.** The built app contains no keys, passwords or server addresses: it talks to its own `/api` on the same address, has no source maps and no console output. Secrets live only in the host's environment variables.
+- **Sign-in.** Passwords are stored as salted scrypt hashes. Tokens use HS256 only (other algorithms, `none` and tampered tokens are refused), last 12 hours and end at once when the password changes or the account is deactivated. Failed sign-ins are throttled per account + address and per address (with several workers each worker counts its own).
+- **Headers (production).** A strict content policy: only this site and YouTube may run scripts or be framed, no inline scripts, no plugins; the spreadsheet and PDF libraries are bundled, so no public script host is trusted. HSTS for a year, `nosniff`, no framing, only the camera is allowed (proctoring), and API answers are `no-store`.
+- **Uploads** are accepted by what they contain (PDF / image signatures), stored under the extension that matches, size-limited, and sent back as downloads or sandboxed with their real type. A page called `.pdf` or `.html` can never be served as a web page.
+- **Text** from users is shown as text; rich text and form fields pass through an allow-list sanitiser; buttons and images may link only to a page of this site or an https address.
+- **Errors** say what a person needs to know, never stack traces, SQL or server details.
+
+**What the person running it must do**
+1. Set `JWT_SECRET` to a long random value (at least 32 characters; production refuses to start otherwise): `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+2. Set `HIDDEN_TABS_PHRASE` to your own access code (without it the two hidden Admin tools stay locked in production).
+3. Change the demo passwords, and tell new users to replace their first password at once (the app forces it).
+4. Keep `server/.env` out of Git (it is in `.gitignore`); give the database user only the rights it needs; use TLS to the database (`DB_SSL=true`).
+5. Run `npm audit --omit=dev` now and then and update. Today the only finding is a moderate one in `archiver` (a download-as-zip helper; its glob feature, the part the advisory is about, is never used).
+
+## Archived tools
+
+These are not needed to build, deploy or run the app, so they live in a separate folder next to the project (`lms_claude_extras`), with the same
+folder layout, instead of inside it:
+
+| Folder | What it is | Size |
+|---|---|---|
+| `e2e/` | Playwright browser tests that create every record through the screens, and a responsive audit | 14 MB (13 MB is its `node_modules`) |
+| `server/loadtest/` | the load-test kit (10,000-student quiz and video tests, Telusko course loader) and its results | 3.6 MB |
+| `legacy/` | the original no-build prototype | 0.2 MB |
+| `client/public/_proto/` | design samples for the loaders, 404 pages and phone home page | 0.1 MB |
+| `client/public/assets/campus/photo-3840.webp` | a 4K photo nothing references | 1.3 MB |
+
+To use one again, copy it back to the same path in the project (for example `e2e/` to `e2e/`, then `npm install` inside it). The load tests need a throw-away
+database, never real data; their README explains how.

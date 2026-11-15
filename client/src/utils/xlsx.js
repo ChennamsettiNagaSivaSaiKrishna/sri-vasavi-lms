@@ -1,10 +1,3 @@
-// SheetJS is loaded on demand from the CDN (keeps it out of the main bundle).
-let loading;
-export function loadXLSX() {
-  loading ||= new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-    s.onload = () => res(window.XLSX); s.onerror = rej; document.head.appendChild(s);
-  });
-  return loading;
-}
+// SheetJS ships inside the app (a separate chunk, fetched only when a spreadsheet is read or written). It used to be fetched from a public CDN at
+// run time, which meant running code from a third-party host on every page that imports or exports a sheet.
+export const loadXLSX = () => import('xlsx');

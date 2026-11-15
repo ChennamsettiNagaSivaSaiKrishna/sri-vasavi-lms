@@ -1,6 +1,21 @@
 import { useEffect } from 'react';
 
-// Global tooltip for [data-tip] elements (collapsed sidebar, heatmap cells, badges). Tip strings are trusted markup built by the app.
+// Only these tags survive in a tooltip; everything else is reduced to its text. DOMParser builds an inert document (no script runs, no image loads).
+const KEEP = new Set(['B', 'I', 'EM', 'STRONG', 'SMALL', 'BR']);
+function fill(el, html) {
+  const doc = new DOMParser().parseFromString(String(html), 'text/html');
+  const copy = (from, to) => {
+    for (const n of from.childNodes) {
+      if (n.nodeType === 3) to.append(n.textContent);
+      else if (n.nodeType === 1 && KEEP.has(n.tagName)) { const c = document.createElement(n.tagName.toLowerCase()); copy(n, c); to.append(c); }
+      else if (n.nodeType === 1) copy(n, to);
+    }
+  };
+  el.textContent = '';
+  copy(doc.body, el);
+}
+
+// Global tooltip for [data-tip] elements (collapsed sidebar, heatmap cells, badges). Tip strings are markup built by the app; fill() keeps only a few safe tags.
 export default function useTooltips() {
   useEffect(() => {
     const tip = document.getElementById('tooltip');
@@ -10,7 +25,7 @@ export default function useTooltips() {
       const text = el.dataset.tip; if (!text) return;
       if (el.closest('.sidebar') && !document.querySelector('.sidebar.collapsed') && !el.closest('.sb-bottom')) return;
       if (el.closest('.sb-bottom') && !document.querySelector('.sidebar.collapsed')) return;
-      tip.innerHTML = text; tip.classList.add('on');
+      fill(tip, text); tip.classList.add('on');
       const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
       const side = el.closest('.sidebar');
       let x = side ? r.right + 12 : r.left + r.width / 2 - t.width / 2;

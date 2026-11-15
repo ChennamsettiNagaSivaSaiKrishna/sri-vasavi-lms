@@ -22,10 +22,10 @@ const db = require('../config/db');
 // Liveness: answers as soon as the process is up, whatever the database is doing. The host (Render) uses this to decide the instance can take
 // traffic, so a sleeping or unreachable database shows the app's own error instead of an endless "service waking up" page.
 // /health?db=1 also checks the database (and keeps a free-tier database awake when something pings it every few minutes).
-router.get('/health', async (req, res) => {
+// The cause of a database failure (e.g. ETIMEDOUT, ER_ACCESS_DENIED_ERROR) goes to the host log, not to the visitor: it would tell a stranger what to attack.
+router.get('/health', (req, res, next) => (req.query.db ? limits.health(req, res, next) : next()), async (req, res) => {
   if (!req.query.db) return res.json({ ok: true });
-  // `reason` is only the error code (e.g. ETIMEDOUT, ER_ACCESS_DENIED_ERROR), never the host, user or message, so it is safe to show and tells the owner what to fix
-  try { await db.query('SELECT 1'); res.json({ ok: true, db: true }); } catch (e) { res.status(503).json({ ok: false, db: false, reason: String(e.code || e.name || 'unknown').slice(0, 40) }); }
+  try { await db.query('SELECT 1'); res.json({ ok: true, db: true }); } catch (e) { console.error(`[health] database check failed: ${e.code || e.name}: ${e.message}`); res.status(503).json({ ok: false, db: false }); }
 });
 
 // --- auth

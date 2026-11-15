@@ -23,6 +23,8 @@ module.exports = {
       message: { error: { message: 'Too many failed attempts for this account - try again in a few minutes', code: 'rate_limited' } },
     }),
   ],
+  // the database health check is public and costs a query each time
+  health: make(60_000, 60, 'Too many requests'),
   password: make(60_000, 10, 'Too many password attempts - slow down'),
   // the access code of the hidden tools: five WRONG tries a minute per account (a right one does not count, but once the limit is reached even it waits)
   unlock: rateLimit({ windowMs: 60_000, max: 5, keyGenerator: keyOf, skipSuccessfulRequests: true, requestWasSuccessful: (_req, res) => !res.locals.unlockFailed, standardHeaders: true, legacyHeaders: false, message: { error: { message: 'Too many tries - wait a minute', code: 'rate_limited' } } }),

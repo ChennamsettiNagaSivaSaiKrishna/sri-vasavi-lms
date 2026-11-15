@@ -17,21 +17,31 @@ app.use(helmet({
     useDefaults: true,
     directives: {
       'default-src': ["'self'"],
-      // YouTube lessons: the IFrame API script, its iframe, and (below) a referrer, which YouTube requires before it will play an embed
-      'script-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://www.youtube.com', 'https://s.ytimg.com'],
+      // YouTube lessons: the IFrame API script, its iframe, and (below) a referrer, which YouTube requires before it will play an embed.
+      // Every other script (spreadsheet and PDF export included) ships inside the app itself, so no public CDN is trusted to run code here.
+      'script-src': ["'self'", 'https://www.youtube.com', 'https://s.ytimg.com'],
       'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       'font-src': ["'self'", 'https://fonts.gstatic.com'],
       'img-src': ["'self'", 'data:', 'blob:'],
       'media-src': ["'self'", 'blob:', 'https:'],
-      'connect-src': ["'self'", 'https://cdn.jsdelivr.net'],
+      'connect-src': ["'self'"],
       'worker-src': ["'self'", 'blob:'],
+      'object-src': ["'none'"], 'base-uri': ["'self'"], 'form-action': ["'self'"], 'frame-ancestors': ["'self'"],
     },
   } : false,
+  strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
   crossOriginEmbedderPolicy: false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, // helmet's default (no-referrer) makes YouTube refuse embeds (error 153)
 }));
-app.use(cors({ origin: env.clientOrigin.split(','), credentials: false, maxAge: 86400 }));
+// Only the camera (exam proctoring) is ever used; the rest of the powerful browser features stay off for this site and for anything it embeds.
+app.use((_req, res, next) => {
+  res.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), midi=(), display-capture=(), clipboard-read=(), interest-cohort=()');
+  next();
+});
+// Answers carry personal data (marks, messages, attendance): browsers and shared computers must not keep a copy.
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+app.use(cors({ origin: env.clientOrigin.split(',').map((o) => o.trim()).filter((o) => o && o !== '*'), credentials: false, maxAge: 86400 }));
 app.use(compression());
 app.use(express.json({ limit: '1mb' }));
 

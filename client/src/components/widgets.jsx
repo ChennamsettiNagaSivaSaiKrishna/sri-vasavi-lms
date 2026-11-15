@@ -179,7 +179,7 @@ function requiredIn(children, slot) {
 function ActionButton({ p, builder }) {
   const f = useContext(FormCtx), nav = useContext(NavCtx), { toast } = useUI(), navigate = useNavigate();
   const action = actionOf(p), cls = `btn btn-${p.variant === 'default' ? '' : p.variant} btn-lg`;
-  if (action === 'link') return p.href.startsWith('/') ? <Link className={cls} to={p.href}>{p.label}</Link> : <a className={cls} href={p.href || '#'} target="_blank" rel="noopener noreferrer">{p.label}</a>;
+  if (action === 'link') return /^\/(?!\/)/.test(p.href || '') ? <Link className={cls} to={p.href}>{p.label}</Link> : <a className={cls} href={/^https:\/\//i.test(p.href || '') ? p.href : '#'} target="_blank" rel="noopener noreferrer">{p.label}</a>;
   const step = (d) => {
     if (!nav) return;
     if (d > 0 && !builder && p.validate !== false) {

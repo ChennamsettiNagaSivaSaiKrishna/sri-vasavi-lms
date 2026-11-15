@@ -1,5 +1,5 @@
 /* ===== Phones, signed-in app only (the landing page and sign-in screen are untouched: everything is scoped to .app) =====
-   Driven by the responsive audit (e2e/audit): text under 12px, controls under 44px, and endless table scrolls. */
+   Driven by a responsive audit of every screen at phone, tablet and laptop sizes: text under 12px, controls under 44px, and endless table scrolls. */
 
 /* Accent picker: four 20px dots become one 44px button that shows the current accent and cycles on tap */
 @media (max-width: 760px) {

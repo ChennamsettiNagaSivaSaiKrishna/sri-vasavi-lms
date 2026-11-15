@@ -19,7 +19,7 @@ const FILTERS = [['all', 'All activity'], ['login', 'Logins'], ['video', 'Video 
 
 function linkedInUrl(ct) {
   const d = new Date(ct.issued);
-  const q = new URLSearchParams({ startTask: 'CERTIFICATION_NAME', name: ct.course, organizationName: 'Sri Vasavi Engineering College', issueYear: d.getFullYear(), issueMonth: d.getMonth() + 1, certId: ct.id, certUrl: `https://verify.veda.edu/${ct.id}` });
+  const q = new URLSearchParams({ startTask: 'CERTIFICATION_NAME', name: ct.course, organizationName: 'Sri Vasavi Engineering College', issueYear: d.getFullYear(), issueMonth: d.getMonth() + 1, certId: ct.id, certUrl: `${location.origin}/achievements` });
   return `https://www.linkedin.com/profile/add?${q}`;
 }
 

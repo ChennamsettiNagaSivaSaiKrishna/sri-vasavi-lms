@@ -225,17 +225,22 @@ async function submissions(tenantId, target) {
   return { submissions: rows.map((r) => ({ ...r, data: json(r.data), at: Number(r.at) })) };
 }
 
-const MAGIC = [['%PDF-', 'pdf'], ['\x89PNG', 'image'], ['\xff\xd8\xff', 'image'], ['GIF8', 'image']];
+const MAGIC = [['%PDF-', 'pdf'], ['\x89PNG', 'png'], ['\xff\xd8\xff', 'jpg'], ['GIF8', 'gif']];
+const TYPES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif' };
 async function upload(user, buf, name) {
   const head = Buffer.isBuffer(buf) ? buf.subarray(0, 8).toString('latin1') : '';
-  if (!Buffer.isBuffer(buf) || buf.length < 8 || buf.length > 5 * 1024 * 1024 || !MAGIC.some(([sig]) => head.startsWith(sig))) throw bad('Upload a PDF, PNG, JPEG or GIF (max 5 MB)', 'validation');
-  const safe = String(name || 'file').replace(/[^\w. -]/g, '_').slice(0, 100);
+  const kind = Buffer.isBuffer(buf) && buf.length >= 8 && buf.length <= 5 * 1024 * 1024 ? (MAGIC.find(([sig]) => head.startsWith(sig)) || [])[1] : null;
+  if (!kind) throw bad('Upload a PDF, PNG, JPEG or GIF (max 5 MB)', 'validation');
+  // a file called "x.html" that starts with the PDF signature must not be stored (and later served) as a web page
+  const safe = `${String(name || 'file').replace(/\.[^.]*$/, '').replace(/[^\w. -]/g, '_').slice(0, 90) || 'file'}.${kind}`;
   const rel = `uploads/${crypto.randomBytes(6).toString('hex')}-${safe}`.replace(/[ ]/g, '_');
   await fsp.mkdir(path.join(env.storageDir, 'uploads'), { recursive: true });
   await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   return { path: rel, name: safe };
 }
+// How a stored upload is sent back: only the four known types, with their own content type, never as a page.
+function uploadType(abs) { return TYPES[path.extname(abs).slice(1).toLowerCase()] || 'application/octet-stream'; }
 function uploadPath(rel) {
   if (!/^uploads\/[\w.-]+$/.test(rel)) throw bad('Invalid file', 'validation');
   const abs = path.join(env.storageDir, rel);
@@ -243,4 +248,4 @@ function uploadPath(rel) {
   return abs;
 }
 
-module.exports = { roles, roleKeys, roleLabels, createRole, renameRole, deleteRole, listPages, getPageAdmin, createPage, updatePage, deletePage, pageForUser, navOverrides, saveNav, hiddenBlocks, saveBlocks, blockLayout, saveBlockLayout, config, submit, submissions, upload, uploadPath };
+module.exports = { roles, roleKeys, roleLabels, createRole, renameRole, deleteRole, listPages, getPageAdmin, createPage, updatePage, deletePage, pageForUser, navOverrides, saveNav, hiddenBlocks, saveBlocks, blockLayout, saveBlockLayout, config, submit, submissions, upload, uploadPath, uploadType };

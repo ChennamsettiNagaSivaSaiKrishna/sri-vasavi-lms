@@ -1,7 +1,7 @@
 const { HttpError } = require('../utils/errors');
 
-function notFound(req, res) {
-  res.status(404).json({ error: { message: `No route for ${req.method} ${req.path}`, code: 'not_found' } });
+function notFound(_req, res) {
+  res.status(404).json({ error: { message: 'Not found', code: 'not_found' } });
 }
 
 const DB_DOWN = new Set(['ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'ER_ACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'ER_CON_COUNT_ERROR', 'ER_SERVER_SHUTDOWN', 'CR_SERVER_LOST', 'HANDSHAKE_SSL_ERROR']);

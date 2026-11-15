@@ -12,7 +12,7 @@ globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) =>
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn) => realSetTimeout(fn, 0); // no waiting between tries in the test
 
-const src = fs.readFileSync(new URL('../src/api/client.js', import.meta.url), 'utf8').replace('import.meta.env.VITE_API_URL', 'undefined');
+const src = fs.readFileSync(new URL('../src/api/client.js', import.meta.url), 'utf8');
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lms-client-')), 'client.mjs');
 fs.writeFileSync(file, src);
 const { api } = await import(pathToFileURL(file).href);

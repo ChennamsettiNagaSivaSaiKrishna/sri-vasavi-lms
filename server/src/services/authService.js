@@ -55,12 +55,15 @@ async function switchRole(authUser, role) {
 }
 
 const POLICY = 'Use 8-72 characters with at least one letter and one number';
+// Passwords that are written in the documentation or the demo data, or that everybody tries first: never accepted as a new password.
+const COMMON = new Set(['srivasavi@123', 'srivasavi123', 'veda@123', 'password1', 'password123', 'password@123', 'qwerty123', 'qwerty@123', 'abcd1234', 'abc12345', 'abc@12345', '12345678a', 'admin123', 'admin@123', 'welcome1', 'welcome@123', 'india@123', 'test@123', 'letmein123']);
 
 // Self-service password change. Every other session of the account ends; the caller gets a fresh token so this one carries on.
 async function changePassword(authUser, current, next) {
   if (typeof current !== 'string' || typeof next !== 'string' || !current || !next) throw bad('Current and new password are required', 'validation');
   if (next.length < 8 || next.length > 72 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) throw bad(POLICY, 'validation');
   if (next === current) throw bad('Choose a password different from the current one', 'validation');
+  if (COMMON.has(next.toLowerCase())) throw bad('That password is too easy to guess - choose another', 'validation');
   const row = await Student.credentials(authUser.id);
   if (!row || !(await password.verify(current, row.password_hash))) throw bad('Current password is incorrect', 'wrong_password');
   await Student.setPassword(authUser.id, await password.hash(next));
@@ -72,7 +75,7 @@ async function changePassword(authUser, current, next) {
 // The Admin's two hidden tools. A right access code returns a fresh token that carries the "tools" claim; a wrong one answers { unlocked: false } and nothing else.
 const digest = (s) => crypto.createHash('sha256').update(String(s)).digest();
 async function unlockTools(authUser, phrase) {
-  if (typeof phrase !== 'string' || !crypto.timingSafeEqual(digest(phrase.trim()), digest(env.toolsPhrase))) return { unlocked: false };
+  if (!env.toolsPhrase || typeof phrase !== 'string' || !phrase.trim() || !crypto.timingSafeEqual(digest(phrase.trim()), digest(env.toolsPhrase))) return { unlocked: false };
   const user = await present(authUser.id, authUser.role, true);
   return { unlocked: true, token: sign({ id: user.id, tenantId: user.tenantId }, user.roles, user.activeRole, !!authUser.mustChange, true), user };
 }

@@ -7,7 +7,9 @@ const { wrap, bad } = require('../utils/errors');
 exports.config = wrap(async (req, res) => res.json(await ui.config(req.user)));
 exports.page = wrap(async (req, res) => res.json(await ui.pageForUser(req.user, req.params.slug)));
 exports.submit = wrap(async (req, res) => res.status(201).json(await ui.submit(req.user, req.body && req.body.target, req.body && req.body.data)));
-exports.upload = wrap(async (req, res) => res.status(201).json(await ui.upload(req.user, req.body, decodeURIComponent(req.headers['x-file-name'] || 'file'))));
+// a malformed (non percent-encoded) file name is ignored instead of failing the request
+const fileName = (req) => { try { return decodeURIComponent(req.headers['x-file-name'] || 'file'); } catch { return 'file'; } };
+exports.upload = wrap(async (req, res) => res.status(201).json(await ui.upload(req.user, req.body, fileName(req))));
 
 // admin
 exports.registry = wrap(async (req, res) => res.json({
@@ -33,4 +35,10 @@ exports.getBlockLayout = wrap(async (req, res) => res.json({ items: await ui.blo
 exports.putBlockLayout = wrap(async (req, res) => { await ui.saveBlockLayout(req.user.tenantId, req.params.role, req.body && req.body.items); res.json({ ok: true }); });
 
 exports.submissions = wrap(async (req, res) => res.json(await ui.submissions(req.user.tenantId, req.query.target)));
-exports.file = wrap(async (req, res) => { if (!req.params.file) throw bad('file required', 'validation'); res.sendFile(ui.uploadPath(`uploads/${req.params.file}`)); });
+exports.file = wrap(async (req, res) => {
+  if (!req.params.file) throw bad('file required', 'validation');
+  const abs = ui.uploadPath(`uploads/${req.params.file}`), type = ui.uploadType(abs);
+  res.set({ 'Content-Type': type, 'Content-Security-Policy': "default-src 'none'; sandbox" });
+  if (type === 'application/octet-stream') res.attachment(req.params.file); // an unknown type is only ever downloaded
+  res.sendFile(abs);
+});

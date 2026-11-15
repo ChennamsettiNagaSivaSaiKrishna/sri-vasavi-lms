@@ -21,7 +21,7 @@ const int = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ?
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
 const opts = (v) => (Array.isArray(v) ? v : String(v ?? '').split('\n')).map((o) => str(o, 80)).filter(Boolean).slice(0, 30);
 const YT = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?(.*&)?v=|embed\/)|youtu\.be\/)[\w-]{11}/;
-const SAFE_LINK = /^(\/[\w\-/#?=&.%]*|https:\/\/[^\s]+)$/;
+const SAFE_LINK = /^(\/(?!\/)[\w\-/#?=&.%]*|https:\/\/[^\s]+)$/; // a page of this site (never //host) or an https address
 
 const RICH = { allowedTags: ['p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'a', 'hr'], allowedAttributes: { a: ['href', 'target', 'rel'] },
   allowedSchemes: ['http', 'https', 'mailto'], transformTags: { a: (t, a) => ({ tagName: 'a', attribs: { href: a.href || '', target: '_blank', rel: 'noopener noreferrer' } }) } };

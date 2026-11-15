@@ -11,8 +11,9 @@ const AV = {
 export const AVATARS = ['scholar', 'engineer', 'scientist', 'coder'];
 
 function Preset({ kind }) {
-  const a = AV[kind] || AV.scholar;
-  const id = `av-${kind}`;
+  const key = AV[kind] ? kind : 'scholar';
+  const a = AV[key];
+  const id = `av-${key}`;
   const inner = `<defs>
     <radialGradient id="${id}-bg" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="${a.bg[0]}"/><stop offset="1" stop-color="${a.bg[1]}"/></radialGradient>
     <radialGradient id="${id}-sk" cx="38%" cy="30%" r="75%"><stop offset="0" stop-color="#f6c9a3"/><stop offset="1" stop-color="#c98a5f"/></radialGradient>

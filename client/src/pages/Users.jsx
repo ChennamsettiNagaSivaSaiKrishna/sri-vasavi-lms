@@ -131,7 +131,7 @@ function BulkUpload({ onDone, canHigher }) {
   return (
     <details className="clay pad">
       <summary><Icon name="upload" /> <b>Bulk provisioning</b> — create many users from CSV / Excel</summary>
-      <p className="muted">Columns: <span className="mono">ID | Name | Roles | Departments | Year | Email | Phone</span>. Use commas for several roles and <span className="mono">|</span> between departments (e.g. <span className="mono">hod,faculty</span> and <span className="mono">CSE|IT</span>). Every new user starts with the default password <span className="mono">Srivasavi@123</span>{canHigher ? '' : ' (an HOD can create students and faculty only)'}.</p>
+      <p className="muted">Columns: <span className="mono">ID | Name | Roles | Departments | Year | Email | Phone</span>. Use commas for several roles and <span className="mono">|</span> between departments (e.g. <span className="mono">hod,faculty</span> and <span className="mono">CSE|IT</span>). Every new user gets a temporary password that must be replaced at first sign-in (after the upload you can download the list of passwords){canHigher ? '' : ' (an HOD can create students and faculty only)'}.</p>
       <div className="row gap">
         <button className="btn btn-sm" onClick={() => downloadText('users_template.csv', 'ID,Name,Roles,Departments,Year,Email,Phone\n22A81A0501,Example Student,student,CSE,3,example@svec.edu.in,9876543210\n', 'text/csv')}><Icon name="download" /> Template</button>
         <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => file.current.click()}><Icon name="upload" /> {busy ? 'Working…' : 'Choose file'}</button>
@@ -199,7 +199,7 @@ export default function Users() {
   };
   const toggleActive = async (u) => { try { await api.patch(`/users/${u.id}/active`, { active: !u.active }); toast(u.active ? 'User deactivated' : 'User activated', 'success'); load(); } catch (e) { toast(e.message, 'warn'); } };
   const reset = (u) => modal({
-    title: 'Reset password', body: <p>Reset the password of <b>{u.name}</b> ({u.regId}) to the default <span className="mono">Srivasavi@123</span>? Their current password stops working and they are signed out everywhere.</p>,
+    title: 'Reset password', body: <p>Reset the password of <b>{u.name}</b> ({u.regId}) to a temporary password? Their current password stops working and they are signed out everywhere.</p>,
     actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Reset', cls: 'btn-primary', onClick: async (c) => { c(); try { const r = await api.post(`/users/${u.id}/reset-password`, {}); modal({ title: 'Password reset', body: <><p>The password is now:</p><p className="mono" style={{ fontSize: '1.2rem' }}>{r.temporaryPassword}</p></>, actions: [{ label: 'Done', cls: 'btn-primary', onClick: (c2) => c2() }] }); } catch (e) { toast(e.message, 'warn'); } } }],
   });
   const remove = (u) => modal({

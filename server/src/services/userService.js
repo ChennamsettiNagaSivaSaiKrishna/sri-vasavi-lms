@@ -114,6 +114,7 @@ async function update(actor, id, raw) {
 }
 
 async function setActive(actor, id, on) {
+  assertCanManage(actor); // the permission is checked before anything else, so a refusal never depends on which account is named
   if (id === actor.id && !on) throw bad('You cannot deactivate your own account', 'validation');
   await loadManageable(actor, id);
   await User.setActive(actor.tenantId, id, on);
@@ -124,6 +125,7 @@ async function setActive(actor, id, on) {
 // Deleting is permanent: the person, their progress, attempts, certificates and the messages they sent go. Subjects they taught become unassigned.
 // Deactivating (setActive) is the reversible alternative.
 async function remove(actor, id) {
+  assertCanManage(actor);
   if (id === actor.id) throw bad('You cannot delete your own account', 'validation');
   const { target } = await loadManageable(actor, id);
   if (target.roles.includes('admin')) {

@@ -1,0 +1,162 @@
+// Attack-surface tests: forged sign-in tokens, role walls, other people's exam attempts, hostile uploads, links to other websites,
+// weak production settings and what an outsider can learn from the answers.
+// Same prerequisites as api.test.js (API running in development mode, freshly seeded database; the test and the API read the same JWT_SECRET).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const jwt = require('jsonwebtoken');
+const env = require('../src/config/env');
+const widgets = require('../src/services/widgetSchema');
+
+const BASE = process.env.API_URL || 'http://localhost:4000/api';
+const call = async (method, p, body, tok, headers = {}) => {
+  const res = await fetch(BASE + p, { method, headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  let json = null; try { json = text ? JSON.parse(text) : null; } catch { /* not json */ }
+  return { status: res.status, body: json, text, headers: res.headers };
+};
+const raw = async (method, p, buf, type, tok, extra = {}) => {
+  const res = await fetch(BASE + p, { method, headers: { 'content-type': type, authorization: `Bearer ${tok}`, ...extra }, body: buf });
+  return { status: res.status, headers: res.headers, buf: Buffer.from(await res.arrayBuffer()) };
+};
+const login = async (regId, pw = 'veda@123') => (await call('POST', '/auth/login', { regId, password: pw })).body;
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+test('forged, tampered and expired sign-in tokens are all refused', async () => {
+  const good = (await login('ADMIN01')).token;
+  assert.equal((await call('GET', '/auth/me', null, good)).status, 200);
+  const p = jwt.decode(good);
+  const claims = { sub: p.sub, tid: p.tid, roles: p.roles, role: p.role };
+
+  // positive control: a correctly signed HS256 token is accepted, so the refusals below are about the forgery and not a different secret
+  assert.equal((await call('GET', '/auth/me', null, jwt.sign(claims, env.jwtSecret, { algorithm: 'HS256', expiresIn: '1h' }))).status, 200, 'the test and the API must share JWT_SECRET');
+
+  const forged = {
+    'alg none': `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ ...claims, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })}.`,
+    'wrong secret': jwt.sign(claims, 'not-the-secret-not-the-secret-not-the-secret', { algorithm: 'HS256', expiresIn: '1h' }),
+    'right secret, another algorithm (HS512)': jwt.sign(claims, env.jwtSecret, { algorithm: 'HS512', expiresIn: '1h' }),
+    'expired': jwt.sign(claims, env.jwtSecret, { algorithm: 'HS256', expiresIn: -60 }),
+    'role changed after signing': (() => { const [h, , s] = good.split('.'); return `${h}.${b64({ ...p, role: 'admin', roles: ['admin', 'principal'], sub: 1 })}.${s}`; })(),
+    'garbage': 'not.a.token',
+  };
+  for (const [what, token] of Object.entries(forged)) assert.equal((await call('GET', '/auth/me', null, token)).status, 401, what);
+  assert.equal((await call('GET', '/auth/me')).status, 401, 'no token');
+  assert.equal((await call('GET', '/auth/me', null, '')).status, 401, 'empty token');
+});
+
+test('API answers are never cached and reveal nothing about the server or the request', async () => {
+  const tok = (await login('VA22CSE1047')).token;
+  const me = await call('GET', '/auth/me', null, tok);
+  assert.match(me.headers.get('cache-control') || '', /no-store/);
+  assert.equal(me.headers.get('x-powered-by'), null);
+  assert.match(me.headers.get('x-content-type-options') || '', /nosniff/);
+  const nope = await call('GET', '/definitely/not/a/route?x=<script>alert(1)</script>', null, tok);
+  assert.equal(nope.status, 404);
+  assert.equal(nope.body.error.message, 'Not found');
+  assert.ok(!nope.text.includes('script') && !nope.text.includes('definitely'), 'the request is not echoed back');
+  assert.equal((await call('GET', '/courses')).status, 401);
+  const health = await call('GET', '/health?db=1');
+  assert.equal(health.status, 200);
+  assert.deepEqual(Object.keys(health.body).sort(), ['db', 'ok']);
+  assert.equal(JSON.stringify((await call('POST', '/auth/login', { regId: 'NOBODY99', password: 'x-x-x-x-x-1' })).body), JSON.stringify((await call('POST', '/auth/login', { regId: 'VA22CSE1047', password: 'x-x-x-x-x-1' })).body), 'unknown ID and wrong password look the same');
+});
+
+test('a student reaches no staff or admin screen, whatever the address', async () => {
+  const stu = (await login('VA22CSE1047')).token;
+  const walls = [['GET', '/users'], ['POST', '/users', {}], ['POST', '/users/bulk', { rows: [] }], ['DELETE', '/users/1'], ['POST', '/users/1/reset-password', {}], ['PUT', '/users/1', {}], ['PATCH', '/users/1/active', { active: false }],
+    ['GET', '/admin/settings'], ['PUT', '/admin/settings', {}], ['GET', '/admin/holidays'], ['GET', '/admin/proctor'], ['GET', '/admin/proctor/backup'], ['POST', '/admin/proctor/clear', {}],
+    ['GET', '/admin/ui/registry'], ['PUT', '/admin/layouts/student', []], ['PUT', '/admin/certificate/template', {}], ['GET', '/admin/ui/submissions'], ['POST', '/auth/unlock-tools', { phrase: env.toolsPhrase || 'x' }],
+    ['GET', '/author/courses'], ['POST', '/author/tests', {}], ['GET', '/author/tests'], ['GET', '/subjects'], ['POST', '/subjects', {}], ['GET', '/proctor/review'], ['GET', '/proctor/photos/1'],
+    ['GET', '/reports/quiz-results'], ['GET', '/reports/attendance'], ['GET', '/mentoring/faculty'], ['POST', '/mentoring/assign', {}], ['GET', '/mentoring/students'], ['GET', '/departments']];
+  for (const [m, p, b] of walls) {
+    const r = await call(m, p, b, stu);
+    assert.ok(r.status === 403, `${m} ${p} gave ${r.status}`);
+  }
+  // and no role is gained by asking for one
+  assert.equal((await call('POST', '/auth/switch-role', { role: 'admin' }, stu)).status, 400);
+  assert.equal((await call('PUT', '/profile', { roles: ['admin'], role: 'admin', departmentIds: [1, 2, 3] }, stu)).status < 500, true);
+  assert.deepEqual((await call('GET', '/auth/me', null, stu)).body.user.roles, ['student']);
+});
+
+test('one student cannot read, change or submit another student\'s exam attempt, and the paper holds no answers', async () => {
+  const a = (await login('VA22CSE1047')).token, b = (await login('VA22CSE1011')).token;
+  await call('DELETE', '/tests/t1/attempt', null, a);
+  const started = await call('POST', '/tests/t1/attempts', { camOk: true }, a);
+  assert.ok([200, 201].includes(started.status), `start gave ${started.status}`);
+  assert.ok(!/"(answer|correct|isCorrect|solution)"/i.test(started.text), 'the paper sent to the student carries no answers');
+  const id = started.body.attempt.id;
+  const state = started.body.attempt.state;
+  assert.equal((await call('PUT', `/attempts/${id}`, { state, cur: 0 }, b)).status, 404);
+  assert.equal((await call('POST', `/attempts/${id}/submit`, { state }, b)).status, 404);
+  assert.equal((await call('POST', `/attempts/${id}/violations`, { why: 'x' }, b)).status, 404);
+  assert.equal((await raw('POST', `/attempts/${id}/captures`, Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 7)]), 'image/jpeg', b)).status, 404);
+  // an answer that is not one of the listed options is refused, so a forged state cannot score
+  const forged = state.map((s) => ({ ...s, ans: 999 }));
+  assert.equal((await call('PUT', `/attempts/${id}`, { state: forged, cur: 0 }, a)).status, 400);
+  await call('DELETE', '/tests/t1/attempt', null, a);
+});
+
+test('an upload is stored by what it contains, and is only ever sent back as that, sandboxed', async () => {
+  const admin = (await login('ADMIN01')).token;
+  assert.equal((await raw('POST', '/ui/upload', Buffer.from('<html><script>alert(1)</script></html>'), 'application/octet-stream', admin, { 'x-file-name': 'evil.pdf' })).status, 400, 'a web page is refused even when it is called .pdf');
+  const html = Buffer.from('%PDF-1.4\n<html><script>alert(1)</script></html>');
+  const up = await raw('POST', '/ui/upload', html, 'application/octet-stream', admin, { 'x-file-name': encodeURIComponent('evil.html') });
+  assert.equal(up.status, 201);
+  const saved = JSON.parse(up.buf.toString());
+  assert.match(saved.path, /^uploads\/[0-9a-f]{12}-evil\.pdf$/, 'the typed .html is replaced by the real type');
+  assert.equal((await raw('POST', '/ui/upload', html, 'application/octet-stream', admin, { 'x-file-name': '%E0%A4%A' })).status, 201, 'a malformed name header is not an error');
+  // the file is only readable with the admin access code
+  assert.equal((await raw('GET', `/admin/ui/files/${saved.path.slice('uploads/'.length)}`, undefined, 'application/json', admin)).status, 403);
+  const unlocked = (await call('POST', '/auth/unlock-tools', { phrase: env.toolsPhrase }, admin)).body;
+  assert.equal(unlocked.unlocked, true);
+  const served = await raw('GET', `/admin/ui/files/${saved.path.slice('uploads/'.length)}`, undefined, 'application/json', unlocked.token);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'application/pdf');
+  assert.match(served.headers.get('content-security-policy') || '', /sandbox/);
+  assert.equal((await raw('GET', '/admin/ui/files/..%2F..%2Fpackage.json', undefined, 'application/json', unlocked.token)).status < 500, true);
+  await call('DELETE', '/auth/unlock-tools', null, unlocked.token);
+});
+
+test('page buttons and images cannot point at another website through //host, javascript: or data:', () => {
+  const button = (href) => [{ type: 'button', props: { label: 'Go', action: 'link', href } }];
+  for (const bad of ['//evil.example/x', '///evil.example', 'javascript:alert(1)', 'data:text/html,<script>1</script>', 'http://plain.example', '/\\evil.example', 'mailto:a@b.c']) {
+    assert.throws(() => widgets.layout(button(bad)), /link/i, bad);
+  }
+  for (const ok of ['/courses', '/', '/profile?tab=2', 'https://example.com/path?q=1']) assert.doesNotThrow(() => widgets.layout(button(ok)), ok);
+  assert.throws(() => widgets.layout([{ type: 'image', props: { url: '//evil.example/a.png' } }]), /Image URL/);
+  // rich text keeps its formatting but loses anything that can run
+  const rich = widgets.clean('<p onclick="x()">Hi <b>there</b></p><script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">z</a><iframe src="https://evil.example"></iframe>', 5000);
+  assert.ok(!/script|onerror|onclick|javascript|iframe|<img/i.test(rich), rich);
+  assert.match(rich, /<b>there<\/b>/);
+});
+
+test('production refuses a weak or placeholder secret, and keeps the admin tools locked until the host sets its own access code', () => {
+  const run = (extra) => spawnSync(process.execPath, ['-e', "const e = require('./src/config/env'); console.log(JSON.stringify(e.toolsPhrase))"], {
+    cwd: path.join(__dirname, '..'), encoding: 'utf8', env: { ...process.env, NODE_ENV: 'production', HIDDEN_TABS_PHRASE: '', ...extra },
+  });
+  for (const weak of ['short', 'dev-only-secret-change-me', 'replace-with-a-long-random-string', 'x'.repeat(31)]) {
+    const r = run({ JWT_SECRET: weak });
+    assert.notEqual(r.status, 0, `${weak} must be refused`);
+    assert.match(r.stderr, /JWT_SECRET/);
+  }
+  const ok = run({ JWT_SECRET: 'a-long-random-value-that-is-at-least-32-chars' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(ok.stdout.trim(), '""', 'no built-in access code in production');
+  const own = run({ JWT_SECRET: 'a-long-random-value-that-is-at-least-32-chars', HIDDEN_TABS_PHRASE: 'my own phrase' });
+  assert.equal(own.stdout.trim(), '"my own phrase"');
+});
+
+test('a new password may not be one that is written in the documentation or that everybody tries first', async () => {
+  const admin = (await login('ADMIN01')).token;
+  const stamp = String(Date.now()).slice(-6);
+  const cse = (await call('GET', '/meta/departments', null, admin)).body.departments.find((d) => d.code === 'CSE').id;
+  const made = await call('POST', '/users', { regId: `PWD${stamp}`, name: 'Password Policy', roles: ['student'], departmentIds: [cse], year: 2 }, admin);
+  assert.equal(made.status, 201);
+  const first = (await login(made.body.user.regId, made.body.temporaryPassword)).token;
+  for (const weak of ['veda@123', 'Password123', 'QWERTY123', 'Srivasavi@123']) {
+    const r = await call('POST', '/auth/change-password', { currentPassword: made.body.temporaryPassword, newPassword: weak }, first);
+    assert.equal(r.status, 400, weak);
+  }
+  assert.equal((await call('POST', '/auth/change-password', { currentPassword: made.body.temporaryPassword, newPassword: 'Okay-Pass-91x' }, first)).status, 200);
+});

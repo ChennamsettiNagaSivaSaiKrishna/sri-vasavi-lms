@@ -1,5 +1,5 @@
 // Thin REST client. Every call returns parsed JSON or throws ApiError (status + server message).
-const BASE = import.meta.env.VITE_API_URL || '/api';
+const BASE = '/api'; // same origin only: the browser never learns (or is told to call) a separate backend address
 const TOKEN_KEY = 'veda.token';
 
 export class ApiError extends Error {

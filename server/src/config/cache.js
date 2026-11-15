@@ -9,7 +9,7 @@ if (env.redisUrl) {
   redis.on('error', () => { /* degrade to memory cache */ });
 }
 
-// The in-process cache is bounded by size as well as by count: on a host that bills for memory (Railway) an unbounded cache is a bill that grows
+// The in-process cache is bounded by size as well as by count: on a host that bills for memory an unbounded cache is a bill that grows
 // with traffic. Course outlines can be tens of KB each, so a count limit alone is not enough. MEM_CACHE_MB sets the ceiling per worker (default 24).
 const MAX_ENTRIES = 3000;
 const MAX_BYTES = (Number(process.env.MEM_CACHE_MB) || 24) * 1024 * 1024;

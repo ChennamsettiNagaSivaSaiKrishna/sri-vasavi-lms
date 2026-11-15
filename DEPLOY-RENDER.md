@@ -27,13 +27,13 @@ Render dashboard → **New → Blueprint** → pick the repo. It reads `render.y
 | Variable | Value |
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | from step 1 |
-| `HIDDEN_TABS_PHRASE` | the access code you want (default `jujubi`) |
+| `HIDDEN_TABS_PHRASE` | an access code of your own, for the Admin's UI Builder and Certificate Template. **Required**: without it those two tools stay locked (the old built-in sample code no longer works on a hosted site) |
 | `CLIENT_ORIGIN` | `https://<your-service>.onrender.com` (edit after the first deploy shows the URL) |
 
-`JWT_SECRET` is generated for you. After the first deploy, open `https://<your-service>.onrender.com/api/health`: it should answer ok. Then sign in at the root URL.
+`JWT_SECRET` is generated for you (a long random value; the app refuses to start in production with a short or sample one). After the first deploy, open `https://<your-service>.onrender.com/api/health`: it should answer ok. Then sign in at the root URL.
 
 ## Notes
-- Change the demo passwords (`veda@123`) before sharing the link widely.
+- Change the demo passwords (`veda@123`) before sharing the link widely, and never put a real password, key or token in a file that goes to GitHub. The README has a "Security" section with the full checklist.
 - To move to a real deployment later: paid web instance, a paid database, and a persistent disk mounted at `STORAGE_DIR`.
 
 
@@ -43,5 +43,5 @@ Render's free plan puts the service to sleep after 15 minutes without a visit; t
 If it never finishes:
 
 1. **The database is asleep.** The free Aiven MySQL powers itself off when idle. Open the Aiven console and power it on, then reload the site. `/api/health?db=1` tells you: it answers `{"ok":true,"db":true}` only when the database is reachable (plain `/api/health` only says the app itself is up).
-2. **Check the Render logs** (service -> Logs). `Access denied` means `DB_PASSWORD` is wrong; `ECONNREFUSED` / `ETIMEDOUT` means the database is off or the host/port is wrong.
+2. **Check the Render logs** (service -> Logs). The health page itself no longer says why the database failed (that would help an attacker); the reason is printed in the log as `[health] database check failed: ...`. `Access denied` means `DB_PASSWORD` is wrong; `ECONNREFUSED` / `ETIMEDOUT` means the database is off or the host/port is wrong.
 3. **Keep it awake** (optional): a free monitor such as UptimeRobot calling `https://<your-service>.onrender.com/api/health?db=1` every 5-10 minutes keeps both the service and the database from sleeping.
