@@ -554,7 +554,7 @@ body.exam-mode main { margin-left: 0; }
 .opt:hover { transform: translateX(3px); }
 .opt input { position: absolute; opacity: 0; }
 .opt .letter { width: 32px; height: 32px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 800; background: var(--surface); box-shadow: var(--press); }
-.opt.on { box-shadow: var(--press), 0 0 0 2px var(--q-green); background: #eefaf3; }
+.opt.on { box-shadow: var(--press), 0 0 0 2px var(--q-green); background: #eefaf3; color: #1d2b24; }
 .opt.on .letter { background: var(--q-green); color: #fff; box-shadow: none; }
 .opt:has(input:focus-visible) { outline: 3px solid rgba(var(--accent-rgb), .5); outline-offset: 2px; }
 .q-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; border-top: 1px dashed var(--line); padding-top: 16px; }
