@@ -186,3 +186,59 @@ test('global parameter: forcing a new password at first sign-in can be switched 
     assert.equal((await call('PUT', '/admin/settings', { ...cur.settings, forcePasswordChange: 'yes' }, admin)).status, 200, 'anything but true counts as off');
   } finally { await put(true); }
 });
+
+test('quiz visibility: "enrolled" shows it only to students of the course, "all" to every student of the college', async () => {
+  const fac = (await login('FAC1001')).token, admin = (await login('ADMIN01')).token;
+  const stamp = String(Date.now()).slice(-6);
+  const cse = (await call('GET', '/meta/departments', null, admin)).body.departments.find((d) => d.code === 'CSE').id;
+  const made = await call('POST', '/users', { regId: `VIS${stamp}`, name: 'Visibility Student', roles: ['student'], departmentIds: [cse], year: 1 }, admin);
+  assert.equal(made.status, 201);
+  const li = await login(made.body.user.regId, made.body.temporaryPassword);
+  const stu = li.user.mustChangePassword ? (await call('POST', '/auth/change-password', { currentPassword: made.body.temporaryPassword, newPassword: 'Visible-pass-71x' }, li.token)).body.token : li.token;
+  const course = (await call('GET', '/author/courses', null, fac)).body.courses[0].id;
+  const body = { courseId: course, title: `Visibility ${stamp}`, durationSec: 600, minSubmitSec: 0, status: 'live' };
+  const quiz = (await call('POST', '/author/tests', body, fac)).body;
+  assert.ok(quiz.id);
+  await call('POST', `/author/tests/${quiz.id}/questions`, { q: 'Pick one', options: ['right', 'wrong'], answer: 0 }, fac);
+  const sees = async () => ((await call('GET', '/tests', null, stu)).body.tests || []).some((t) => t.id === quiz.id);
+  const mine = async () => (await call('GET', '/author/tests', null, fac)).body.tests.find((t) => t.id === quiz.id);
+  assert.equal((await mine()).visibility, 'enrolled', 'enrolled is the default');
+  assert.equal(await sees(), false, 'not enrolled, so not listed');
+  assert.equal((await call('POST', `/tests/${quiz.id}/attempts`, { camOk: true }, stu)).status, 404, 'and cannot be opened by its address either');
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}`, { ...body, visibility: 'all' }, fac)).status, 200);
+  assert.equal(await sees(), true, 'visible to all students');
+  const started = await call('POST', `/tests/${quiz.id}/attempts`, { camOk: true }, stu);
+  assert.ok([200, 201].includes(started.status), `start gave ${started.status}`);
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}`, { ...body, title: `Visibility ${stamp} renamed` }, fac)).status, 200);
+  assert.equal((await mine()).visibility, 'all', 'an edit that does not mention visibility leaves it alone');
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}`, { ...body, visibility: 'enrolled' }, fac)).status, 200);
+  assert.equal(await sees(), false, 'back to enrolled students only');
+});
+
+test('who may manage a quiz: the faculty member who published it, the HOD of its department and the admin; nobody else', async () => {
+  const owner = (await login('FAC1001')).token, other = (await login('FAC1002')).token, hod = (await login('HOD001')).token, otherHod = (await login('HOD002')).token;
+  const admin = (await login('ADMIN01')).token, stu = (await login('VA22CSE1047')).token;
+  const course = (await call('GET', '/author/courses', null, owner)).body.courses[0].id;
+  const body = { courseId: course, title: `Who manages ${String(Date.now()).slice(-6)}`, durationSec: 600, minSubmitSec: 0, status: 'upcoming' };
+  const quiz = (await call('POST', '/author/tests', body, owner)).body;
+  assert.ok(quiz.id);
+  const q = { q: 'Pick one', options: ['right', 'wrong'], answer: 0 };
+  const listed = async (tok) => ((await call('GET', '/author/tests', null, tok)).body.tests || []).some((t) => t.id === quiz.id);
+  // allowed: publisher, department HOD, admin: settings, questions, bank
+  for (const [who, tok] of [['publisher', owner], ['HOD of the department', hod], ['admin', admin]]) {
+    assert.equal((await call('PUT', `/author/tests/${quiz.id}`, { ...body, title: `${body.title} by ${who}` }, tok)).status, 200, `${who} edits the settings`);
+    assert.equal((await call('POST', `/author/tests/${quiz.id}/questions`, q, tok)).status, 201, `${who} adds a question`);
+    assert.equal((await call('GET', `/author/tests/${quiz.id}/bank`, null, tok)).status, 200, `${who} reads the bank`);
+    assert.equal(await listed(tok), true, `${who} sees it in the list`);
+  }
+  // refused: another faculty member, an HOD of another department, a student
+  for (const [who, tok] of [['another faculty member', other], ['an HOD of another department', otherHod], ['a student', stu]]) {
+    assert.equal((await call('PUT', `/author/tests/${quiz.id}`, body, tok)).status, 403, `${who} cannot edit`);
+    assert.equal((await call('POST', `/author/tests/${quiz.id}/questions`, q, tok)).status, 403, `${who} cannot add questions`);
+    assert.equal((await call('GET', `/author/tests/${quiz.id}/bank`, null, tok)).status, 403, `${who} cannot read the bank`);
+    assert.equal((await raw('PUT', `/tests/${quiz.id}/bank`, JSON.stringify({ rows: [['q', 'a', 'b', 'c', 'd', 'A']] }), 'application/json', tok)).status, 403, `${who} cannot replace the bank`);
+  }
+  assert.equal(await listed(other), false, 'another faculty member does not see it');
+  assert.equal(await listed(otherHod), false, 'an HOD of another department does not see it');
+  assert.equal((await call('POST', '/author/tests', body, hod)).status, 403, 'an HOD manages quizzes, faculty and the admin publish them');
+});

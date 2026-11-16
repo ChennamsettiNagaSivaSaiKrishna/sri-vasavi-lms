@@ -11,7 +11,7 @@ const level = (points) => (points >= 6 ? 'High' : points >= 3 ? 'Medium' : point
 async function report(user, testId) {
   const t = await Test.owner(testId);
   if (!t || t.tenantId !== user.tenantId) throw notFound('Quiz not found');
-  if (user.role !== 'admin' && t.ownerId !== user.id) throw forbidden('This quiz belongs to another faculty member', 'not_owner');
+  if (!(await require('./quizService').canManage(user, t))) throw forbidden('This quiz belongs to another faculty member', 'not_owner');
   const test = await db.one('SELECT id, title, duration_sec AS durationSec FROM tests WHERE id = ?', [testId]);
   const bank = await Test.bank(testId);
 

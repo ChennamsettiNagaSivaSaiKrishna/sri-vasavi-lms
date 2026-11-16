@@ -2,15 +2,24 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const cache = require('../config/cache');
 const Test = require('../models/Test');
+const User = require('../models/User');
 const { ownCourse } = require('./authorService');
 const { bad, forbidden, notFound } = require('../utils/errors');
 
 const STATUS = ['live', 'upcoming', 'completed'];
 
+// Who may edit a quiz's settings and questions: the admin (every quiz), the faculty member who published it (quizzes made before this was
+// recorded: the faculty member the subject is assigned to) and the HOD of the department the quiz's subject belongs to.
+async function canManage(user, t) {
+  if (user.role === 'admin') return true;
+  if (user.role === 'faculty') return t.createdBy ? t.createdBy === user.id : t.ownerId === user.id;
+  if (user.role === 'hod') return !!t.departmentId && (await User.departmentIds(user.id)).includes(t.departmentId);
+  return false;
+}
 async function assertOwn(user, testId) {
   const t = await Test.owner(testId);
   if (!t || t.tenantId !== user.tenantId) throw notFound('Test not found');
-  if (user.role !== 'admin' && t.ownerId !== user.id) throw forbidden('This quiz belongs to another faculty member', 'not_owner');
+  if (!(await canManage(user, t))) throw forbidden(user.role === 'hod' ? 'This quiz belongs to another department' : 'Only the faculty member who published this quiz, the HOD of its department or the admin can manage it', 'not_owner');
   return t;
 }
 
@@ -32,15 +41,17 @@ function clean(raw) {
   // question order is shuffled per student unless switched off; options keep the faculty's order unless shuffling is switched on
   const shuffleQuestions = raw.shuffleQuestions === undefined ? true : !!raw.shuffleQuestions;
   const shuffleOptions = raw.shuffleOptions === undefined ? false : !!raw.shuffleOptions;
-  return { title, durationSec, minSubmitSec, status, windowLabel, closesAt, shuffleQuestions, shuffleOptions };
+  // who may see and take the quiz: 'enrolled' = only students enrolled in its course (the default), 'all' = every student of the college; left out on an edit = unchanged
+  const visibility = raw.visibility === undefined ? undefined : raw.visibility === 'all' ? 'all' : 'enrolled';
+  return { title, durationSec, minSubmitSec, status, windowLabel, closesAt, shuffleQuestions, shuffleOptions, visibility };
 }
 
-const list = (user) => Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.id);
+const list = async (user) => Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id });
 
 async function create(user, raw) {
   await ownCourse(user, String(raw.courseId || ''));
   const id = 'q' + crypto.randomBytes(5).toString('hex');
-  await Test.create(user.tenantId, { id, courseId: raw.courseId, ...clean(raw) });
+  await Test.create(user.tenantId, { id, courseId: raw.courseId, createdBy: user.id, ...clean(raw) });
   return { id };
 }
 // course pages cache their structure (including a quiz's title and closing time), so they are refreshed when a quiz changes
@@ -63,4 +74,4 @@ async function addQuestion(user, id, raw) {
 }
 async function deleteQuestion(user, id, qid) { await assertOwn(user, id); await Test.deleteQuestion(id, qid); return { ok: true }; }
 
-module.exports = { assertOwn, list, create, update, bank, addQuestion, deleteQuestion };
+module.exports = { canManage, assertOwn, list, create, update, bank, addQuestion, deleteQuestion };

@@ -50,7 +50,7 @@ function Home() {
 // Route access follows the ACTIVE role; the API enforces the same rules independently.
 const ALLOW = {
   courses: ['student'], course: ['student'], achievements: ['student'], exam: ['student'],
-  tests: ['student'], studio: ['faculty', 'admin'], students: ['faculty', 'admin'], analytics: ['hod', 'principal', 'management', 'admin'], certificate: ['admin'], paths: ['faculty', 'hod', 'principal', 'admin'], quizzes: ['faculty', 'admin'], subjects: ['admin', 'principal', 'hod'], builder: ['admin'], reports: ['faculty', 'admin'], proctoring: ['faculty', 'admin'], profile: null, users: ['admin', 'principal', 'management', 'hod'], settings: ['admin'],
+  tests: ['student'], studio: ['faculty', 'admin'], students: ['faculty', 'admin'], analytics: ['hod', 'principal', 'management', 'admin'], certificate: ['admin'], paths: ['faculty', 'hod', 'principal', 'admin'], quizzes: ['faculty', 'hod', 'admin'], subjects: ['admin', 'principal', 'hod'], builder: ['admin'], reports: ['faculty', 'admin'], proctoring: ['faculty', 'admin'], profile: null, users: ['admin', 'principal', 'management', 'hod'], settings: ['admin'],
 };
 // A signed-out visitor opening one of these is sent to sign in (and comes back after); any other address is a 404.
 const APP_SECTIONS = new Set([...Object.keys(ALLOW), 'messages', 'notices', 'p']);

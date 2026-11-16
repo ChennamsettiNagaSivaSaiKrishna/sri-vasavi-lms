@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import { fmt } from '../utils/format.js';
 import { downloadText } from '../utils/certificate.js';
 import { loadXLSX } from '../utils/xlsx.js';
@@ -71,7 +72,7 @@ const toLocal = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 6
 const when = (ms) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function QuizForm({ initial, courses, onSave, onCancel }) {
-  const [f, setF] = useState({ ...initial, closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions });
+  const [f, setF] = useState({ ...initial, closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled' });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
   return (
     <form className="clay pad" style={{ display: 'grid', gap: 12 }} onSubmit={(e) => { e.preventDefault(); onSave({ ...f, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions }); }}>
@@ -81,6 +82,7 @@ function QuizForm({ initial, courses, onSave, onCancel }) {
         <label className="field"><span>Duration (minutes)</span><div className="input-wrap"><Icon name="clock" /><input inputMode="numeric" value={f.minutes} onChange={(e) => set('minutes', e.target.value.replace(/\D/g, ''))} required /></div></label>
         <label className="field"><span>Submit locked for first (minutes)</span><div className="input-wrap"><Icon name="lock" /><input inputMode="numeric" value={f.lockMinutes} onChange={(e) => set('lockMinutes', e.target.value.replace(/\D/g, ''))} /></div></label>
         <label className="field"><span>Status</span><div className="input-wrap"><select style={sel} value={f.status} onChange={(e) => set('status', e.target.value)}><option value="upcoming">Upcoming (hidden from start)</option><option value="live">Live (students can begin)</option><option value="completed">Closed</option></select></div></label>
+        <label className="field"><span>Visibility</span><div className="input-wrap"><select style={sel} value={f.visibility} onChange={(e) => set('visibility', e.target.value)}><option value="enrolled">Only enrolled students</option><option value="all">All students</option></select></div><small className="hint">{f.visibility === 'all' ? 'Every student of the college sees this quiz and can take it, enrolled in the course or not.' : 'Only students enrolled in the course see this quiz.'}</small></label>
         <label className="field"><span>Window note shown to students</span><div className="input-wrap"><input value={f.windowLabel} onChange={(e) => set('windowLabel', e.target.value)} placeholder="Closes today, 6:00 PM" /></div></label>
         <div className="field span2"><span>Fairness</span>
           <label className="switch"><input type="checkbox" checked={f.shuffleQuestions} onChange={(e) => set('shuffleQuestions', e.target.checked)} /><span></span> Shuffle the order of the questions for each student</label>
@@ -97,12 +99,14 @@ function QuizForm({ initial, courses, onSave, onCancel }) {
 
 export default function Quizzes() {
   const { toast } = useUI();
+  const { user } = useAuth();
+  const canCreate = user.activeRole !== 'hod'; // an HOD edits and manages the quizzes of the department; faculty and the admin publish them
   const [tests, setTests] = useState(null);
   const [courses, setCourses] = useState([]);
   const [form, setForm] = useState(null);
   const [open, setOpen] = useState(null);
   const load = useCallback(async () => {
-    try { const [t, c] = await Promise.all([api.get('/author/tests'), api.get('/author/courses')]); setTests(t.tests); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
+    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
@@ -114,7 +118,7 @@ export default function Quizzes() {
   return (
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Faculty</span><h1 className="display">Quizzes &amp; Exams</h1><p className="muted">Create proctored quizzes for the students of your courses. Questions and options are shuffled per student; answers never leave the server.</p></div>
-        <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="clipboard" /> New quiz</button></header>
+        {canCreate && <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="clipboard" /> New quiz</button>}</header>
       {form && <QuizForm initial={form} courses={courses} onSave={save} onCancel={() => setForm(null)} />}
       {!tests ? <Loader inline label="Loading…" /> : (
         <div style={{ display: 'grid', gap: 16 }}>
@@ -122,7 +126,7 @@ export default function Quizzes() {
             <article key={t.id} className={`test-card clay ${t.status}`} style={{ display: 'grid', gap: 10 }}>
               <div className="tc-top"><span className={`chip ${t.status === 'live' && !(t.closesAt && t.closesAt <= Date.now()) ? 'chip-red pulse' : t.status === 'completed' || (t.closesAt && t.closesAt <= Date.now()) ? 'chip-green' : ''}`}>{t.closesAt && t.closesAt <= Date.now() ? 'Closed (deadline passed)' : t.status === 'live' ? '● Live' : t.status === 'completed' ? 'Closed' : 'Upcoming'}</span><span className="muted small">{t.closesAt ? `${t.closesAt <= Date.now() ? 'Closed' : 'Closes'} ${when(t.closesAt)}` : t.windowLabel}</span></div>
               <h3>{t.title}</h3><p className="muted">{t.course}</p>
-              <div className="tc-meta"><span><Icon name="clock" /> {fmt(t.durationSec)}</span><span><Icon name="target" /> {t.questionCount} questions</span><span><Icon name="lock" /> Submit after {fmt(t.minSubmitSec)}</span><span><Icon name="check" /> {t.submitted} submitted</span><span><Icon name="sparkles" /> {t.shuffleQuestions ? 'questions shuffled' : 'fixed question order'}{t.shuffleOptions ? ' · options shuffled' : ''}</span></div>
+              <div className="tc-meta"><span><Icon name="clock" /> {fmt(t.durationSec)}</span><span><Icon name="target" /> {t.questionCount} questions</span><span><Icon name="lock" /> Submit after {fmt(t.minSubmitSec)}</span><span><Icon name="check" /> {t.submitted} submitted</span><span>{t.visibility === 'all' ? 'visible to all students' : 'enrolled students only'}</span><span><Icon name="sparkles" /> {t.shuffleQuestions ? 'questions shuffled' : 'fixed question order'}{t.shuffleOptions ? ' · options shuffled' : ''}</span></div>
               <div className="row gap">
                 <button className="btn btn-sm" onClick={() => setOpen(open === t.id ? null : t.id)}>{open === t.id ? 'Hide questions' : 'Manage questions'}</button>
                 <button className="btn btn-sm" onClick={() => setForm({ ...t, minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) })}>Edit settings</button>

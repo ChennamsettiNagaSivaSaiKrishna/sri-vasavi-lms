@@ -75,8 +75,9 @@ router.delete('/tests/:testId/attempt', tests.reset);
 router.put('/attempts/:attemptId', limits.autosave, tests.save);
 router.post('/attempts/:attemptId/violations', tests.violation);
 router.post('/attempts/:attemptId/submit', tests.submit);
-router.put('/tests/:testId/bank', studio, tests.uploadBank);
-router.delete('/tests/:testId/bank', studio, tests.restoreBank);
+const quizMgr = requireRole('faculty', 'admin', 'hod'); // what each of them may do with a given quiz is decided in quizService.canManage
+router.put('/tests/:testId/bank', quizMgr, tests.uploadBank);
+router.delete('/tests/:testId/bank', quizMgr, tests.restoreBank);
 
 // --- course studio (faculty: own courses; admin: all)
 router.get('/author/courses', studio, author.courses);
@@ -108,12 +109,12 @@ router.put('/subjects/:courseId', subjectMgr, subjects.update);
 router.put('/subjects/:courseId/faculty', subjectMgr, subjects.assign);
 
 // --- quiz authoring
-router.get('/author/tests', studio, quiz.list);
+router.get('/author/tests', quizMgr, quiz.list);
 router.post('/author/tests', studio, quiz.create);
-router.put('/author/tests/:testId', studio, quiz.update);
-router.get('/author/tests/:testId/bank', studio, quiz.bank);
-router.post('/author/tests/:testId/questions', studio, quiz.addQuestion);
-router.delete('/author/tests/:testId/questions/:qid', studio, quiz.deleteQuestion);
+router.put('/author/tests/:testId', quizMgr, quiz.update);
+router.get('/author/tests/:testId/bank', quizMgr, quiz.bank);
+router.post('/author/tests/:testId/questions', quizMgr, quiz.addQuestion);
+router.delete('/author/tests/:testId/questions/:qid', quizMgr, quiz.deleteQuestion);
 
 // --- automatic attendance: the signed-in student app sends a heartbeat
 router.post('/presence/ping', requireRole('student'), limits.presence, presence.ping);

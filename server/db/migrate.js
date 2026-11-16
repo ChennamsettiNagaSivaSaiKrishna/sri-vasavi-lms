@@ -64,6 +64,8 @@ const env = require('../src/config/env');
   // quizzes can close at a chosen date and time
   if (!(await has('tests', 'closes_at'))) await step('tests.closes_at', () => conn.query('ALTER TABLE tests ADD COLUMN closes_at DATETIME(3) NULL'));
 
+  if (!(await has('tests', 'created_by'))) await step('tests.created_by', () => conn.query('ALTER TABLE tests ADD COLUMN created_by INT UNSIGNED NULL'));
+  if (!(await has('tests', 'visibility'))) await step('tests.visibility', () => conn.query("ALTER TABLE tests ADD COLUMN visibility ENUM('enrolled','all') NOT NULL DEFAULT 'enrolled'"));
   if (!(await has('tests', 'shuffle_questions'))) await step('quiz shuffle', () => conn.query('ALTER TABLE tests ADD COLUMN shuffle_questions TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN shuffle_options TINYINT(1) NOT NULL DEFAULT 0'));
   // units a student could already open stay open (from now on adding content never locks them)
   await step('unit unlocks', async () => {

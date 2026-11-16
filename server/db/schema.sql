@@ -246,6 +246,8 @@ CREATE TABLE IF NOT EXISTS tests (
   position       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   closes_at      DATETIME(3) NULL,                  -- UTC; after this moment students can no longer open or continue the quiz
   shuffle_questions TINYINT(1) NOT NULL DEFAULT 1,  -- each student gets the questions in their own order
+  created_by        INT UNSIGNED NULL,                                  -- the faculty member (or admin) who published the quiz; NULL on quizzes made before this was recorded
+  visibility        ENUM('enrolled','all') NOT NULL DEFAULT 'enrolled', -- enrolled: only students enrolled in the course; all: every student of the college
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
   KEY ix_test_tenant (tenant_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

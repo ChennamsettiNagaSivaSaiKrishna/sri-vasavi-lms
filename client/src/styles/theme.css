@@ -51,7 +51,7 @@
 .role-menu button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent; font-weight: 600; cursor: pointer; text-align: left; }
 .role-menu button:hover, .role-menu button.on { background: var(--bg-2); }
 body.exam-mode .topbar { display: none; }
-@media (max-width: 760px) { .topbar-in { justify-content: space-between; } }
+@media (max-width: 760px) { .topbar-in { justify-content: space-between; } .role-menu { right: auto; left: 0; min-width: min(210px, calc(100vw - 32px)); max-width: calc(100vw - 32px); } }
 
 /* Users & Roles tables */
 .tbl-wrap { overflow-x: auto; }
