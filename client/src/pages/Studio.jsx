@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
+import OutlineImport from './OutlineImport.jsx';
 
 // What a topic can hold. Everything added to one topic is shown together under it, so the student has one place to study that topic.
 const KIND = {
@@ -96,6 +97,8 @@ function CourseEditor({ id }) {
         </div>
         <p className="muted small">A published course appears in the catalogue of every student, of any department, who can then enrol in it. You see their progress under <b>My Students → Course scholars</b>. Unpublishing hides it from the catalogue but keeps the access of students already enrolled.</p>
       </section>
+
+      <OutlineImport courseId={id} courseTitle={data.course.title} units={data.units} onDone={load} />
 
       {data.units.map((u, ui) => (
         <section key={u.id} className="clay pad" style={{ display: 'grid', gap: 12 }}>

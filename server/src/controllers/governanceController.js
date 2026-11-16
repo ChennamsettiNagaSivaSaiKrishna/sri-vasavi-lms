@@ -20,6 +20,8 @@ exports.attach = wrap(async (req, res) => res.json(await messages.attach(req.use
 exports.file = wrap(async (req, res) => { const f = await messages.file(req.user, Number(req.params.id)); res.download(f.abs, f.name); });
 
 exports.notices = wrap(async (req, res) => res.json(await notices.list(req.user, req.query)));
+exports.noticesUnread = wrap(async (req, res) => res.json(await notices.unread(req.user)));
+exports.noticesSeen = wrap(async (req, res) => res.json(await notices.markSeen(req.user)));
 exports.createNotice = wrap(async (req, res) => res.status(201).json(await notices.create(req.user, req.body || {})));
 exports.updateNotice = wrap(async (req, res) => res.json(await notices.update(req.user, Number(req.params.id), req.body || {})));
 exports.deleteNotice = wrap(async (req, res) => res.json(await notices.remove(req.user, Number(req.params.id))));

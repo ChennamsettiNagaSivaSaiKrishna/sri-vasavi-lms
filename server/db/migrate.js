@@ -41,6 +41,8 @@ const env = require('../src/config/env');
   }
   await conn.query('DROP TABLE IF EXISTS user_sections, sections, course_sections');
   // enrolments carry a date, so the analytics can show enrolments over time
+  if (!(await has('topic_items', 'created_at'))) await step('topic_items.created_at', () => conn.query('ALTER TABLE topic_items ADD COLUMN created_at DATETIME NULL'));
+  if (!(await has('topic_items', 'updated_at'))) await step('topic_items.updated_at', () => conn.query('ALTER TABLE topic_items ADD COLUMN updated_at DATETIME NULL'));
   if (!(await has('enrollments', 'enrolled_at'))) await step('enrolled_at', () => conn.query('ALTER TABLE enrollments ADD COLUMN enrolled_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP'));
 
   // Topics became containers: what used to be one video / PDF / note per topic is now the first item of that topic (same id, so old

@@ -203,7 +203,8 @@ async function config(user) {
     ]);
     return { nav, hiddenBlocks: blocks, blockLayout: blockLayoutRows, pages };
   });
-  return { ...cfg, roleLabels: await roleLabels(tenantId) };
+  const [labels, badges] = await Promise.all([roleLabels(tenantId), require('./badgeService').get(tenantId)]);
+  return { ...cfg, roleLabels: labels, badges };
 }
 
 // ---------- form submissions + uploads ----------

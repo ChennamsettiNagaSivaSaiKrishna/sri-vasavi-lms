@@ -14,7 +14,11 @@ async function thresholds(tenantId) {
 
 // Merge the shared (cached) catalogue with one student's progress. Pure function: no I/O.
 // progress = { items: Map(itemId -> { watched, resume, done }), topics: Set(done topic ids) }. A topic with no items yet is left out of the percentages.
+// Content added in the last 7 days that the student has not finished yet is flagged `isNew` (item, topic and course).
+const NEW_MS = 7 * 86400000;
 function compose(catalog, progress, { includeSrc = true, unlockAt = 90, opened = new Set() } = {}) {
+  const now = Date.now();
+  let newItems = 0;
   let videos = 0, materials = 0, quizzes = 0, total = 0, done = 0;
   const units = catalog.units.map((u, index) => ({ ...u, index }));
   units.forEach((u) => {
@@ -23,12 +27,17 @@ function compose(catalog, progress, { includeSrc = true, unlockAt = 90, opened =
       const items = t.items.map((it) => {
         const p = progress.items.get(it.id);
         if (it.kind === 'video') videos++; else if (it.kind === 'quiz') quizzes++; else materials++;
-        return { ...it, done: !!p?.done, watched: p?.watched || 0, resume: p?.resume || 0 };
+        const isNew = !p?.done && !!it.createdAt && now - it.createdAt < NEW_MS;
+        if (isNew) newItems++;
+        // UPDATED: finished earlier, then the faculty changed the content. RESUME: started but not finished.
+        const isUpdated = !!p?.done && !!it.updatedAt && !!p.at && it.updatedAt > p.at;
+        const isResume = !p?.done && ((p?.watched || 0) > 0 || (p?.resume || 0) > 0);
+        return { ...it, done: !!p?.done, isNew, isUpdated, isResume, watched: p?.watched || 0, resume: p?.resume || 0 };
       });
       const isDone = items.length > 0 && progress.topics.has(t.id);
       if (items.length) { total++; u.counted++; }
       if (isDone) { done++; u.done++; }
-      return { ...t, items, done: isDone };
+      return { ...t, items, done: isDone, isNew: items.some((i) => i.isNew), isUpdated: items.some((i) => i.isUpdated), isResume: !isDone && items.some((i) => i.isResume) };
     });
     u.pct = u.counted ? pctOf(u.done, u.counted) : 100; // a unit with nothing to do never blocks the next one
   });
@@ -38,7 +47,7 @@ function compose(catalog, progress, { includeSrc = true, unlockAt = 90, opened =
     if (!u.unlocked || !includeSrc) u.topics.forEach((t) => t.items.forEach((it) => { it.src = null; it.body = null; }));
     delete u.done; delete u.counted;
   });
-  return { ...catalog, units, pct: pctOf(done, total), counts: { videos, materials, quizzes, units: units.length } };
+  return { ...catalog, units, pct: pctOf(done, total), newItems, updatedItems: units.reduce((n, u) => n + u.topics.filter((t) => t.isUpdated).length, 0), inProgress: units.some((u) => u.topics.some((t) => t.isResume)), counts: { videos, materials, quizzes, units: units.length } };
 }
 
 // A submitted attempt finishes a quiz item. Quizzes can be taken before or after they are added to a topic, so the first time we see a submitted
@@ -80,7 +89,7 @@ async function buildList(user) {
   }));
   return rows.map(({ cat, prog }) => {
     const c = compose(cat, prog, { includeSrc: false, unlockAt: th.unlockAt });
-    return { id: c.id, code: c.code, title: c.title, instructor: c.instructor, department: c.department, hue: c.hue, glyph: c.glyph, pct: c.pct, counts: c.counts };
+    return { id: c.id, code: c.code, title: c.title, instructor: c.instructor, department: c.department, hue: c.hue, glyph: c.glyph, pct: c.pct, newItems: c.newItems, updatedItems: c.updatedItems, inProgress: c.inProgress, counts: c.counts };
   });
 }
 

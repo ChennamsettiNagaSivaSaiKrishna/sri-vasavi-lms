@@ -18,6 +18,7 @@ export default function Notices() {
   const [form, setForm] = useState(null);
   const load = useCallback(() => api.get(`/notices${cat ? `?category=${cat}` : ''}`).then(setData).catch((e) => toast(e.message, 'warn')), [cat]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { api.post('/notices/seen', {}).then(() => window.dispatchEvent(new Event('sv:notices-seen'))).catch(() => {}); }, []);
   // who a notice can be aimed at: an HOD only their own departments, everyone else any department
   useEffect(() => { api.get('/meta/departments').then((d) => setDepts(hod ? d.departments.filter((x) => user.departments.some((u) => u.id === x.id)) : d.departments)).catch(() => {}); }, [hod]); // eslint-disable-line react-hooks/exhaustive-deps
 

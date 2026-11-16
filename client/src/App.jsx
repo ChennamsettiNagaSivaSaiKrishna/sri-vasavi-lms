@@ -21,6 +21,7 @@ const Profile = lazy(() => import('./pages/Profile.jsx'));
 const Tests = lazy(() => import('./pages/Tests.jsx'));
 const Users = lazy(() => import('./pages/Users.jsx'));
 const Settings = lazy(() => import('./pages/Settings.jsx'));
+const Badges = lazy(() => import('./pages/Badges.jsx'));
 const RoleHome = lazy(() => import('./pages/RoleHome.jsx'));
 const Messages = lazy(() => import('./pages/Messages.jsx'));
 const Notices = lazy(() => import('./pages/Notices.jsx'));
@@ -50,7 +51,7 @@ function Home() {
 // Route access follows the ACTIVE role; the API enforces the same rules independently.
 const ALLOW = {
   courses: ['student'], course: ['student'], achievements: ['student'], exam: ['student'],
-  tests: ['student'], studio: ['faculty', 'admin'], students: ['faculty', 'admin'], analytics: ['hod', 'principal', 'management', 'admin'], certificate: ['admin'], paths: ['faculty', 'hod', 'principal', 'admin'], quizzes: ['faculty', 'hod', 'admin'], subjects: ['admin', 'principal', 'hod'], builder: ['admin'], reports: ['faculty', 'admin'], proctoring: ['faculty', 'admin'], profile: null, users: ['admin', 'principal', 'management', 'hod'], settings: ['admin'],
+  tests: ['student'], studio: ['faculty', 'admin'], students: ['faculty', 'admin'], analytics: ['hod', 'principal', 'management', 'admin'], certificate: ['admin'], paths: ['faculty', 'hod', 'principal', 'admin'], quizzes: ['faculty', 'hod', 'admin'], subjects: ['admin', 'principal', 'hod'], builder: ['admin'], reports: ['faculty', 'admin'], proctoring: ['faculty', 'admin'], profile: null, users: ['admin', 'principal', 'management', 'hod'], settings: ['admin'], badges: ['admin'],
 };
 // A signed-out visitor opening one of these is sent to sign in (and comes back after); any other address is a 404.
 const APP_SECTIONS = new Set([...Object.keys(ALLOW), 'messages', 'notices', 'p']);
@@ -104,6 +105,7 @@ function Shell() {
             <Route path="/reports" element={<Reports />} />
             <Route path="/proctoring" element={<Proctoring />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/badges" element={<Badges />} />
             <Route path="/courses" element={<Courses />} />
             <Route path="/course/:id" element={<CourseDetail />} />
             <Route path="/achievements" element={<Achievements />} />

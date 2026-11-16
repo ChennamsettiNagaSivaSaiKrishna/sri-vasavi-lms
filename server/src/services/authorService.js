@@ -199,4 +199,4 @@ async function saveFile(user, id, buf, name) {
 const absolute = (rel) => path.join(env.storageDir, rel);
 const exists = (p) => fs.existsSync(p);
 
-module.exports = { listCourses, getCourse, setPublished, addUnit, renameUnit, deleteUnit, moveUnit, addTopic, renameTopic, deleteTopic, moveTopic, addItem, updateItem, deleteItem, moveItem, resolveItem, saveFile, ownCourse, ownTopic, absolute, exists };
+module.exports = { cleanItem, listCourses, getCourse, setPublished, addUnit, renameUnit, deleteUnit, moveUnit, addTopic, renameTopic, deleteTopic, moveTopic, addItem, updateItem, deleteItem, moveItem, resolveItem, saveFile, ownCourse, ownTopic, absolute, exists };

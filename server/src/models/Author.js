@@ -81,11 +81,11 @@ const Author = {
   // ---- items (the content inside a topic)
   addItem: async (topic, id, d) => {
     const r = await db.one('SELECT COALESCE(MAX(position) + 1, 0) AS p FROM topic_items WHERE topic_id = ?', [topic.id]);
-    await db.query('INSERT INTO topic_items (id, topic_id, course_id, position, kind, title, src, duration_sec, pages, body, test_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    await db.query('INSERT INTO topic_items (id, topic_id, course_id, position, kind, title, src, duration_sec, pages, body, test_id, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,NOW())',
       [id, topic.id, topic.courseId, r.p, d.kind, d.title, d.src, d.duration, d.pages, d.body, d.testId]);
   },
-  updateItem: (id, d) => db.query('UPDATE topic_items SET title = ?, src = ?, duration_sec = ?, pages = ?, body = ?, test_id = ? WHERE id = ?', [d.title, d.src, d.duration, d.pages, d.body, d.testId, id]),
-  setItemFile: (id, filePath, fileName) => db.query('UPDATE topic_items SET file_path = ?, file_name = ? WHERE id = ?', [filePath, fileName, id]),
+  updateItem: (id, d) => db.query('UPDATE topic_items SET title = ?, src = ?, duration_sec = ?, pages = ?, body = ?, test_id = ?, updated_at = NOW() WHERE id = ?', [d.title, d.src, d.duration, d.pages, d.body, d.testId, id]),
+  setItemFile: (id, filePath, fileName) => db.query('UPDATE topic_items SET file_path = ?, file_name = ?, updated_at = NOW() WHERE id = ?', [filePath, fileName, id]),
   deleteItem: (item) => db.tx(async (t) => {
     await t.query('DELETE FROM item_progress WHERE item_id = ?', [item.id]);
     await t.query('DELETE FROM topic_notes WHERE topic_id = ?', [item.id]);

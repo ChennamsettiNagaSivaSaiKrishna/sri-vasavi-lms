@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import Icon from './Icon.jsx';
+import Badge from './Badge.jsx';
 import Ring from './Ring.jsx';
 import Avatar from './Avatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { esc } from '../utils/format.js';
 import { NAV_BY_ROLE, buildNav } from '../utils/nav.js';
 import { Block, useUIConfig } from '../context/UIConfigContext.jsx';
+import { api } from '../api/client.js';
 
 export { NAV_BY_ROLE };
 
@@ -16,6 +18,18 @@ export default function Sidebar() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  // unread counts on the Messages and Notice Board menu items: refreshed every two minutes while the tab is visible, and right after either is opened
+  const [unread, setUnread] = useState({});
+  useEffect(() => {
+    let alive = true;
+    const load = () => Promise.all([api.get('/messages/unread').catch(() => ({})), api.get('/notices/unread').catch(() => ({}))])
+      .then(([m, n]) => alive && setUnread({ messages: m.unread || 0, notices: n.unread || 0 }));
+    const tick = () => { if (!document.hidden) load(); };
+    load();
+    const t = setInterval(tick, 120_000);
+    window.addEventListener('sv:messages-read', load); window.addEventListener('sv:notices-seen', load); document.addEventListener('visibilitychange', tick);
+    return () => { alive = false; clearInterval(t); window.removeEventListener('sv:messages-read', load); window.removeEventListener('sv:notices-seen', load); document.removeEventListener('visibilitychange', tick); };
+  }, []);
 
   useEffect(() => {
     document.body.classList.toggle('sb-collapsed', collapsed);
@@ -71,7 +85,7 @@ export default function Sidebar() {
         <span className="sb-puck" ref={puck} aria-hidden="true" />
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} className={n.route === active ? 'active' : ''} aria-current={n.route === active ? 'page' : undefined} data-tip={esc(n.label)}>
-            <Icon name={n.icon} /><span className="lbl">{n.label}</span>{n.pill && <span className="nav-pill">{n.pill}</span>}
+            <Icon name={n.icon} /><span className="lbl">{n.label}</span>{n.pill && <span className="nav-pill">{n.pill}</span>}{unread[n.route] > 0 && <Badge kind="unread" count={unread[n.route]} className="nav-pill" />}
           </NavLink>
         ))}
       </nav>

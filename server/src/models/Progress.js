@@ -6,10 +6,10 @@ const Progress = {
   // Everything one student has done in one course: item progress by item id, and the ids of finished topics.
   forCourse: async (studentId, courseId) => {
     const [items, topics] = await Promise.all([
-      db.query('SELECT item_id AS id, watched_sec AS watched, resume_sec AS resume, done FROM item_progress WHERE student_id = ? AND course_id = ?', [studentId, courseId]),
+      db.query('SELECT item_id AS id, watched_sec AS watched, resume_sec AS resume, done, UNIX_TIMESTAMP(updated_at) * 1000 AS at FROM item_progress WHERE student_id = ? AND course_id = ?', [studentId, courseId]),
       db.query('SELECT topic_id AS id FROM topic_progress WHERE student_id = ? AND course_id = ? AND done = 1', [studentId, courseId]),
     ]);
-    return { items: new Map(items.map((r) => [r.id, { watched: Number(r.watched), resume: Number(r.resume), done: !!r.done }])), topics: new Set(topics.map((r) => r.id)) };
+    return { items: new Map(items.map((r) => [r.id, { watched: Number(r.watched), resume: Number(r.resume), done: !!r.done, at: Number(r.at) || 0 }])), topics: new Set(topics.map((r) => r.id)) };
   },
 
   // Same as forCourse for several courses at once (2 queries in total instead of 2 per course): Map(courseId -> { items, topics }).
@@ -18,10 +18,10 @@ const Progress = {
     if (!courseIds.length) return out;
     const ph = courseIds.map(() => '?').join(',');
     const [items, topics] = await Promise.all([
-      db.query(`SELECT item_id AS id, course_id AS cid, watched_sec AS watched, resume_sec AS resume, done FROM item_progress WHERE student_id = ? AND course_id IN (${ph})`, [studentId, ...courseIds]),
+      db.query(`SELECT item_id AS id, course_id AS cid, watched_sec AS watched, resume_sec AS resume, done, UNIX_TIMESTAMP(updated_at) * 1000 AS at FROM item_progress WHERE student_id = ? AND course_id IN (${ph})`, [studentId, ...courseIds]),
       db.query(`SELECT topic_id AS id, course_id AS cid FROM topic_progress WHERE student_id = ? AND course_id IN (${ph}) AND done = 1`, [studentId, ...courseIds]),
     ]);
-    items.forEach((r) => out.get(r.cid)?.items.set(r.id, { watched: Number(r.watched), resume: Number(r.resume), done: !!r.done }));
+    items.forEach((r) => out.get(r.cid)?.items.set(r.id, { watched: Number(r.watched), resume: Number(r.resume), done: !!r.done, at: Number(r.at) || 0 }));
     topics.forEach((r) => out.get(r.cid)?.topics.add(r.id));
     return out;
   },

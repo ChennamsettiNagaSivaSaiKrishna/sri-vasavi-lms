@@ -2,6 +2,7 @@ import Loader from '../components/Loader.jsx';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import Badge from '../components/Badge.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
@@ -12,8 +13,11 @@ import { loadXLSX } from '../utils/xlsx.js';
 
 const BANK_TEST = 't1';
 const when = (ms) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+// "2 days", "5 hours", "20 min" left
+const left = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 1440 ? `${Math.round(m / 1440)} day${Math.round(m / 1440) === 1 ? '' : 's'}` : m >= 60 ? `${Math.round(m / 60)} h` : `${m} min`; };
+const SOON_MS = 48 * 3600 * 1000;
 const STATUS = {
-  live: <span className="chip chip-red pulse">● Live now</span>,
+  live: <Badge kind="live">Live now</Badge>,
   upcoming: <span className="chip">Upcoming</span>,
   completed: <span className="chip chip-green">Completed</span>,
 };
@@ -32,9 +36,10 @@ export default function Tests() {
         <div className="test-grid">
           {tests.map((t) => {
             const closed = t.status === 'completed' && t.score == null && user.activeRole === 'student'; // the faculty's last date passed and the student never took it
+            const soon = user.activeRole === 'student' && t.status === 'live' && t.score == null && t.closesAt && t.closesAt - Date.now() < SOON_MS && t.closesAt > Date.now();
             return (
             <article key={t.id} className={`test-card clay ${t.status}`}>
-              <div className="tc-top">{closed ? <span className="chip chip-red">Closed</span> : STATUS[t.status]}<span className="muted small">{t.closesAt ? `${closed || t.closesAt <= Date.now() ? 'Closed' : 'Closes'} ${when(t.closesAt)}` : t.status === 'completed' && t.window.startsWith('Closes') ? 'Submitted just now' : t.window}</span></div>
+              <div className="tc-top">{closed ? <Badge kind="missed">Missed</Badge> : STATUS[t.status]}{soon && <Badge kind="closes">Closes in {left(t.closesAt - Date.now())}</Badge>}<span className="muted small">{t.closesAt ? `${closed || t.closesAt <= Date.now() ? 'Closed' : 'Closes'} ${when(t.closesAt)}` : t.status === 'completed' && t.window.startsWith('Closes') ? 'Submitted just now' : t.window}</span></div>
               <h3>{t.title}</h3><p className="muted">{t.course}</p>
               <div className="tc-meta"><span><Icon name="clock" /> {fmt(t.durationSec)}</span><span><Icon name="target" /> {t.marks} marks</span>{t.minSubmitSec ? <span><Icon name="lock" /> Submit after {fmt(t.minSubmitSec)}</span> : null}</div>
               <div className="tc-cta">

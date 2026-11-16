@@ -36,3 +36,7 @@ exports.downloadFile = wrap(async (req, res) => {
   if (!item || !item.filePath || !svc.exists(svc.absolute(item.filePath))) throw notFound('No file attached here');
   res.download(svc.absolute(item.filePath), item.fileName || 'material.pdf');
 });
+
+// Bulk outline upload: { rows, apply }. Without apply it only reports what would happen (the preview).
+const importer = require('../services/courseImportService');
+exports.importOutline = wrap(async (req, res) => res.json(await importer.run(req.user, req.params.courseId, req.body && req.body.rows, !!(req.body && req.body.apply))));

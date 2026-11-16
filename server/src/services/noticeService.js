@@ -89,4 +89,15 @@ async function remove(user, id) {
   return { ok: true };
 }
 
-module.exports = { list, create, update, remove };
+// Unread = notices this person can see that others published after they last opened the board. A person with no record yet starts at zero
+// (the notices that were already there are not "new" to them).
+async function unread(user) {
+  const row = await db.one('SELECT UNIX_TIMESTAMP(seen_at) AS at FROM notice_seen WHERE user_id = ?', [user.id]);
+  if (!row) { await db.query('INSERT IGNORE INTO notice_seen (user_id) VALUES (?)', [user.id]); return { unread: 0 }; }
+  const vis = visibleTo(user);
+  const r = await db.one(`SELECT COUNT(*) AS n FROM notices n WHERE n.tenant_id = ? AND n.author_id <> ? AND n.created_at > FROM_UNIXTIME(?)${vis.sql}`, [user.tenantId, user.id, row.at, ...vis.p]);
+  return { unread: Number(r.n) };
+}
+const markSeen = async (user) => { await db.query('INSERT INTO notice_seen (user_id) VALUES (?) ON DUPLICATE KEY UPDATE seen_at = CURRENT_TIMESTAMP', [user.id]); return { ok: true }; };
+
+module.exports = { list, create, update, remove, unread, markSeen };

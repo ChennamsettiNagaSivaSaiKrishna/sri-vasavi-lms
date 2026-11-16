@@ -234,3 +234,8 @@ body.exam-mode .topbar { display: none; }
 .fb-dist i { align-self: end; width: 22px; min-height: 2px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #e2a53a, #d9892b); }
 .fb-dist em { font-style: normal; font-size: .66rem; color: var(--muted); } .fb-dist b { font-size: .7rem; }
 .fb-comments { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .9rem; }
+
+/* NEW badge: content added in the last 7 days that the student has not finished */
+.chip-new { background: #e0662a; color: #fff; font-weight: 800; letter-spacing: 0.06em; font-size: 0.68rem; padding: 2px 8px; border-radius: 999px; }
+.chip-red { background: #fde4e1; color: #9b2216; }
+:root[data-theme='dark'] .chip-red { background: #4a1d19; color: #ffb4a9; }

@@ -30,6 +30,10 @@ exports.resetPassword = wrap(async (req, res) => res.json(await userService.rese
 exports.bulk = wrap(async (req, res) => res.json(await userService.bulk(req.user, req.body && req.body.rows)));
 
 // Global institutional parameters (admin).
+const badgeSvc = require('../services/badgeService');
+exports.getBadges = wrap(async (req, res) => res.json({ badges: await badgeSvc.get(req.user.tenantId), options: badgeSvc.options() }));
+exports.putBadges = wrap(async (req, res) => res.json(await badgeSvc.put(req.user, req.body && req.body.badges)));
+exports.resetBadges = wrap(async (req, res) => res.json(await badgeSvc.reset(req.user)));
 exports.getSettings = wrap(async (req, res) => {
   const s = await Setting.all(req.user.tenantId);
   res.json({ settings: { videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change }, limits: Setting.LIMITS });

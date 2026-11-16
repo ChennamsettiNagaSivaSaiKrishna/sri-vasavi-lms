@@ -242,3 +242,122 @@ test('who may manage a quiz: the faculty member who published it, the HOD of its
   assert.equal(await listed(otherHod), false, 'an HOD of another department does not see it');
   assert.equal((await call('POST', '/author/tests', body, hod)).status, 403, 'an HOD manages quizzes, faculty and the admin publish them');
 });
+
+test('bulk course outline: preview, add / update / replace rules, progress kept, NEW badge', async () => {
+  const fac = (await login('FAC1001')).token, other = (await login('FAC1002')).token;
+  const mine = (await call('GET', '/author/courses', null, fac)).body.courses[0];
+  const url = (n) => `https://www.youtube.com/watch?v=abcdefghij${n}`;
+  const stamp = String(Date.now()).slice(-5);
+  const U = `Bulk unit ${stamp}`;
+  const post = (rows, apply, tok = fac) => call('POST', `/author/courses/${mine.id}/import`, { rows, apply }, tok);
+  const rows = [
+    { action: '', unit: U, topic: 'Alpha', video: url(1), duration: '12:30', notes: 'first notes' },
+    { action: 'add', unit: U, topic: 'Beta', video: url(2), duration: '600' },
+    { action: 'add', unit: U, topic: 'alpha', video: url(3), duration: '60' },          // same topic again: skipped
+    { action: 'update', unit: U, topic: 'Nope', video: url(4), duration: '60' },        // nothing to update: error
+    { action: 'add', unit: U, topic: 'Gamma', video: 'http://evil.example/x', duration: '60' }, // not an allowed link: error
+    { action: 'add', unit: U, topic: 'Delta', video: url(5), duration: 'abc' },          // bad duration: error
+  ];
+  assert.equal((await post(rows, false, other)).status, 403, 'another faculty member cannot import into this course');
+  const before = (await call('GET', `/author/courses/${mine.id}`, null, fac)).body.units.length;
+  const prev = await post(rows, false);
+  assert.equal(prev.status, 200);
+  assert.deepEqual(prev.body.summary, { create: 2, update: 0, skip: 1, error: 3 });
+  assert.equal((await call('GET', `/author/courses/${mine.id}`, null, fac)).body.units.length, before, 'a preview writes nothing');
+  const done = await post(rows, true);
+  assert.deepEqual(done.body.summary, { create: 2, update: 0, skip: 1, error: 3 });
+  const struct = async () => (await call('GET', `/author/courses/${mine.id}`, null, fac)).body.units.find((u) => u.title === U);
+  let unit = await struct();
+  assert.deepEqual(unit.topics.map((t) => t.title), ['Alpha', 'Beta']);
+  const alpha = unit.topics[0];
+  assert.equal(alpha.items.find((i) => i.kind === 'video').duration, 750);
+  assert.equal(alpha.items.find((i) => i.kind === 'note').body, 'first notes');
+  const videoId = alpha.items.find((i) => i.kind === 'video').id;
+  // update by ID: blank cells keep what is there
+  assert.equal((await post([{ action: 'update', id: alpha.id, unit: U, topic: 'Alpha renamed', duration: '900' }], true)).body.summary.update, 1);
+  unit = await struct();
+  const a2 = unit.topics[0];
+  assert.equal(a2.title, 'Alpha renamed');
+  assert.equal(a2.items.find((i) => i.kind === 'video').id, videoId, 'same item, so student progress is kept');
+  assert.equal(a2.items.find((i) => i.kind === 'video').duration, 900);
+  assert.equal(a2.items.find((i) => i.kind === 'video').src, url(1));
+  assert.equal(a2.items.find((i) => i.kind === 'note').body, 'first notes');
+  // replace: overwrites, blank notes remove the notes
+  assert.equal((await post([{ action: 'replace', unit: U, topic: 'Alpha renamed', video: url(7), duration: '300' }], true)).body.summary.update, 1);
+  const a3 = (await struct()).topics[0];
+  assert.equal(a3.items.find((i) => i.kind === 'video').src, url(7));
+  assert.equal(a3.items.find((i) => i.kind === 'note'), undefined);
+  assert.equal((await post([{ action: 'replace', unit: U, topic: 'Beta' }], false)).body.summary.error, 1, 'replace needs a video');
+  assert.equal((await post([{ action: 'add', unit: U, topic: 'Beta', video: url(9), duration: '60' }], true)).body.summary.skip, 1, 'add never overwrites');
+  assert.equal((await struct()).topics.length, 2, 'nothing was deleted');
+  assert.equal((await post(Array.from({ length: 501 }, () => ({ unit: U, topic: 'x', video: url(1), duration: '60' })), false)).status, 400);
+});
+
+test('badges: NEW, UPDATED and Resume flags; unread notices count', async () => {
+  const { compose } = require('../src/services/courseService');
+  const now = Date.now(), day = 86400000;
+  const cat = { id: 'c', units: [{ id: 1, title: 'U', topics: [{ id: 't1', title: 'A', items: [
+    { id: 'fresh', kind: 'video', createdAt: now - day },
+    { id: 'old', kind: 'video', createdAt: now - 30 * day },
+    { id: 'changed', kind: 'note', createdAt: now - 30 * day, updatedAt: now - day },
+    { id: 'half', kind: 'video', createdAt: now - 30 * day },
+  ] }] }] };
+  const prog = { items: new Map([['changed', { done: true, at: now - 10 * day }], ['half', { done: false, watched: 40, resume: 40 }], ['old', { done: true, at: now - 20 * day }]]), topics: new Set() };
+  const c = compose(cat, prog, {});
+  const it = (id) => c.units[0].topics[0].items.find((i) => i.id === id);
+  assert.equal(it('fresh').isNew, true);
+  assert.equal(it('old').isNew, false);
+  assert.equal(it('changed').isUpdated, true, 'finished, then changed');
+  assert.equal(it('old').isUpdated, false);
+  assert.equal(it('half').isResume, true);
+  assert.equal(c.units[0].topics[0].isResume, true);
+  assert.equal(c.newItems, 1);
+  assert.equal(c.inProgress, true);
+  // unread notices: starts at zero, counts what others publish afterwards, and clears once the board is opened
+  const admin = (await login('ADMIN01')).token, stu = (await login('VA22CSE1047')).token;
+  await call('POST', '/notices/seen', {}, stu); await call('POST', '/notices/seen', {}, admin); // start from a known point, whatever earlier tests published
+  assert.equal((await call('GET', '/notices/unread', null, stu)).body.unread, 0);
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.equal((await call('POST', '/notices', { title: `Unread test ${now}`, body: 'hello', category: 'circular', departmentIds: [] }, admin)).status, 201);
+  assert.equal((await call('GET', '/notices/unread', null, stu)).body.unread, 1);
+  assert.equal((await call('GET', '/notices/unread', null, admin)).body.unread, 0, 'your own notice is not unread for you');
+  await call('POST', '/notices/seen', {}, stu);
+  assert.equal((await call('GET', '/notices/unread', null, stu)).body.unread, 0);
+});
+
+
+test('badges: only the admin changes them, every value is checked, everyone receives the look, reset restores defaults', async () => {
+  const admin = (await login('ADMIN01')).token, stu = (await login('VA22CSE1047')).token, fac = (await login('FAC1001')).token;
+  assert.equal((await call('GET', '/admin/badges', null, fac)).status, 403);
+  assert.equal((await call('PUT', '/admin/badges', { badges: {} }, stu)).status, 403);
+  const got = await call('GET', '/admin/badges', null, admin);
+  assert.equal(got.status, 200);
+  const b = got.body.badges;
+  assert.equal(b.new.style, 'clay');
+  const next = { ...b, new: { ...b.new, style: 'sticker', color: '#123abc', color2: '#abcdef', icon: 'flame', weight: 'solid', holder: 'seal', anim: 'draw', rotate: -5, showIcon: true } };
+  const saved = await call('PUT', '/admin/badges', { badges: next }, admin);
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.badges.new, next.new);
+  const seen = (await call('GET', '/ui/config', null, stu)).body.badges;
+  assert.equal(seen.new.style, 'sticker', 'students receive the saved look');
+  assert.equal(seen.live.style, 'clay', 'badges not changed keep their look');
+  const badOnes = [
+    { new: { ...next.new, style: 'evil"><script>' } },
+    { new: { ...next.new, color: 'red; background:url(x)' } },
+    { new: { ...next.new, icon: '<img src=x>' } },
+    { new: { ...next.new, anim: 'spin-forever' } },
+    { new: { ...next.new, rotate: 90 } },
+    { new: { ...next.new, rotate: 2.5 } },
+    { new: { ...next.new, icon: '🔥' } },
+    { new: { ...next.new, weight: 'heavy' } },
+    { new: { ...next.new, holder: 'star' } },
+  ];
+  for (const badges of badOnes) assert.equal((await call('PUT', '/admin/badges', { badges }, admin)).status, 400, JSON.stringify(badges.new));
+  assert.equal((await call('DELETE', '/admin/badges', null, admin)).body.badges.new.style, 'clay');
+  assert.equal((await call('GET', '/ui/config', null, stu)).body.badges.new.style, 'clay');
+  const { merge } = require('../src/services/badgeService');
+  assert.equal(merge({ new: { icon: '✦', style: 'sticker' } }).new.icon, 'sparkle', 'an emoji saved before the drawn icons falls back to the default icon');
+  assert.equal(merge({ new: { icon: '✦', style: 'sticker' } }).new.style, 'sticker', 'the valid fields are kept');
+});
+
+test.after(() => require('../src/config/db').pool.end()); // the badge test loads the course service, which opens the database pool

@@ -2,6 +2,7 @@ import Loader from '../components/Loader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import Badge from '../components/Badge.jsx';
 import Ring from '../components/Ring.jsx';
 import VideoPlayer from '../components/VideoPlayer.jsx';
 import { useApi } from '../hooks/useApi.js';
@@ -201,7 +202,7 @@ export default function CourseDetail() {
                     <div key={t.id} className={`topic ${t.done ? 'done' : ''} ${open ? 'open' : ''}`}>
                       <button className="topic-head" aria-expanded={open} disabled={!u.unlocked} onClick={() => toggleTopic(key, t, open)}>
                         <span className="t-ico"><Icon name={items.some((i) => i.kind === 'video') ? 'video' : 'file'} /></span>
-                        <span className="t-title">{t.title}</span>
+                        <span className="t-title">{t.title}{t.isNew && <Badge kind="new">NEW</Badge>}{t.isUpdated && <Badge kind="updated" title="The content changed after you finished it">UPDATED</Badge>}{t.isResume && !t.isNew && <Badge kind="resume">Resume</Badge>}</span>
                         <span className="t-meta">{summary(t)}</span>
                         <span className="t-state">{t.done ? <span className="chip chip-green"><Icon name="check" /> Done</span> : <span className="chip">{items.length ? `${doneCount}/${items.length} done` : 'Pending'}</span>}</span>
                         <span className="chev"><Icon name="chevD" /></span>
@@ -215,7 +216,7 @@ export default function CourseDetail() {
                                 <div key={it.id} className={`item ${it.done ? 'done' : ''} ${isItemOpen ? 'open' : ''}`}>
                                   <button className="item-head" aria-expanded={isItemOpen} onClick={() => setOpenItem(isItemOpen ? null : it.id)}>
                                     <span className={`t-ico ${it.kind}`}><Icon name={KIND[it.kind][1]} /></span>
-                                    <span className="t-title">{it.title}</span>
+                                    <span className="t-title">{it.title}{it.isNew && <Badge kind="new">NEW</Badge>}{it.isUpdated && <Badge kind="updated" title="The content changed after you finished it">UPDATED</Badge>}{it.isResume && it.kind === 'video' && it.resume > 0 && <Badge kind="resume">Resume at {fmt(it.resume)}</Badge>}</span>
                                     <span className="t-meta">{KIND[it.kind][0]}{it.kind === 'video' ? ` · ${fmt(it.duration)}` : it.kind === 'material' && it.pages ? ` · ${it.pages} pages` : it.kind === 'quiz' && it.quiz ? ` · ${it.quiz.marks} marks` : ''}</span>
                                     <span className="t-state">{it.done ? <span className="chip chip-green"><Icon name="check" /> Done</span> : <span className="chip">Pending</span>}</span>
                                     <span className="chev"><Icon name="chevD" /></span>

@@ -107,6 +107,8 @@ CREATE TABLE IF NOT EXISTS topic_items (
   file_name     VARCHAR(200) NULL,               -- original name of an uploaded PDF
   file_path     VARCHAR(300) NULL,               -- path under STORAGE_DIR
   test_id       VARCHAR(16)  NULL,               -- quiz: the faculty's own quiz (tests.id)
+  created_at    DATETIME NULL,                   -- when the content was added (drives the NEW badge); NULL on older content
+  updated_at    DATETIME NULL,                   -- last time the content itself was changed (drives the UPDATED badge)
   KEY ix_item_topic (topic_id, position),
   KEY ix_item_course (course_id),
   KEY ix_item_test (test_id),
@@ -554,4 +556,17 @@ CREATE TABLE IF NOT EXISTS topic_feedback (
   updated_at  TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (student_id, topic_id),
   KEY ix_fb_course (course_id, topic_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- When a person last opened the notice board: notices newer than this (and not their own) are the "unread" count on the menu.
+CREATE TABLE IF NOT EXISTS notice_seen (
+  user_id  BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  seen_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- How badges look (NEW, Updated, Live now ...), set by the admin under Badges. One JSON document per college; missing values use the built-in defaults.
+CREATE TABLE IF NOT EXISTS badge_theme (
+  tenant_id   SMALLINT UNSIGNED NOT NULL PRIMARY KEY,
+  config      JSON NOT NULL,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

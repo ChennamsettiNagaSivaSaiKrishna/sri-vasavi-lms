@@ -54,7 +54,7 @@ const Course = {
     if (!c) return null;
     const rows = await db.query(
       `SELECT u.id AS unitId, u.position AS unitPos, u.title AS unitTitle, t.id AS topicId, t.position AS topicPos, t.title AS topicTitle,
-              i.id AS itemId, i.kind, i.title AS itemTitle, i.src, i.duration_sec AS duration, i.pages, i.body, i.file_name AS fileName, (i.file_path IS NOT NULL) AS hasFile, i.test_id AS testId,
+              i.id AS itemId, i.kind, i.title AS itemTitle, i.src, i.duration_sec AS duration, i.pages, i.body, i.file_name AS fileName, (i.file_path IS NOT NULL) AS hasFile, i.test_id AS testId, UNIX_TIMESTAMP(i.created_at) * 1000 AS createdAt, UNIX_TIMESTAMP(i.updated_at) * 1000 AS updatedAt,
               q.title AS quizTitle, q.duration_sec AS quizDuration, q.marks AS quizMarks, q.status AS quizStatus, UNIX_TIMESTAMP(q.closes_at) * 1000 AS quizClosesAt
          FROM units u LEFT JOIN topics t ON t.unit_id = u.id LEFT JOIN topic_items i ON i.topic_id = t.id LEFT JOIN tests q ON q.id = i.test_id
         WHERE u.course_id = ? ORDER BY u.position, t.position, i.position`, [courseId],
@@ -68,7 +68,7 @@ const Course = {
       if (!t) { t = { id: r.topicId, title: r.topicTitle, items: [] }; u.topics[r.topicPos] = t; }
       if (r.itemId) {
         t.items.push({
-          id: r.itemId, kind: r.kind, title: r.itemTitle, src: r.src, duration: r.duration, pages: r.pages, body: r.body, fileName: r.fileName, hasFile: !!r.hasFile,
+          id: r.itemId, kind: r.kind, title: r.itemTitle, src: r.src, duration: r.duration, pages: r.pages, body: r.body, fileName: r.fileName, hasFile: !!r.hasFile, createdAt: r.createdAt ? Number(r.createdAt) : null, updatedAt: r.updatedAt ? Number(r.updatedAt) : null,
           ...(r.kind === 'quiz' ? { testId: r.testId, quiz: r.quizTitle ? { title: r.quizTitle, durationSec: Number(r.quizDuration), marks: Number(r.quizMarks), status: r.quizStatus, closesAt: r.quizClosesAt ? Number(r.quizClosesAt) : null } : null } : {}),
         });
       }

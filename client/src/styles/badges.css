@@ -1,0 +1,138 @@
+/* Badges (NEW, Updated, Live now ...). Look chosen by the admin under Badges: .bdg-<style> + .bdg-a-<animation>, colours in --c / --c2, tilt in --rot.
+   The tilt uses the `rotate` property and the animations use `transform`, so the two add up instead of replacing each other. */
+.bdg { --c: #e0662a; --c2: #ff9a5a; --rot: 0deg; position: relative; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle;
+  font-weight: 800; font-size: 0.7rem; line-height: 1; white-space: nowrap; padding: 6px 11px; border-radius: 999px; rotate: var(--rot); flex-shrink: 0; }
+.bdg i { font-style: normal; font-size: 0.95em; line-height: 1; }
+
+/* ---- drawn icon: weight ---- */
+.bdg-ic { display: inline-grid; place-items: center; flex: none; position: relative; }
+.bdg-svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.bdg-w-line .bdg-svg { stroke-width: 2; }
+.bdg-w-bold .bdg-svg { stroke-width: 3; }
+.bdg-w-solid .bdg-svg { stroke-width: 2.2; }
+.bdg-w-solid .bdg-svg .f { fill: currentColor; }
+.bdg-w-duo .bdg-svg { stroke-width: 2.1; }
+.bdg-w-duo .bdg-svg .f { fill: currentColor; fill-opacity: 0.32; }
+
+/* ---- drawn icon: holder (the shape it sits in) ---- */
+.bdg.has-holder { padding-left: 4px; }
+.bdg i.bdg-ic:is(.bdg-h-circle, .bdg-h-square, .bdg-h-hex, .bdg-h-seal, .bdg-h-capsule, .bdg-h-glass, .bdg-h-ring) { box-shadow: none; }
+.bdg i.bdg-h-circle { width: 20px; height: 20px; border-radius: 50%; }
+.bdg i.bdg-h-square { width: 20px; height: 20px; border-radius: 6px; }
+.bdg i.bdg-h-hex { width: 22px; height: 21px; border-radius: 0; clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.bdg i.bdg-h-seal { width: 23px; height: 23px; border-radius: 0; clip-path: polygon(50% 0, 61% 12%, 77% 7%, 80% 23%, 95% 28%, 89% 43%, 100% 55%, 88% 66%, 92% 82%, 76% 84%, 68% 98%, 54% 90%, 40% 99%, 31% 85%, 15% 86%, 15% 70%, 1% 61%, 10% 48%, 3% 33%, 18% 27%, 21% 11%, 37% 13%); }
+.bdg i.bdg-h-capsule { width: 26px; height: 18px; border-radius: 999px; }
+.bdg i.bdg-h-glass { width: 21px; height: 21px; border-radius: 50%; }
+.bdg i.bdg-h-ring { width: 19px; height: 19px; border-radius: 50%; border: 1.7px solid currentColor; background: none; }
+.bdg i:is(.bdg-h-circle, .bdg-h-square, .bdg-h-hex, .bdg-h-capsule, .bdg-h-glass, .bdg-h-ring) .bdg-svg { width: 11px; height: 11px; }
+.bdg i.bdg-h-seal .bdg-svg { width: 10px; height: 10px; }
+/* filled badges (white text): white holder, icon in the badge colour */
+.bdg:is(.bdg-solid, .bdg-clay, .bdg-clay-bubble, .bdg-sticker-filled, .bdg-jelly, .bdg-button3d, .bdg-neon, .bdg-ribbon) i:is(.bdg-h-circle, .bdg-h-square, .bdg-h-hex, .bdg-h-seal, .bdg-h-capsule) { background: #fff; color: var(--c); }
+.bdg:is(.bdg-solid, .bdg-clay, .bdg-clay-bubble, .bdg-sticker-filled, .bdg-jelly, .bdg-button3d, .bdg-neon, .bdg-ribbon) i.bdg-h-glass { color: var(--c); background: radial-gradient(circle at 32% 28%, #fff, rgba(255, 255, 255, 0.75) 60%, rgba(255, 255, 255, 0.45)); box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.15); }
+/* light badges (coloured text): holder in the badge colour, white icon */
+.bdg:is(.bdg-soft, .bdg-outline, .bdg-sticker, .bdg-stamp, .bdg-glass, .bdg-dot) i:is(.bdg-h-circle, .bdg-h-square, .bdg-h-hex, .bdg-h-seal, .bdg-h-capsule) { background: var(--c); color: #fff; }
+.bdg:is(.bdg-soft, .bdg-outline, .bdg-sticker, .bdg-stamp, .bdg-glass, .bdg-dot) i.bdg-h-glass { color: var(--c); background: radial-gradient(circle at 32% 28%, #fff, color-mix(in srgb, var(--c2) 40%, #fff) 60%, color-mix(in srgb, var(--c) 45%, #fff)); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+/* notification dot: the icon stays bare with a small dot on its corner */
+.bdg i.bdg-h-dot::after { content: ''; position: absolute; top: -3px; right: -4px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--c); }
+.bdg:is(.bdg-soft, .bdg-outline, .bdg-sticker, .bdg-stamp, .bdg-glass, .bdg-dot) i.bdg-h-dot::after { background: #ff3b3b; box-shadow: 0 0 0 1.5px var(--surface, #fff); }
+.bdg > span { position: relative; }
+.bdg.bdg-n { min-width: 22px; height: 22px; padding: 0 7px; justify-content: center; }
+:where(h1, h2, h3, h4, .t-title, b) .bdg { margin-left: 8px; }
+
+/* ---- styles ---- */
+.bdg-solid { background: var(--c); color: #fff; letter-spacing: 0.04em; }
+.bdg-soft { background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+.bdg-outline { border: 1.5px solid var(--c); color: var(--c); background: transparent; }
+.bdg-clay { color: #fff; background: linear-gradient(180deg, var(--c2), var(--c)); padding: 7px 12px; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--c) 45%, transparent), inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.15); }
+.bdg-clay-bubble { color: #fff; background: linear-gradient(180deg, var(--c2), var(--c)); padding: 4px 12px 4px 4px;
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--c) 45%, transparent), inset 0 2px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.15); }
+.bdg-clay-bubble i { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: #fff; color: var(--c); font-size: 0.7rem; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.1); }
+.bdg-clay-bubble:not(:has(i)) { padding: 6px 12px; }
+.bdg-sticker { background: #fff; color: var(--c); border: 2px solid var(--c); border-radius: 10px; box-shadow: 2px 3px 0 var(--c); text-transform: uppercase; letter-spacing: 0.05em; }
+.bdg-sticker-filled { background: var(--c); color: #fff; border: 2px solid #1b1424; border-radius: 10px; box-shadow: 3px 3px 0 #1b1424; text-transform: uppercase; letter-spacing: 0.05em; }
+.bdg-stamp { background: transparent; color: var(--c); border: 2px solid var(--c); outline: 2px solid var(--c); outline-offset: 2px; border-radius: 6px; margin: 3px;
+  text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.64rem; padding: 5px 9px; }
+.bdg-jelly { color: #fff; overflow: hidden; padding: 7px 12px; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c2) 90%, transparent), color-mix(in srgb, var(--c) 95%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 70%, #000); box-shadow: 0 4px 10px color-mix(in srgb, var(--c) 40%, transparent); }
+.bdg-jelly::before { content: ''; position: absolute; left: 6px; right: 6px; top: 2px; height: 42%; border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.05)); pointer-events: none; }
+.bdg-button3d { color: #fff; background: var(--c2); border-radius: 11px; padding: 7px 12px; margin-bottom: 4px; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--c) 85%, #000), 0 7px 10px rgba(0, 0, 0, 0.18); }
+.bdg-neon { color: #fff; background: linear-gradient(90deg, var(--c), var(--c2)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 14px color-mix(in srgb, var(--c) 70%, transparent); }
+.bdg-ribbon { background: var(--c); color: #fff; border-radius: 4px 0 0 4px; padding: 6px 16px 6px 10px; letter-spacing: 0.04em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
+.bdg-ribbon.bdg-n { clip-path: none; border-radius: 999px; padding: 0 7px; }
+.bdg-glass { color: var(--ink, #2b2438); background: linear-gradient(135deg, color-mix(in srgb, var(--c) 35%, transparent), color-mix(in srgb, var(--c2) 12%, transparent));
+  border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); backdrop-filter: blur(6px); box-shadow: 0 4px 14px color-mix(in srgb, var(--c) 25%, transparent); }
+.bdg-dot { background: var(--surface, #fff); color: var(--ink, #2b2438); border: 1px solid var(--line, #eadfcf); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06); }
+.bdg-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 25%, transparent); }
+.bdg-dot.bdg-n::before { display: none; }
+
+/* dark mode: keep coloured text readable */
+:root[data-theme='dark'] :is(.bdg-soft, .bdg-outline, .bdg-stamp) { color: color-mix(in srgb, var(--c) 60%, #fff); }
+:root[data-theme='dark'] .bdg-sticker { background: #1a1624; }
+:root[data-theme='dark'] .bdg-sticker-filled { border-color: #fff; box-shadow: 3px 3px 0 #fff; }
+:root[data-theme='dark'] .bdg-glass, :root[data-theme='dark'] .bdg-dot { color: #f1ecf9; }
+
+/* ---- animations ---- */
+.bdg-a-pulse { animation: bdg-pulse 1.6s ease-in-out infinite; }
+@keyframes bdg-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+.bdg-a-glow { animation: bdg-glow 1.8s ease-in-out infinite; }
+@keyframes bdg-glow { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 7px var(--c)); } }
+.bdg-a-shine { overflow: hidden; }
+.bdg-a-shine::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.7) 50%, transparent 65%); background-size: 250% 100%; animation: bdg-shine 2.6s ease-in-out infinite; }
+@keyframes bdg-shine { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
+.bdg-a-bounce { animation: bdg-bounce 1.4s ease-in-out infinite; }
+@keyframes bdg-bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } 45% { transform: translateY(1px); } }
+.bdg-a-wiggle { animation: bdg-wiggle 2.4s ease-in-out infinite; }
+@keyframes bdg-wiggle { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-7deg); } 85% { transform: rotate(6deg); } 92% { transform: rotate(-3deg); } }
+.bdg-a-float { animation: bdg-float 3s ease-in-out infinite; }
+@keyframes bdg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* draw-in: the icon's lines draw themselves once when the badge appears */
+.bdg-a-draw .bdg-svg path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: bdg-draw 1.3s ease forwards; }
+.bdg-a-draw .bdg-svg path:nth-child(2) { animation-delay: 0.25s; } .bdg-a-draw .bdg-svg path:nth-child(3) { animation-delay: 0.5s; } .bdg-a-draw .bdg-svg path:nth-child(4) { animation-delay: 0.7s; }
+@keyframes bdg-draw { to { stroke-dashoffset: 0; } }
+.bdg-a-beacon::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; animation: bdg-beacon 1.8s ease-out infinite; }
+@keyframes bdg-beacon { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bdg, .bdg::after { animation: none !important; }
+  .bdg-a-draw .bdg-svg path { animation: none !important; stroke-dashoffset: 0; }
+}
+
+/* ---- admin Badges page ---- */
+.bdg-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1100px) { .bdg-admin { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } .bdg-preview { position: sticky; top: 72px; } }
+.bdg-kinds { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
+.bdg-kinds button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 14px; padding: 8px 10px; font-weight: 700; cursor: pointer; min-height: 44px; }
+.bdg-kinds button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bdg-pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.bdg-pickgrid button { display: grid; place-items: center; gap: 8px; min-height: 74px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2, transparent); color: var(--ink); cursor: pointer; font-size: 0.72rem; font-weight: 600; }
+.bdg-pickgrid button.on { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--surface); }
+.bdg-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; }
+.bdg-icons button { height: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 1.05rem; cursor: pointer; }
+.bdg-icons button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bdg-colors { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.bdg-colors label { display: grid; gap: 6px; font-size: 0.8rem; font-weight: 700; }
+.bdg-colors input[type='color'] { width: 56px; height: 40px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 3px; cursor: pointer; }
+.bdg-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.bdg-swatches button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.bdg-stage { display: grid; place-items: center; min-height: 110px; border-radius: 18px; background: var(--bg-2, rgba(0, 0, 0, 0.03)); border: 1px dashed var(--line); }
+.bdg-stage .bdg { font-size: 0.95rem; }
+.bdg-mock { display: grid; gap: 12px; }
+.bdg-mock .mock-card { border: 1px solid var(--line); border-radius: 18px; padding: 14px; background: var(--surface); display: grid; gap: 8px; }
+.bdg-mock .mock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bdg-mock .mock-nav { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
+.bdg-mock .mock-nav .bdg { margin-left: auto; }
+.bdg-mock .mock-topic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.bdg-mock .mock-topic b { flex: 1 1 160px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bdg-mock .mock-topic b .bdg { margin-left: 0; }
+.bell .bell-count { position: absolute; top: 1px; right: 1px; }
+.bdg-jump { position: fixed; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 25; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2); }
+@media (min-width: 1100px) { .bdg-jump { display: none; } }
+.bdg-icons button { display: grid; place-items: center; color: var(--ink); }
+.bdg-icons .bdg-svg { width: 20px; height: 20px; }
+.bdg-icons:is(.bdg-w-line) .bdg-svg { stroke-width: 1.8; }
+.bdg-icons:is(.bdg-w-bold) .bdg-svg { stroke-width: 2.4; }

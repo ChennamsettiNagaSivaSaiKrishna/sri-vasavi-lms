@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import Icon from './Icon.jsx';
+import Badge from './Badge.jsx';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
@@ -67,7 +68,7 @@ export default function TopBar() {
           ) : <span className="chip">{ROLE_LABEL[user.activeRole]}</span>}
         </div></Block>
         <Block id="topbar.notices"><Link to="/notices" className="grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label="Notice board" title="Notice board"><Icon name="megaphone" /></Link></Block>
-        <Block id="topbar.messages"><Link to="/messages" className="bell grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label={`Messages${unread ? `, ${unread} unread` : ''}`} title="Messages"><Icon name="bell" />{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}</Link></Block>
+        <Block id="topbar.messages"><Link to="/messages" className="bell grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label={`Messages${unread ? `, ${unread} unread` : ''}`} title="Messages"><Icon name="bell" />{unread > 0 && <Badge kind="unread" count={unread} className="bell-count" />}</Link></Block>
         <Block id="topbar.theme"><ThemeSwitcher compact /></Block>
       </div>
     </div>

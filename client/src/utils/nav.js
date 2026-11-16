@@ -29,7 +29,7 @@ export const NAV_BY_ROLE = {
   hod: [DASH, ANALYTICS, USERS, SUBJECTS, PATHS, QUIZZES, MESSAGES, NOTICES, PROFILE],
   principal: [DASH, ANALYTICS, USERS, SUBJECTS, PATHS, MESSAGES, NOTICES, PROFILE],
   management: [DASH, ANALYTICS, USERS, MESSAGES, NOTICES, PROFILE],
-  admin: [DASH, ANALYTICS, USERS, SUBJECTS, PATHS, QUIZZES, { to: '/certificate', route: 'certificate', icon: 'award', label: 'Certificate Template' }, { to: '/builder', route: 'builder', icon: 'sparkles', label: 'UI Builder' }, NOTICES, { to: '/settings', route: 'settings', icon: 'target', label: 'Global Parameters' }, PROFILE],
+  admin: [DASH, ANALYTICS, USERS, SUBJECTS, PATHS, QUIZZES, { to: '/certificate', route: 'certificate', icon: 'award', label: 'Certificate Template' }, { to: '/builder', route: 'builder', icon: 'sparkles', label: 'UI Builder' }, NOTICES, { to: '/badges', route: 'badges', icon: 'tag', label: 'Badges' }, { to: '/settings', route: 'settings', icon: 'target', label: 'Global Parameters' }, PROFILE],
 };
 // Roles the admin adds later start with the common tabs; their real screens come from builder pages.
 export const DEFAULT_NAV = [DASH, MESSAGES, NOTICES, PROFILE];

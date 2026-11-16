@@ -2,6 +2,7 @@ import Loader from '../components/Loader.jsx';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import Badge from '../components/Badge.jsx';
 import { Block } from '../context/UIConfigContext.jsx';
 
 import { useApi } from '../hooks/useApi.js';
@@ -16,7 +17,7 @@ function CourseCard({ c, onOpen, onCert }) {
     <article className="course-card clay" tabIndex={0} role="link" aria-label={c.title} onClick={() => onOpen(c.id)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(c.id); }}>
       <div className="cc-cover" style={{ '--h1': c.hue[0], '--h2': c.hue[1] }}><span className="cc-glyph">{c.glyph}</span><span className="cc-code">{c.code}</span><span className="cc-dept">{c.department}</span></div>
       <div className="cc-body">
-        <h3>{c.title}</h3>
+        <h3>{c.title}{c.newItems > 0 && <Badge kind="new" title="Added in the last 7 days and not finished yet">{c.newItems} NEW</Badge>}{c.updatedItems > 0 && <Badge kind="updated" title="Content you finished has changed">UPDATED</Badge>}{c.pct === 100 ? <Badge kind="certificate">Certificate ready</Badge> : c.inProgress && <Badge kind="resume">Continue</Badge>}</h3>
         <p className="cc-inst"><Icon name="user" /> {c.instructor} <span>· Dept. of {c.department}</span></p>
         <div className="cc-stats"><span><Icon name="video" /><b>{n.videos}</b> videos</span><span><Icon name="file" /><b>{n.materials}</b> materials</span><span><Icon name="layers" /><b>{n.units}</b> units</span></div>
         <div className="progress-row"><div className="progress"><span style={{ width: `${c.pct}%` }} /></div><b>{c.pct}%</b></div>
