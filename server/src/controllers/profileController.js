@@ -1,5 +1,5 @@
 const Student = require('../models/Student');
-const { wrap, bad, forbidden } = require('../utils/errors');
+const { wrap, bad } = require('../utils/errors');
 
 const MOBILE = /^[6-9]\d{9}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -30,14 +30,6 @@ exports.avatar = wrap(async (req, res) => {
   if (!isAvatar(req.body && req.body.avatar)) throw bad('Unknown avatar', 'validation');
   await Student.updateAvatar(req.user.id, req.body.avatar);
   res.json({ avatar: req.body.avatar });
-});
-
-exports.alerts = wrap(async (req, res) => {
-  if (!(await isStudent(req.user.id))) throw forbidden('Attendance alerts are for students only', 'students_only');
-  const { sms, email, threshold } = req.body || {};
-  if (typeof sms !== 'boolean' || typeof email !== 'boolean' || !Number.isInteger(threshold) || threshold < 76 || threshold > 90) throw bad('Invalid alert preferences', 'validation');
-  await Student.updateAlerts(req.user.id, { sms, email, threshold });
-  res.json({ sms, email, threshold });
 });
 
 exports.anonymous = wrap(async (req, res) => {

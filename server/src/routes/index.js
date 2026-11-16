@@ -64,7 +64,6 @@ router.get('/achievements/leaderboard', ach.leaderboard);
 router.get('/profile', profile.get);
 router.put('/profile', profile.update);
 router.put('/profile/avatar', profile.avatar); // a preset name or a 3D clay code, checked in the controller
-router.put('/profile/alerts', profile.alerts);
 router.put('/profile/anonymous', profile.anonymous);
 
 // --- tests & quizzes

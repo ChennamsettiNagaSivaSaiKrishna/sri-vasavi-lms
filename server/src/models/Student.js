@@ -16,7 +16,7 @@ const Student = {
   summary: (id) => db.one(
     `SELECT s.id, s.tenant_id AS tenantId, s.role, s.must_change_password AS mustChangePassword, s.reg_id AS regId, s.name, s.department, s.advisor, s.programme, s.batch, s.attendance,
             p.email, p.phone, p.emergency_name AS emergencyName, p.emergency_phone AS emergencyPhone, p.guardian_phone AS guardianPhone,
-            p.bio, p.avatar, p.anonymous, p.alert_sms AS alertSms, p.alert_email AS alertEmail, p.alert_threshold AS alertThreshold,
+            p.bio, p.avatar, p.anonymous,
             COALESCE(x.department_id, (SELECT MIN(ud.department_id) FROM user_departments ud WHERE ud.user_id = s.id)) AS departmentId,
             (SELECT d.code FROM departments d WHERE d.id = COALESCE(x.department_id, (SELECT MIN(ud2.department_id) FROM user_departments ud2 WHERE ud2.user_id = s.id))) AS departmentCode
        FROM students s JOIN student_profiles p ON p.student_id = s.id LEFT JOIN student_xp x ON x.student_id = s.id WHERE s.id = ?`,
@@ -28,7 +28,6 @@ const Student = {
     [d.email, d.phone, d.emergencyName, d.emergencyPhone, d.guardianPhone, d.bio, id],
   ),
   updateAvatar: (id, avatar) => db.query('UPDATE student_profiles SET avatar = ? WHERE student_id = ?', [avatar, id]),
-  updateAlerts: (id, a) => db.query('UPDATE student_profiles SET alert_sms = ?, alert_email = ?, alert_threshold = ? WHERE student_id = ?', [a.sms ? 1 : 0, a.email ? 1 : 0, a.threshold, id]),
   setAnonymous: (id, on) => db.query('UPDATE student_profiles SET anonymous = ? WHERE student_id = ?', [on ? 1 : 0, id]),
 };
 

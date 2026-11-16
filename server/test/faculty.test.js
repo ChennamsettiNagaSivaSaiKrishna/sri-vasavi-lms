@@ -216,11 +216,9 @@ test('attendance is counted from the day the account was created, over real coll
   assert.equal(fp.status, 200, 'staff need no guardian number: ' + JSON.stringify(fp.body));
   assert.equal(fp.body.user.guardianPhone, '');
   assert.equal((await call('PUT', '/profile', { ...body, guardianPhone: '9876543299' }, ft)).body.user.guardianPhone, '', 'a guardian number sent for staff is ignored');
-  assert.equal((await call('PUT', '/profile/alerts', { sms: true, email: true, threshold: 80 }, ft)).status, 403, 'attendance alerts are for students');
   const st = await sign('CA' + stamp);
   assert.equal((await call('PUT', '/profile', body, st)).status, 400, 'a student must give the guardian number');
   assert.equal((await call('PUT', '/profile', { ...body, guardianPhone: '9876543299' }, st)).status, 200);
-  assert.equal((await call('PUT', '/profile/alerts', { sms: true, email: false, threshold: 80 }, st)).status, 200);
   assert.equal((await settings(6, 10)).status, 200);
 });
 

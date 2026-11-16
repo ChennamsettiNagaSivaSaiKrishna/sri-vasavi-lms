@@ -18,7 +18,7 @@ const BLOCKS = [
   ['ach.streak', 'Achievements', 'Streak flame card'], ['ach.xp', 'Achievements', 'XP and tier card'], ['ach.heatmap', 'Achievements', 'Activity heatmap'],
   ['ach.badges', 'Achievements', 'Badges'], ['ach.leaderboard', 'Achievements', 'Leaderboard'], ['ach.certificates', 'Achievements', 'Certificate vault'],
   ['profile.hero', 'Personal information', 'Profile header'], ['profile.records', 'Personal information', 'Institutional records'], ['profile.personal', 'Personal information', 'Personal details form'],
-  ['profile.avatars', 'Personal information', 'Avatar selector'], ['profile.alerts', 'Personal information', 'Attendance alert preferences'], ['profile.password', 'Personal information', 'Change password'],
+  ['profile.avatars', 'Personal information', 'Avatar selector'], ['profile.password', 'Personal information', 'Change password'],
   ['dash.notices', 'Leadership dashboard', 'Latest notices panel'], ['users.bulk', 'Users', 'Bulk provisioning panel'],
 ].map(([key, group, label]) => ({ key, group, label }));
 const BLOCK_KEYS = new Set(BLOCKS.map((b) => b.key));

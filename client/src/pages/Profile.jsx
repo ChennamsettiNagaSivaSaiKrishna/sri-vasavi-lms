@@ -55,7 +55,6 @@ export default function Profile() {
   const [errors, setErrors] = useState({});
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [alerts, setAlerts] = useState({ sms: !!user.alertSms, email: !!user.alertEmail, threshold: user.alertThreshold });
   const [pw, setPw] = useState({ current: '', next: '', again: '' });
   const [pwBusy, setPwBusy] = useState(false);
   const [pwError, setPwError] = useState('');
@@ -92,16 +91,6 @@ export default function Profile() {
   const saveAvatar = async (a) => {
     try { await api.put('/profile/avatar', { avatar: a }); patchUser({ avatar: a }); toast(is3d(a) ? 'Your 3D avatar is saved' : `Avatar set to ${cap(a)}`, 'success'); } catch (err) { toast(err.message, 'warn'); }
   };
-
-  // Alert preferences autosave (debounced) like the original live-updating panel.
-  useEffect(() => {
-    // Only students have alert preferences (the API refuses everyone else with 403), and nothing is sent until a value differs from what is saved.
-    if (!student || (alerts.sms === !!user.alertSms && alerts.email === !!user.alertEmail && alerts.threshold === user.alertThreshold)) return undefined;
-    const t = setTimeout(() => { api.put('/profile/alerts', alerts).then(() => patchUser({ alertSms: alerts.sms ? 1 : 0, alertEmail: alerts.email ? 1 : 0, alertThreshold: alerts.threshold })).catch((e) => toast(e.message, 'warn')); }, 400);
-    return () => clearTimeout(t);
-  }, [alerts]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const channels = [alerts.sms && 'SMS', alerts.email && 'email'].filter(Boolean);
 
   return (
     <div className="page">
@@ -162,24 +151,6 @@ export default function Profile() {
           <div className="field span2"><button className="btn btn-primary" disabled={pwBusy || !pw.current || !pw.next}>{pwBusy ? 'Saving…' : 'Update password'}</button></div>
         </form>
       </section></Block>
-
-      {student && <Block id="profile.alerts"><section className="clay pad alerts">
-        <div className="sec-title"><h3><Icon name="bell" /> Attendance alert preferences</h3></div>
-        <div className="alert-grid">
-          <div className="toggles">
-            <label className="switch"><input type="checkbox" id="smsAlert" checked={alerts.sms} onChange={(e) => setAlerts((s) => ({ ...s, sms: e.target.checked }))} /><span></span><Icon name="phone" /> SMS warnings to {user.phone.replace(/^(\d{2})\d{6}/, '$1••••••')}</label>
-            <label className="switch"><input type="checkbox" id="emailAlert" checked={alerts.email} onChange={(e) => setAlerts((s) => ({ ...s, email: e.target.checked }))} /><span></span><Icon name="mail" /> Email warnings to {user.email}</label>
-            <label className="field"><span>Warn me when attendance falls below <b id="thVal">{alerts.threshold}%</b></span>
-              <input type="range" id="threshold" min="76" max="90" step="1" value={alerts.threshold} onChange={(e) => setAlerts((s) => ({ ...s, threshold: Number(e.target.value) }))} /></label>
-          </div>
-          <div className="att-viz">
-            <div className="att-track"><span className="att-fill" style={{ width: `${att ?? 0}%` }} /><i className="att-min" style={{ left: '75%' }}><em>75% minimum</em></i><i className="att-warn" id="attWarn" style={{ left: `${alerts.threshold}%` }}><em>Alert at {alerts.threshold}%</em></i></div>
-            <p className="muted small" id="attMsg">{channels.length
-              ? (att == null ? `Your attendance starts with your first college day. We'll send ${channels.join(' and ')} warnings if it drops below ${alerts.threshold}%.` : `You're at ${att}%. We'll send ${channels.join(' and ')} warnings if you drop below ${alerts.threshold}% — ${(att - alerts.threshold).toFixed(1)} points of headroom.`)
-              : 'All attendance warnings are off. You will still see the badge in the sidebar.'}</p>
-          </div>
-        </div>
-      </section></Block>}
 
       {user.activeRole === 'admin' && <ToolsGate />}
     </div>

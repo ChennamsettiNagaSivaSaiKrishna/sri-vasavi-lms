@@ -18,7 +18,7 @@ export const FEATURES = [
   ['award', 'Verified certificates', 'Students earn a certificate on completing a course and can share it to LinkedIn in one click.'],
 ];
 export const PORTALS = {
-  Student: ['Courses, units and a non-skippable video player', 'Achievements, streaks and a section leaderboard', 'Proctored tests and quizzes with a live question navigator', 'Personal profile and attendance alerts'],
+  Student: ['Courses, units and a non-skippable video player', 'Achievements, streaks and a section leaderboard', 'Proctored tests and quizzes with a live question navigator', 'Personal profile and attendance status'],
   Faculty: ['Add videos, notes, PDFs and assignments to assigned subjects', 'Author quizzes and upload question banks from Excel', 'Review proctoring photos and download reports', 'Message students of their sections'],
   HOD: ['Manage students and faculty of assigned departments', 'Filter by roll number, section, year, attendance and marks', 'Assign subjects to faculty and message groups', 'Department analytics and documents'],
   Principal: ['Monitor every department from one dashboard', 'Create and edit HODs, faculty and students', 'Share memos, circulars and directives with attachments', 'Direct messaging to faculty and student cohorts'],
