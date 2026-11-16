@@ -239,3 +239,22 @@ body.exam-mode .topbar { display: none; }
 .chip-new { background: #e0662a; color: #fff; font-weight: 800; letter-spacing: 0.06em; font-size: 0.68rem; padding: 2px 8px; border-radius: 999px; }
 .chip-red { background: #fde4e1; color: #9b2216; }
 :root[data-theme='dark'] .chip-red { background: #4a1d19; color: #ffb4a9; }
+
+/* Side panel for the quiz settings (client/src/pages/Quizzes.jsx): slides in from the right, fills the screen on a phone. Above the menus (z 90), below the toasts (z 95). */
+.qp-ov { position: fixed; inset: 0; z-index: 91; background: rgba(28, 20, 60, 0.45); backdrop-filter: blur(3px); opacity: 0; transition: opacity 0.2s; }
+.qp-ov.on { opacity: 1; }
+.qp { position: fixed; top: 0; right: 0; bottom: 0; z-index: 92; width: min(480px, 100%); display: flex; flex-direction: column; background: var(--surface, #fff); color: var(--ink);
+  transform: translateX(105%); transition: transform 0.28s ease; box-shadow: -14px 0 44px rgba(0, 0, 0, 0.28); }
+.qp.on { transform: none; }
+.qp-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.qp-head h2 { margin: 0; flex: 1; min-width: 0; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--bg-2, rgba(0, 0, 0, 0.06)); color: var(--ink); display: grid; place-items: center; cursor: pointer; flex: none; }
+.qp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; -webkit-overflow-scrolling: touch; }
+.qp-form { display: grid; gap: 12px; }
+.qp-form .form-grid { grid-template-columns: 1fr; }
+.qp-form .span2 { grid-column: auto; }
+.qp-foot { display: flex; gap: 10px; justify-content: flex-end; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface, #fff); }
+.qp-foot .btn { min-height: 44px; }
+@media (max-width: 480px) { .qp-foot .btn { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .qp, .qp-ov { transition: none; } }
+.qp-form .switch { display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-height: 44px; line-height: 1.3; }

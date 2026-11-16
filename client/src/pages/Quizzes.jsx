@@ -1,5 +1,6 @@
 import Loader from '../components/Loader.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
@@ -71,11 +72,58 @@ function QuestionBank({ test, onChanged }) {
 const toLocal = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
 const when = (ms) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-function QuizForm({ initial, courses, onSave, onCancel }) {
+// Side panel for the quiz settings: slides in from the right on a computer and fills the screen on a phone. The list behind it never moves, Save and
+// Cancel stay in view, Esc / the close button / the phone's back gesture close it, and focus goes back to the button that opened it.
+function SidePanel({ title, dirty, onClose, footer, children }) {
+  const box = useRef(null);
+  const [on, setOn] = useState(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const opener = document.activeElement;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const raf = setTimeout(() => { setOn(true); const f = box.current && box.current.querySelector('input:not([type=hidden]), select, textarea'); if (f) f.focus({ preventScroll: true }); }, 30);
+    // the phone's back gesture closes the panel instead of leaving the page (the entry is added after a tick so a double mount in development adds one only)
+    let pushed = false;
+    const t = setTimeout(() => { window.history.pushState({ ...(window.history.state || {}), qp: 1 }, ''); pushed = true; }, 0);
+    const onPop = () => { pushed = false; closeRef.current(); };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      clearTimeout(raf); clearTimeout(t); window.removeEventListener('popstate', onPop);
+      document.body.style.overflow = prev;
+      if (pushed && window.history.state && window.history.state.qp) window.history.back();
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+    };
+  }, []);
+  const key = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(); return; }
+    if (e.key !== 'Tab' || !box.current) return;
+    const els = [...box.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])')].filter((x) => x.offsetParent !== null);
+    if (!els.length) return;
+    const a = els[0], z = els[els.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  };
+  return createPortal(
+    <>
+      <div className={`qp-ov ${on ? 'on' : ''}`} onClick={() => { if (!dirty) onClose(); }} aria-hidden="true" />
+      <aside ref={box} className={`qp ${on ? 'on' : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={key}>
+        <header className="qp-head"><h2>{title}</h2><button type="button" className="qp-x" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
+        <div className="qp-body">{children}</div>
+        <footer className="qp-foot">{footer}</footer>
+      </aside>
+    </>,
+    document.body,
+  );
+}
+
+function QuizForm({ initial, courses, onSave, onDirty }) {
   const [f, setF] = useState({ ...initial, closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled' });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  const first = useRef(JSON.stringify(f));
+  useEffect(() => { if (onDirty) onDirty(JSON.stringify(f) !== first.current); }, [f]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <form className="clay pad" style={{ display: 'grid', gap: 12 }} onSubmit={(e) => { e.preventDefault(); onSave({ ...f, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions }); }}>
+    <form id="quiz-form" className="qp-form" onSubmit={(e) => { e.preventDefault(); onSave({ ...f, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions }); }}>
       <div className="form-grid">
         {!initial.id && <label className="field"><span>Course (students enrolled in it can take the quiz)</span><div className="input-wrap"><select style={sel} value={f.courseId} onChange={(e) => set('courseId', e.target.value)} required><option value="">Choose…</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.title}</option>)}</select></div></label>}
         <label className="field"><span>Title</span><div className="input-wrap"><input value={f.title} onChange={(e) => set('title', e.target.value)} required /></div></label>
@@ -92,7 +140,6 @@ function QuizForm({ initial, courses, onSave, onCancel }) {
           <div className="input-wrap"><Icon name="clock" /><input type="datetime-local" value={f.closes} onChange={(e) => set('closes', e.target.value)} />{f.closes && <button type="button" className="btn btn-sm" style={{ margin: '4px 0' }} onClick={() => set('closes', '')}>No deadline</button>}</div>
           <small className={`hint ${f.closes && new Date(f.closes).getTime() <= Date.now() ? 'warn' : ''}`}>{f.closes && new Date(f.closes).getTime() <= Date.now() ? 'That moment has already passed, so students would not be able to open the quiz.' : 'After this date and time students can no longer open the quiz, and an attempt that is still running is submitted automatically. Leave empty for no deadline.'}</small></label>
       </div>
-      <div className="row gap end"><button type="button" className="btn btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm"><Icon name="save" /> Save quiz</button></div>
     </form>
   );
 }
@@ -104,6 +151,8 @@ export default function Quizzes() {
   const [tests, setTests] = useState(null);
   const [courses, setCourses] = useState([]);
   const [form, setForm] = useState(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(null);
   const load = useCallback(async () => {
     try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
@@ -111,15 +160,23 @@ export default function Quizzes() {
   useEffect(() => { load(); }, [load]);
 
   const save = async (f) => {
-    try { f.id ? await api.put(`/author/tests/${f.id}`, f) : await api.post('/author/tests', f); toast('Quiz saved', 'success'); setForm(null); load(); } catch (e) { toast(e.message, 'warn'); }
+    if (saving) return;
+    setSaving(true);
+    try { f.id ? await api.put(`/author/tests/${f.id}`, f) : await api.post('/author/tests', f); toast('Quiz saved', 'success'); setForm(null); load(); } catch (e) { toast(e.message, 'warn'); } finally { setSaving(false); }
   };
+  const openForm = (f) => { setDirty(false); setForm(f); };
   const blank = { title: '', courseId: '', minutes: '30', lockMinutes: '5', status: 'upcoming', windowLabel: '' };
 
   return (
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Faculty</span><h1 className="display">Quizzes &amp; Exams</h1><p className="muted">Create proctored quizzes for the students of your courses. Questions and options are shuffled per student; answers never leave the server.</p></div>
-        {canCreate && <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="clipboard" /> New quiz</button>}</header>
-      {form && <QuizForm initial={form} courses={courses} onSave={save} onCancel={() => setForm(null)} />}
+        {canCreate && <button className="btn btn-primary" onClick={() => openForm(blank)}><Icon name="clipboard" /> New quiz</button>}</header>
+      {form && (
+        <SidePanel key={form.id || 'new'} title={form.id ? `Edit settings · ${form.title}` : 'New quiz'} dirty={dirty} onClose={() => setForm(null)}
+          footer={<><button type="button" className="btn" onClick={() => setForm(null)}>Cancel</button><button type="submit" form="quiz-form" className="btn btn-primary" disabled={saving}><Icon name="save" /> {saving ? 'Saving…' : 'Save quiz'}</button></>}>
+          <QuizForm initial={form} courses={courses} onSave={save} onDirty={setDirty} />
+        </SidePanel>
+      )}
       {!tests ? <Loader inline label="Loading…" /> : (
         <div style={{ display: 'grid', gap: 16 }}>
           {tests.map((t) => (
@@ -129,7 +186,7 @@ export default function Quizzes() {
               <div className="tc-meta"><span><Icon name="clock" /> {fmt(t.durationSec)}</span><span><Icon name="target" /> {t.questionCount} questions</span><span><Icon name="lock" /> Submit after {fmt(t.minSubmitSec)}</span><span><Icon name="check" /> {t.submitted} submitted</span><span>{t.visibility === 'all' ? 'visible to all students' : 'enrolled students only'}</span><span><Icon name="sparkles" /> {t.shuffleQuestions ? 'questions shuffled' : 'fixed question order'}{t.shuffleOptions ? ' · options shuffled' : ''}</span></div>
               <div className="row gap">
                 <button className="btn btn-sm" onClick={() => setOpen(open === t.id ? null : t.id)}>{open === t.id ? 'Hide questions' : 'Manage questions'}</button>
-                <button className="btn btn-sm" onClick={() => setForm({ ...t, minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) })}>Edit settings</button>
+                <button className="btn btn-sm" onClick={() => openForm({ ...t, minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) })}>Edit settings</button>
                 {t.status !== 'live' && <button className="btn btn-sm btn-primary" disabled={!t.questionCount} onClick={() => save({ ...t, status: 'live', minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) })}>Make live</button>}
                 {t.status === 'live' && <button className="btn btn-sm" onClick={() => save({ ...t, status: 'completed', minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) })}>Close</button>}
               </div>

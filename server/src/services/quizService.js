@@ -56,7 +56,7 @@ async function create(user, raw) {
 }
 // course pages cache their structure (including a quiz's title and closing time), so they are refreshed when a quiz changes
 const bustCourses = async (id) => { const rows = await db.query('SELECT DISTINCT course_id AS c FROM topic_items WHERE test_id = ?', [id]); if (rows.length) await cache.del(...rows.map((r) => `catalog:${r.c}`)); };
-async function update(user, id, raw) { await assertOwn(user, id); await Test.update(id, clean(raw)); await bustCourses(id); return { ok: true }; }
+async function update(user, id, raw) { await assertOwn(user, id); await Test.update(id, clean(raw)); await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
 async function bank(user, id) { await assertOwn(user, id); return { questions: await Test.bankRows(id) }; }
 
 async function addQuestion(user, id, raw) {
