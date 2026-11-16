@@ -26,4 +26,5 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- "http://127.0.0.1:${PORT:-4000}/api/health" >/dev/null || exit 1
 # starts as root only to make the upload folder writable (a mounted disk is owned by root), then runs the app as the unprivileged "node" user
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["node", "server/src/cluster.js"]
+# Every start first brings the database up to date (db/migrate.js only adds what is missing, so it is safe to repeat). If that step fails the app still starts.
+CMD ["sh", "-c", "node server/db/migrate.js || echo 'migrate failed: starting anyway'; exec node server/src/cluster.js"]
