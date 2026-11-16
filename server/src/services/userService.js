@@ -8,6 +8,10 @@ const { bad, forbidden, notFound, conflict } = require('../utils/errors');
 
 const uiService = require('./uiService');
 const revocation = require('../config/revocation');
+const Setting = require('../models/Setting');
+
+// Global parameter: when on, an account that starts on the default password must replace it at first sign-in. It is read when the account is created, so it never changes accounts that already exist.
+const mustForce = async (tenantId) => !!(await Setting.all(tenantId)).force_password_change;
 
 // Who may create / edit whom. Admin: everyone. Principal: HODs, faculty, students. HOD: faculty and students of their own departments.
 const MANAGES = { admin: '*', principal: ['hod', 'faculty', 'student'], hod: ['faculty', 'student'] };
@@ -99,7 +103,7 @@ async function create(actor, raw) {
   if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict(`ID ${d.regId} already exists`, 'duplicate');
   const pw = raw.password ? String(raw.password) : DEFAULT_PASSWORD;
   if (pw.length < 8) throw bad('Password must be at least 8 characters', 'validation');
-  const id = await User.create(actor.tenantId, { ...d, passwordHash: await password.hash(pw), mustChange: !raw.password }); // the default password must be replaced at first sign-in
+  const id = await User.create(actor.tenantId, { ...d, passwordHash: await password.hash(pw), mustChange: !raw.password && (await mustForce(actor.tenantId)) }); // the default password must be replaced at first sign-in (when the global parameter is on)
   return { user: await User.byId(actor.tenantId, id), temporaryPassword: raw.password ? undefined : pw };
 }
 
@@ -141,7 +145,7 @@ async function remove(actor, id) {
 async function resetPassword(actor, id) {
   await loadManageable(actor, id);
   const pw = DEFAULT_PASSWORD;
-  await User.setPassword(actor.tenantId, id, await password.hash(pw), true);
+  await User.setPassword(actor.tenantId, id, await password.hash(pw), await mustForce(actor.tenantId));
   await revocation.revoke(id);
   return { temporaryPassword: pw };
 }
@@ -152,6 +156,7 @@ async function bulk(actor, rows) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 2000) throw bad('Send between 1 and 2000 rows', 'validation');
   const scope = await scopeOf(actor);
   const created = [], errors = [], seen = new Set();
+  const force = await mustForce(actor.tenantId);
   const defaultHash = await password.hash(DEFAULT_PASSWORD); // one hash for the whole sheet: every new account starts with the same password
   // hash with limited concurrency: scrypt runs on the libuv thread pool
   const queue = rows.map((raw, i) => ({ raw, i }));
@@ -165,7 +170,7 @@ async function bulk(actor, rows) {
         seen.add(d.regId);
         if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict('ID already exists', 'duplicate');
         const pw = DEFAULT_PASSWORD;
-        const nid = await User.create(actor.tenantId, { ...d, passwordHash: defaultHash, mustChange: true });
+        const nid = await User.create(actor.tenantId, { ...d, passwordHash: defaultHash, mustChange: force });
         created.push({ row: i + 2, regId: d.regId, name: d.name, temporaryPassword: pw });
       } catch (e) { errors.push({ row: i + 2, regId: String(raw.regId || '').toUpperCase(), message: e.message }); }
     }

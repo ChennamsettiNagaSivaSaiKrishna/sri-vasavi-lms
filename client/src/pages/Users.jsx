@@ -131,7 +131,7 @@ function BulkUpload({ onDone, canHigher }) {
   return (
     <details className="clay pad">
       <summary><Icon name="upload" /> <b>Bulk provisioning</b> — create many users from CSV / Excel</summary>
-      <p className="muted">Columns: <span className="mono">ID | Name | Roles | Departments | Year | Email | Phone</span>. Use commas for several roles and <span className="mono">|</span> between departments (e.g. <span className="mono">hod,faculty</span> and <span className="mono">CSE|IT</span>). Every new user gets a temporary password that must be replaced at first sign-in (after the upload you can download the list of passwords){canHigher ? '' : ' (an HOD can create students and faculty only)'}.</p>
+      <p className="muted">Columns: <span className="mono">ID | Name | Roles | Departments | Year | Email | Phone</span>. Use commas for several roles and <span className="mono">|</span> between departments (e.g. <span className="mono">hod,faculty</span> and <span className="mono">CSE|IT</span>). Every new user gets a temporary password (replaced at first sign-in when that is switched on in Global Parameters; after the upload you can download the list of passwords){canHigher ? '' : ' (an HOD can create students and faculty only)'}.</p>
       <div className="row gap">
         <button className="btn btn-sm" onClick={() => downloadText('users_template.csv', 'ID,Name,Roles,Departments,Year,Email,Phone\n22A81A0501,Example Student,student,CSE,3,example@svec.edu.in,9876543210\n', 'text/csv')}><Icon name="download" /> Template</button>
         <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => file.current.click()}><Icon name="upload" /> {busy ? 'Working…' : 'Choose file'}</button>

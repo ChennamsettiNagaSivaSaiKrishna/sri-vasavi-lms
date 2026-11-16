@@ -160,3 +160,29 @@ test('a new password may not be one that is written in the documentation or that
   }
   assert.equal((await call('POST', '/auth/change-password', { currentPassword: made.body.temporaryPassword, newPassword: 'Okay-Pass-91x' }, first)).status, 200);
 });
+
+test('global parameter: forcing a new password at first sign-in can be switched off for accounts created from then on', async () => {
+  const admin = (await login('ADMIN01')).token;
+  const stamp = String(Date.now()).slice(-6);
+  const cse = (await call('GET', '/meta/departments', null, admin)).body.departments.find((d) => d.code === 'CSE').id;
+  const cur = (await call('GET', '/admin/settings', null, admin)).body;
+  assert.equal(cur.settings.forcePasswordChange, true, 'on by default');
+  const put = (on) => call('PUT', '/admin/settings', { ...cur.settings, forcePasswordChange: on }, admin);
+  const make = async (tag) => { const r = await call('POST', '/users', { regId: `FPC${stamp}${tag}`, name: `Force ${tag}`, roles: ['student'], departmentIds: [cse], year: 2 }, admin); assert.equal(r.status, 201); return r.body; };
+  try {
+    const before = await make('A');                                   // created while the switch is on
+    assert.equal((await put(false)).status, 200);
+    assert.equal((await call('GET', '/admin/settings', null, admin)).body.settings.forcePasswordChange, false);
+    const during = await make('B');                                   // created while it is off
+    const b = await login(during.user.regId, during.temporaryPassword);
+    assert.equal(b.user.mustChangePassword, false);
+    assert.equal((await call('GET', '/courses', null, b.token)).status, 200, 'works straight away');
+    const a = await login(before.user.regId, before.temporaryPassword);
+    assert.equal(a.user.mustChangePassword, true, 'an account that already existed is not affected');
+    assert.equal((await call('GET', '/courses', null, a.token)).status, 403);
+    await put(true);                                                  // on again: new accounts are forced once more
+    const after = await make('C');
+    assert.equal((await login(after.user.regId, after.temporaryPassword)).user.mustChangePassword, true);
+    assert.equal((await call('PUT', '/admin/settings', { ...cur.settings, forcePasswordChange: 'yes' }, admin)).status, 200, 'anything but true counts as off');
+  } finally { await put(true); }
+});

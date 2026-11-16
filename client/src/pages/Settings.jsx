@@ -112,6 +112,13 @@ export default function Settings() {
             </label>
           );
         })}
+        <label className="field" style={{ gap: 6 }}>
+          <span>Force a new password at first sign-in: <b>{vals.forcePasswordChange ? 'On' : 'Off'}</b></span>
+          <span className="row gap" style={{ alignItems: 'center' }}>
+            <input type="checkbox" role="switch" checked={!!vals.forcePasswordChange} onChange={(e) => setVals((v) => ({ ...v, forcePasswordChange: e.target.checked }))} />
+            <small className="muted">When on, every account you create or reset from now on must replace the default password before it can do anything else. Accounts that already exist are not affected, whichever way this is set.</small>
+          </span>
+        </label>
         <div className="row gap end"><button className="btn btn-primary" disabled={busy}><Icon name="save" /> Save parameters</button></div>
       </form>
       <Holidays />
