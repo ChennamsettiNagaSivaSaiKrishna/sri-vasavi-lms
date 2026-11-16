@@ -248,6 +248,9 @@ CREATE TABLE IF NOT EXISTS tests (
   position       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   closes_at      DATETIME(3) NULL,                  -- UTC; after this moment students can no longer open or continue the quiz
   shuffle_questions TINYINT(1) NOT NULL DEFAULT 1,  -- each student gets the questions in their own order
+  target_department_id SMALLINT UNSIGNED NULL,                           -- visibility 'all' only: show the quiz to students of this department only (NULL = every department)
+  target_year       TINYINT UNSIGNED NULL,                                -- visibility 'all' only: show the quiz to students of this year of study only (NULL = every year)
+  allow_report      TINYINT(1) NOT NULL DEFAULT 0,                       -- 1: students can download their detailed report (answers, correct answers, explanations) after submitting
   created_by        INT UNSIGNED NULL,                                  -- the faculty member (or admin) who published the quiz; NULL on quizzes made before this was recorded
   visibility        ENUM('enrolled','all') NOT NULL DEFAULT 'enrolled', -- enrolled: only students enrolled in the course; all: every student of the college
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
@@ -261,6 +264,7 @@ CREATE TABLE IF NOT EXISTS questions (
   body        VARCHAR(1000) NOT NULL,
   options     JSON NOT NULL,
   answer_idx  TINYINT UNSIGNED NOT NULL,           -- never sent to the browser
+  explanation VARCHAR(1000) NULL,                  -- optional: why the answer is right; only in the student's report (when the faculty allows it), never during the exam
   UNIQUE KEY uq_q_pos (test_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

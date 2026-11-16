@@ -7,6 +7,7 @@ import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { api } from '../api/client.js';
+import ReportDownload from '../components/ReportDownload.jsx';
 import { fmt } from '../utils/format.js';
 import { downloadText } from '../utils/certificate.js';
 import { loadXLSX } from '../utils/xlsx.js';
@@ -47,6 +48,7 @@ export default function Tests() {
                 {t.status === 'upcoming' && user.activeRole === 'student' && <button className="btn" disabled><Icon name="clock" /> Not open yet</button>}
                 {closed && <span className="muted">The deadline has passed</span>}
                 {t.status === 'completed' && !closed && t.score != null && <span className="score">{t.score}/{t.of}</span>}
+                {t.allowReport && user.activeRole === 'student' && <ReportDownload kind="report" label="Report" small align="right" getData={() => api.get(`/tests/${t.id}/report`)} />}
               </div>
             </article>
             );

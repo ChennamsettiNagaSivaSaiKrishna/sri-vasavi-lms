@@ -167,6 +167,7 @@ async function updateItem(user, id, raw) {
   const item = await resolveItem(user, id);
   const data = await cleanItem(user, raw, item.kind);
   await Author.updateItem(item.id, data); await bust(item.courseId, [item.id, item.topicId]);
+  if (item.kind === 'video') await require('./progressService').releaseReached(user.tenantId, item, data.duration);
   return { ok: true };
 }
 async function deleteItem(user, id) {

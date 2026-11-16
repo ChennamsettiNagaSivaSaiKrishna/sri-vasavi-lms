@@ -6,6 +6,8 @@ import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
 import OutlineImport from './OutlineImport.jsx';
+import LengthCheck from './LengthCheck.jsx';
+import { probeLength, lengthIssue } from '../utils/mediaLength.js';
 
 // What a topic can hold. Everything added to one topic is shown together under it, so the student has one place to study that topic.
 const KIND = {
@@ -24,7 +26,15 @@ const parseDur = (v) => { const s = String(v).trim(); if (/^\d+:\d{1,2}$/.test(s
 function ItemForm({ kind, initial, onSave, onCancel, quizzes, courseId }) {
   const [f, setF] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [probe, setProbe] = useState(null); // null | 'busy' | { real }
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  const checkLength = async () => {
+    if (!f.src.trim()) return;
+    setProbe('busy');
+    const real = await probeLength(f.src.trim());
+    setProbe({ real });
+    if (real && !String(f.duration).trim()) set('duration', fmt(real)); // an empty duration is filled in with the real length
+  };
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
     try { await onSave({ kind, ...f, duration: kind === 'video' ? parseDur(f.duration) : undefined }); } finally { setBusy(false); }
@@ -49,9 +59,20 @@ function ItemForm({ kind, initial, onSave, onCancel, quizzes, courseId }) {
           <label className="field span2"><span>Title</span><div className="input-wrap"><input value={f.title} onChange={(e) => set('title', e.target.value)} required placeholder={kind === 'video' ? 'e.g. How the interpreter runs a script' : ''} /></div></label>
         )}
         {kind === 'video' && <>
-          <label className="field"><span>YouTube link (or https video file)</span><div className="input-wrap"><Icon name="video" /><input value={f.src} onChange={(e) => set('src', e.target.value)} placeholder="https://www.youtube.com/watch?v=…" required /></div></label>
+          <label className="field"><span>YouTube link (or https video file)</span><div className="input-wrap"><Icon name="video" /><input value={f.src} onChange={(e) => { set('src', e.target.value); setProbe(null); }} onBlur={() => { if (probe === null) checkLength(); }} placeholder="https://www.youtube.com/watch?v=…" required /></div></label>
           <label className="field"><span>Duration (mm:ss or seconds)</span><div className="input-wrap"><Icon name="clock" /><input value={f.duration} onChange={(e) => set('duration', e.target.value)} placeholder="12:30" required /></div>
             <small className="muted">Students must verifiably watch the global threshold (set by the admin) of this length.</small></label>
+          <div className="field span2" aria-live="polite">
+            <span className="row gap" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-sm" disabled={probe === 'busy' || !f.src.trim()} onClick={checkLength}><Icon name="clock" /> Check real length</button>
+              {probe === 'busy' && <small className="muted">Reading the video…</small>}
+              {probe && probe !== 'busy' && (probe.real
+                ? (() => { const issue = lengthIssue(parseDur(f.duration), probe.real); return issue
+                  ? <><small className="err">Real length is <b>{fmt(probe.real)}</b>, but the duration is {fmt(parseDur(f.duration) || 0)}. {issue === 'long' ? 'Students can never finish it: they would have to watch more than the video lasts.' : 'Students could stop before the end.'}</small><button type="button" className="btn btn-sm btn-primary" onClick={() => set('duration', fmt(probe.real))}>Use {fmt(probe.real)}</button></>
+                  : <small className="muted">Real length <b>{fmt(probe.real)}</b>: matches.</small>; })()
+                : <small className="muted">Could not read the length (offline, private or blocked video). Enter it from the video itself.</small>)}
+            </span>
+          </div>
         </>}
         {kind === 'material' && <label className="field"><span>Pages (optional)</span><div className="input-wrap"><input inputMode="numeric" value={f.pages ?? ''} onChange={(e) => set('pages', e.target.value.replace(/\D/g, ''))} /></div><small className="muted">Upload the PDF after saving.</small></label>}
         {(kind === 'note' || kind === 'assignment') && <label className="field span2"><span>{kind === 'note' ? 'Notes' : 'Assignment brief'}</span><textarea rows={6} value={f.body || ''} onChange={(e) => set('body', e.target.value)} required /></label>}
@@ -97,6 +118,8 @@ function CourseEditor({ id }) {
         </div>
         <p className="muted small">A published course appears in the catalogue of every student, of any department, who can then enrol in it. You see their progress under <b>My Students → Course scholars</b>. Unpublishing hides it from the catalogue but keeps the access of students already enrolled.</p>
       </section>
+
+      <LengthCheck units={data.units} onFixed={load} />
 
       <OutlineImport courseId={id} courseTitle={data.course.title} units={data.units} onDone={load} />
 

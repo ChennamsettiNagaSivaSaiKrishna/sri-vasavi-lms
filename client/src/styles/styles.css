@@ -472,7 +472,9 @@ input[type=range] { accent-color: var(--violet); width: 100%; }
 .tc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .tc-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.8rem; color: var(--ink-2); }
 .tc-meta span { display: inline-flex; gap: 5px; align-items: center; }
-.tc-cta { margin-top: 8px; }
+.tc-cta { margin-top: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.tc-cta .rb { margin-left: auto; }
+.tc-cta .score { line-height: 1; }
 .score { font-family: var(--display); font-weight: 700; font-size: 1.8rem; color: var(--green); }
 .faculty summary { cursor: pointer; display: flex; gap: 8px; align-items: center; list-style: none; }
 .faculty summary::-webkit-details-marker { display: none; }

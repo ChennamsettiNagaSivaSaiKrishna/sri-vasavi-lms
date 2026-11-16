@@ -69,6 +69,7 @@ router.put('/profile/anonymous', profile.anonymous);
 // --- tests & quizzes
 router.get('/tests', tests.list);
 router.get('/tests/:testId/attempt', tests.current);
+router.get('/tests/:testId/report', tests.report);
 router.post('/tests/:testId/attempts', tests.start);
 router.delete('/tests/:testId/attempt', tests.reset);
 router.put('/attempts/:attemptId', limits.autosave, tests.save);
@@ -113,6 +114,7 @@ router.get('/author/tests', quizMgr, quiz.list);
 router.post('/author/tests', studio, quiz.create);
 router.put('/author/tests/:testId', quizMgr, quiz.update);
 router.get('/author/tests/:testId/bank', quizMgr, quiz.bank);
+router.get('/author/tests/:testId/results', quizMgr, tests.results);
 router.post('/author/tests/:testId/questions', quizMgr, quiz.addQuestion);
 router.delete('/author/tests/:testId/questions/:qid', quizMgr, quiz.deleteQuestion);
 

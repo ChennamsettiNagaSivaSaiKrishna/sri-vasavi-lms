@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
+import ReportDownload from '../components/ReportDownload.jsx';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const statusOf = (s) => (s.flag ? 'flagged' : s.ans != null ? 'answered' : s.seen ? 'visited' : 'unvisited');
@@ -345,6 +346,7 @@ function Result({ test, result, onReset, back }) {
       <h1 className="display">{result.score}<small>/{result.total}</small></h1>
       <p className="muted">{test.title}</p>
       <div className="rev-stats"><div><b>{pct}%</b>Score</div><div><b>{fmt((result.submittedAt - result.startedAt) / 1000)}</b>Time taken</div><div><b className={result.violations ? 'r' : 'g'}>{result.violations}</b>Violations</div><div><b className="g">+{result.xp}</b>XP (1.5x)</div></div>
+      {test.allowReport ? <div className="row gap center"><ReportDownload kind="report" label="Download report" getData={() => api.get(`/tests/${test.id}/report`)} /></div> : null}
       <div className="row gap center"><Link className="btn btn-primary" to={back || '/tests'}>{back ? 'Back to the course' : 'Back to Tests'}</Link>{!import.meta.env.PROD && <button className="btn" id="retake" onClick={onReset}>Reset demo attempt</button>}</div>
     </section></div>
   );

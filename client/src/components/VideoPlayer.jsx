@@ -37,6 +37,7 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
   const [notes, setNotes] = useState([]);
   const [verifiedForNotes, setVerifiedForNotes] = useState(live.current.verified);
   const [failed, setFailed] = useState('');
+  const [short, setShort] = useState(null); // { need, real }: the video is shorter than the faculty's duration allows, so it cannot be completed
   const [ready, setReady] = useState(!yt);
   const media = () => (yt ? mediaRef.current : videoRef.current);
 
@@ -96,7 +97,11 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
     const onMeta = () => {
       // Faculty-entered duration drives the threshold; clamp to the real media length if it is shorter.
       L.dur = Math.min(topic.duration, video.duration || topic.duration);
-      L.threshold = Math.min(Math.ceil(topic.duration * THRESHOLD), Math.floor(L.dur * THRESHOLD * 10) / 10);
+      // The server decides completion from the faculty's duration, so the player shows that same figure. (It used to shrink it to the real length, so the bar
+      // said 100% while the server still refused to complete a video that is shorter than the duration the faculty entered.)
+      L.threshold = Math.ceil(topic.duration * THRESHOLD);
+      const real = Number(video.duration) || 0;
+      setShort(real > 0 && L.threshold > Math.ceil(real) ? { need: L.threshold, real: Math.round(real) } : null);
       durEl.current.textContent = fmt(L.dur); thEl.current.textContent = fmt(L.threshold);
       scrub.max = L.dur;
       const resumeAt = Math.min(topic.resume || L.verified, L.verified, Math.max(0, L.dur - 0.5));
@@ -202,6 +207,7 @@ export default function VideoPlayer({ topic, onComplete, onProgress }) {
             <button className="vp-btn vp-fs" aria-label="Fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : scrubRef.current.closest('.vp-main').querySelector('.vp-stage').requestFullscreen?.())}><Icon name="maximize" /></button>
           </div>
         </div>
+        {short && !completed && <div className="vp-short" role="alert"><Icon name="alert" /><span>This video is only <b>{fmt(short.real)}</b> long, but your faculty set its duration to <b>{fmt(topic.duration)}</b>, so <b>{fmt(short.need)}</b> would have to be watched. It cannot be marked complete until the faculty corrects the duration, so please tell them. Your watch time is saved and counts as soon as it is fixed.</span></div>}
         <div className="vp-meta">
           <span><Icon name="clock" /> Faculty duration <b>{fmt(topic.duration)}</b></span>
           <span><Icon name="target" /> Mandatory watch ({PCT}%) <b>{fmt(L.threshold)}</b></span>

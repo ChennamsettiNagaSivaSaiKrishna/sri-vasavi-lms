@@ -106,6 +106,7 @@ async function run(user, courseId, rawRows, apply) {
           const v = topic.video;
           await Author.updateItem(v.id, { title: v.title, src: video.src, duration: video.duration, pages: v.pages ?? null, body: v.body ?? null, testId: null });
           Object.assign(v, { src: video.src, duration: video.duration }); touched.push(v.id);
+          await require('./progressService').releaseReached(user.tenantId, { id: v.id, topicId: topic.id, courseId }, video.duration);
         } else {
           const id = rid('i');
           await Author.addItem({ id: topic.id, courseId }, id, { kind: 'video', title: row.topic, src: video.src, duration: video.duration, pages: null, body: null, testId: null });
@@ -116,6 +117,7 @@ async function run(user, courseId, rawRows, apply) {
         await cleanItem(user, { title: v.title, src: v.src, duration: dur }, 'video');
         await Author.updateItem(v.id, { title: v.title, src: v.src, duration: dur, pages: v.pages ?? null, body: v.body ?? null, testId: null });
         v.duration = dur; touched.push(v.id);
+        await require('./progressService').releaseReached(user.tenantId, { id: v.id, topicId: topic.id, courseId }, dur);
       }
       if (row.notes) {
         if (topic.note && topic.note.id) {

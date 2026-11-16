@@ -28,6 +28,22 @@ async function syncWatch(student, itemId, watched, position) {
   return { watched: Number(after.watched), resume: Number(after.resume), done: !!after.done, threshold, justCompleted, topicDone, courseComplete };
 }
 
+// A video finishes when the verified watch time reaches the mandatory share of the duration the FACULTY entered. When that duration was too long for the real
+// video (the video is shorter than entered), students watched all of it and still could not finish. When the faculty corrects the duration, everyone who has
+// already watched enough is completed at once (the topic, the course and the certificate follow), instead of having to replay the video.
+async function releaseReached(tenantId, item, duration) {
+  const db = require('../config/db');
+  const { mandatory } = await require('./courseService').thresholds(tenantId);
+  const need = Math.ceil(Number(duration) * mandatory);
+  if (!(need > 0)) return 0;
+  const rows = await db.query('SELECT student_id AS id FROM item_progress WHERE item_id = ? AND done = 0 AND watched_sec >= ?', [item.id, need]);
+  for (const r of rows) {
+    await db.query('UPDATE item_progress SET done = 1, updated_at = NOW(3) WHERE student_id = ? AND item_id = ? AND done = 0', [r.id, item.id]);
+    await afterItemDone({ id: r.id, tenantId }, item);
+  }
+  return rows.length;
+}
+
 // Study material, notes and assignments are confirmed by the student. Videos finish by watching, quizzes by submitting an attempt.
 async function completeItem(student, itemId) {
   const { item } = await assertItemAccessible(student, itemId);
@@ -56,4 +72,4 @@ async function onQuizSubmitted(student, testId) {
 // Resolves an item (or single-content topic) id for notes and the like; null when it does not exist.
 const resolveItem = (id) => Course.item(id);
 
-module.exports = { syncWatch, completeItem, completeMaterial: completeItem, onQuizSubmitted, resolveItem, topicInfo: resolveItem };
+module.exports = { releaseReached, syncWatch, completeItem, completeMaterial: completeItem, onQuizSubmitted, resolveItem, topicInfo: resolveItem };

@@ -258,3 +258,36 @@ body.exam-mode .topbar { display: none; }
 @media (max-width: 480px) { .qp-foot .btn { flex: 1; } }
 @media (prefers-reduced-motion: reduce) { .qp, .qp-ov { transition: none; } }
 .qp-form .switch { display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-height: 44px; line-height: 1.3; }
+
+/* Split download button (components/ReportDownload.jsx): the main part downloads in one tap, the arrow offers other formats */
+.rb { position: relative; display: inline-block; }
+.rb-split { display: inline-flex; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 14px rgba(var(--accent-dark-rgb, 75, 60, 196), 0.3); }
+.rb-split button { border: 0; background: linear-gradient(180deg, var(--accent-from), var(--accent-to)); color: #fff; font: inherit; font-weight: 800; font-size: 0.86rem; padding: 0 14px; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.rb-split button + button { border-left: 1px solid rgba(255, 255, 255, 0.35); padding: 0 12px; min-width: 44px; justify-content: center; }
+.rb-split.sm button { min-height: 36px; font-size: 0.78rem; padding: 0 11px; }
+.rb-split.sm button + button { min-width: 36px; padding: 0 8px; }
+.rb-split button:disabled { opacity: 0.75; cursor: progress; }
+.rb-menu { position: absolute; top: calc(100% + 6px); left: 0; min-width: 250px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.22); padding: 6px; z-index: 40; }
+.rb-menu.right { left: auto; right: 0; }
+.rb-menu button { display: flex; width: 100%; align-items: center; gap: 10px; text-align: left; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; font-size: 0.86rem; padding: 10px; border-radius: 10px; cursor: pointer; min-height: 46px; }
+.rb-menu button:hover, .rb-menu button:focus-visible { background: var(--bg-2, rgba(0, 0, 0, 0.06)); }
+.rb-menu small { display: block; color: var(--muted); font-weight: 500; font-size: 0.72rem; }
+
+/* On-screen preview of the per-question results sheet (pages/Reports.jsx): same colours as the Excel file, headings and key row stay put while scrolling */
+.rg { height: min(70vh, 520px); overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #1d1a24; font-size: 0.78rem; }
+.rg table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.rg th, .rg td { border-right: 1px solid #d9ded9; border-bottom: 1px solid #d9ded9; padding: 5px 8px; white-space: nowrap; text-align: center; background: #fff; }
+.rg thead th { position: sticky; top: 0; z-index: 3; background: #217346; color: #fff; font-weight: 800; height: 32px; }
+.rg tr.key td { position: sticky; top: 32px; z-index: 3; background: #fff2cc; font-weight: 900; border-bottom: 2px solid #d4a800; }
+.rg .f1 { position: sticky; left: 0; z-index: 2; background: #f3f6f3; font-weight: 700; text-align: left; min-width: 96px; }
+.rg .f2 { position: sticky; left: 96px; z-index: 2; background: #f3f6f3; font-weight: 700; text-align: left; min-width: 130px; box-shadow: 2px 0 0 #bfc8bf; }
+.rg thead th.f1, .rg thead th.f2, .rg tr.key td.f1, .rg tr.key td.f2 { z-index: 5; }
+.rg thead th.f1, .rg thead th.f2 { background: #217346; color: #fff; }
+.rg tr.key td.f1, .rg tr.key td.f2 { background: #fff2cc; }
+.rg .ok { background: #c6efce; color: #006100; font-weight: 800; } .rg .no { background: #ffc7ce; color: #9c0006; font-weight: 800; } .rg .na { background: #eee; color: #888; }
+.rg .sum { background: #ddebf7; font-weight: 800; } .rg .warn { background: #ffeb9c; color: #7a5b00; font-weight: 800; }
+
+/* Video player: shown when the video is shorter than the duration the faculty entered (it cannot be completed until the faculty corrects it) */
+.vp-short { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1e0; color: #7a3e00; border: 1px solid #f3c58a; font-size: 0.84rem; line-height: 1.4; }
+.vp-short .ic { flex: none; margin-top: 2px; }
+:root[data-theme='dark'] .vp-short { background: #3a2a14; color: #ffd9a8; border-color: #6a4a22; }
