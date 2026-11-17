@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Loader from '../components/Loader.jsx';
 import { api } from '../api/client.js';
+import { matches } from '../utils/search.js';
 import { useUI } from '../context/UIContext.jsx';
 import { BulkPill } from './UsersBulk.jsx';
 
@@ -18,8 +19,8 @@ export default function DeletedSubjects({ onRestored }) {
   const load = useCallback(() => api.get('/subjects/deleted').then((d) => setRows(d.subjects)).catch((e) => toast(e.message, 'warn')), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
-  const text = q.trim().toLowerCase();
-  const shown = (rows || []).filter((s) => !text || s.title.toLowerCase().includes(text) || s.code.toLowerCase().includes(text));
+  const text = q.trim();
+  const shown = (rows || []).filter((s) => matches(text, s.code, s.title, s.departmentCode, s.facultyName, s.deletedBy));
   const allShown = shown.length > 0 && shown.every((s) => picked.has(s.id));
   const one = (s) => ({ id: s.id, code: s.code, title: s.title });
   const toggle = (s) => setPicked((m) => { const n = new Map(m); if (n.has(s.id)) n.delete(s.id); else n.set(s.id, one(s)); return n; });
@@ -44,7 +45,7 @@ export default function DeletedSubjects({ onRestored }) {
           <b>Deleted subjects</b>
           <p className="muted small" style={{ margin: '2px 0 0' }}>Deleted subjects are hidden from students and staff, but nothing is lost: their content, quizzes, enrolments and progress are kept. Restore brings a subject back exactly as it was; Delete for good erases it.</p>
         </div>
-        <label className="field" style={{ maxWidth: 420 }}><span>Search by title or code</span><div className="input-wrap"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="CS2201" /></div></label>
+        <label className="field" style={{ maxWidth: 420 }}><span>Search</span><div className="input-wrap"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, code, department, faculty…" /></div></label>
         {!rows ? <Loader label="Loading…" /> : (
           <div className="tbl-wrap">
             <table className="tbl cards">

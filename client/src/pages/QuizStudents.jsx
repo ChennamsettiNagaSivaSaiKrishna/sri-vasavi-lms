@@ -88,7 +88,7 @@ export function StudentPicker({ value, onChange, courseId, departments }) {
         </div>
       )}
 
-      <label className="field"><span>Find students</span><div className="input-wrap"><Icon name="search" /><input value={f.q} onChange={(e) => set('q', e.target.value)} placeholder="Roll number or name" /></div></label>
+      <label className="field"><span>Find students</span><div className="input-wrap"><Icon name="search" /><input value={f.q} onChange={(e) => set('q', e.target.value)} placeholder="Name, roll number, department…" /></div></label>
       <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <Pick label="Department" value={f.deptId} onChange={(v) => set('deptId', v)}><option value="">All</option>{departments.map((d) => <option key={d.id} value={d.id}>{d.code}</option>)}</Pick>
         <Pick label="Year of study" value={f.year} onChange={(v) => set('year', v)}><option value="">All</option>{[1, 2, 3, 4].map((y) => <option key={y} value={y}>Year {y}</option>)}</Pick>
@@ -168,7 +168,7 @@ export function AttemptsPanel({ test, onClose }) {
       <div style={{ display: 'grid', gap: 12 }}>
         <p className="muted small" style={{ margin: 0 }}>Each student may take this quiz <b>{test.maxAttempts}</b> {test.maxAttempts === 1 ? 'time' : 'times'}; the best score counts. If something goes wrong for a student (a lost connection, a broken device), give them more attempts here, or take some away. Attempts a student has already used are never taken back. Change the limit for everyone in Edit settings.</p>
         {closed && <p className="hint warn" style={{ margin: 0 }}>This quiz is not live right now, so students cannot use extra attempts until it is live and before its last date.</p>}
-        <label className="field"><span>Find a student</span><div className="input-wrap"><Icon name="search" /><input value={q} onChange={(e) => { setPage(0); setQ(e.target.value); }} placeholder="Roll number or name" /></div></label>
+        <label className="field"><span>Find a student</span><div className="input-wrap"><Icon name="search" /><input value={q} onChange={(e) => { setPage(0); setQ(e.target.value); }} placeholder="Name, roll number, department…" /></div></label>
         <div className="seg" role="tablist" aria-label="Show" style={{ flexWrap: 'wrap' }}>
           {SHOW.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={show === k} className={show === k ? 'on' : ''} onClick={() => { setPage(0); setShow(k); }}>{label}</button>)}
         </div>

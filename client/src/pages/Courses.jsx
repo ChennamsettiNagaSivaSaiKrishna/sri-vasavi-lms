@@ -144,7 +144,7 @@ export default function Courses() {
           <section className="clay pad" style={{ display: 'grid', gap: 12 }}>
             <p className="muted small" style={{ margin: 0 }}>Every published course of the college is open to you, whichever department it belongs to. Enrol to add it to My courses.</p>
             <div className="filters-bar">
-              <label className="field"><span>Search</span><div className="input-wrap"><Icon name="user" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, code or faculty" /></div></label>
+              <label className="field"><span>Search</span><div className="input-wrap"><Icon name="user" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Title, code, faculty or department" /></div></label>
               <label className="field"><span>Department</span><div className="input-wrap"><select value={dept} onChange={(e) => { setDept(e.target.value); setPage(1); }}><option value="">All departments</option>{depts.map((d) => <option key={d} value={d}>{d}</option>)}</select></div></label>
             </div>
           </section>

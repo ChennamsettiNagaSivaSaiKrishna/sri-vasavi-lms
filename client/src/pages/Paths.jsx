@@ -2,6 +2,7 @@ import Loader from '../components/Loader.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api } from '../api/client.js';
+import { matches } from '../utils/search.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { ROLE_LABEL } from '../components/TopBar.jsx';
@@ -16,7 +17,7 @@ function PathForm({ initial, courses, onSave, onCancel }) {
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
   const toggle = (id) => set('courseIds', f.courseIds.includes(id) ? f.courseIds.filter((x) => x !== id) : [...f.courseIds, id]);
   const move = (i, d) => { const l = f.courseIds.slice(); const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; set('courseIds', l); };
-  const shown = courses.filter((c) => !q || `${c.title} ${c.code} ${c.department}`.toLowerCase().includes(q.toLowerCase()));
+  const shown = courses.filter((c) => matches(q, c.title, c.code, c.department, c.instructor));
   const submit = async (e) => { e.preventDefault(); setBusy(true); try { await onSave(f); } finally { setBusy(false); } };
   return (
     <form className="clay pad unfold" onSubmit={submit} style={{ display: 'grid', gap: 14 }}>

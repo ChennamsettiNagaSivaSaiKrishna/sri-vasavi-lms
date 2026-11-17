@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const User = require('../models/User');
+const search = require('../utils/search');
 const { bad, forbidden, notFound } = require('../utils/errors');
 
 // Faculty <-> student assignment (done by the HOD, usually from a spreadsheet) and the progress screens built on it:
@@ -94,8 +95,8 @@ async function assign(actor, rows) {
   return { created, existing: pairs.length - created, errors };
 }
 
-// Type-ahead for the "type the students" box: students of the actor's departments whose name, roll number or mobile starts with what was typed
-// (a name also matches on any later word, so "se" finds "Sneha Sen" and "Rohan Sethi"). Students already assigned to the chosen faculty member are flagged.
+// Type-ahead for the "type the students" box: students of the actor's departments with what was typed anywhere in their name, roll number, mobile, email or
+// department (every typed word must be found). Names that start with it come first. Students already assigned to the chosen faculty member are flagged.
 async function searchStudents(actor, q) {
   assertAssigner(actor);
   const text = String(q.q || '').trim().slice(0, 40);
@@ -106,15 +107,16 @@ async function searchStudents(actor, q) {
   const p = [actor.tenantId];
   let w = "s.tenant_id = ? AND s.active = 1 AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = s.id AND r.role = 'student')";
   if (scope) { w += ` AND EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = s.id AND ud.department_id IN (${ph(scope.length)}))`; p.push(...scope); }
-  w += " AND (s.name LIKE ? OR s.name LIKE ? OR s.reg_id LIKE ? OR pr.phone LIKE ?)";
-  p.push(`${esc}%`, `% ${esc}%`, `${esc}%`, `${esc}%`);
+  const m = search.matchAll(text, search.person('s')); // the typed words may be anywhere in the roll number, name, phone, email or department
+  w += ` AND ${m.sql}`;
+  p.push(...m.params);
   const fid = Number(q.facultyId) || 0;
   const rows = await db.query(
-    `SELECT s.id, s.reg_id AS regId, s.name, s.year, pr.phone, ${DEPTS} AS depts,
+    `SELECT s.id, s.reg_id AS regId, s.name, s.year, s.programme, s.batch, pr.phone, pr.email, ${DEPTS} AS depts,
             EXISTS (SELECT 1 FROM faculty_students fs WHERE fs.faculty_id = ? AND fs.student_id = s.id) AS assigned
        FROM students s JOIN student_profiles pr ON pr.student_id = s.id WHERE ${w}
       ORDER BY (s.name LIKE ?) DESC, s.name LIMIT 12`, [fid, ...p, `${esc}%`]);
-  return { students: rows.map((r) => ({ id: r.id, regId: r.regId, name: r.name, year: r.year, phone: r.phone === '0000000000' ? '' : r.phone, depts: split(r.depts), assigned: !!r.assigned })) };
+  return { students: rows.map((r) => ({ id: r.id, regId: r.regId, name: r.name, year: r.year, phone: r.phone === '0000000000' ? '' : r.phone, email: r.email || '', programme: r.programme, batch: r.batch, depts: split(r.depts), assigned: !!r.assigned })) };
 }
 
 async function unassign(actor, facultyId, studentId) {

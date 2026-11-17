@@ -87,7 +87,8 @@ test('assign students: type-ahead finds students by name, roll number or mobile 
   const hod = await tok('HOD001');
   const names = async (q) => (await call('GET', `/mentoring/search?q=${encodeURIComponent(q)}&facultyId=2`, null, hod)).body.students;
   const s = await names('s');
-  assert.ok(s.length >= 2 && s.every((x) => /(^|\s)s/i.test(x.name) || /^s/i.test(x.regId) || /^s/.test(x.phone || '')));
+  assert.ok(s.length >= 2);                                              // the letters may be anywhere (name, roll number, mobile, email, department)
+  assert.ok(s.some((x) => !/(^|\s)s/i.test(x.name)), 'not only names that start with it: a letter in the middle of a name or an ID counts too');
   assert.ok(s[0].name.toLowerCase().startsWith('s'), 'names that start with the letters come first');
   const sn = await names('sn');
   assert.deepEqual(sn.map((x) => x.name), ['Sneha Kulkarni']);

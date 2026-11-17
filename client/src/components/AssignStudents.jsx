@@ -3,6 +3,7 @@ import Icon from './Icon.jsx';
 import Pick from './Pick.jsx';
 import { api } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
+import MatchChips, { personFields } from './MatchChips.jsx';
 import { downloadText } from '../utils/certificate.js';
 import { loadXLSX } from '../utils/xlsx.js';
 
@@ -116,6 +117,7 @@ export default function AssignStudents() {
                       onMouseDown={(e) => { e.preventDefault(); add(h); }} onMouseEnter={() => setCursor(i)}>
                       <b>{h.name}</b><span className="mono">{h.regId}</span><span className="muted small">{h.depts.join(', ')}{h.year ? ` · Year ${h.year}` : ''}{h.phone ? ` · ${h.phone}` : ''}</span>
                       {h.assigned && <span className="chip chip-green">Already assigned</span>}
+                      <MatchChips q={term} fields={personFields(h)} />
                     </li>
                   ))}
                 </ul>

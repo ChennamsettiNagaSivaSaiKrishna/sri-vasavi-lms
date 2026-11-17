@@ -8,6 +8,7 @@
 const db = require('../config/db');
 const User = require('../models/User');
 const Test = require('../models/Test');
+const search = require('../utils/search');
 const { bad, forbidden } = require('../utils/errors');
 
 const MAX_PICK_PAGE = 100, MAX_IDS = 2000, MAX_AUDIENCE = 5000, MAX_GRANT_IDS = 500, MAX_EXTRA = 20, MAX_STEP = 10;
@@ -39,8 +40,7 @@ async function pick(user, q) {
   const year = q.year ? Number(q.year) : null;
   if (year) { w.push('s.year = ?'); p.push(year); }
   if (q.courseId) { w.push('EXISTS (SELECT 1 FROM enrollments e WHERE e.student_id = s.id AND e.course_id = ?)'); p.push(String(q.courseId)); }
-  const text = q.q ? String(q.q).trim().slice(0, 60) : '';
-  if (text) { w.push('(s.reg_id LIKE ? OR s.name LIKE ?)'); p.push(`${text}%`, `%${text}%`); }
+  search.add(w, p, q.q, search.person('s', { contact: false })); // faculty choosing students do not search by email or phone
   const W = w.join(' AND ');
   const total = Number((await db.one(`SELECT COUNT(*) AS n FROM students s WHERE ${W}`, p)).n);
   // "select everyone who matches": the ids of up to MAX_IDS matching students, so the browser can tick them all across pages
@@ -127,8 +127,7 @@ async function sheet(user, testId, q) {
   await quiz().assertOwn(user, testId);
   const t = await db.one("SELECT id, tenant_id AS tenantId, title, course_id AS courseId, visibility, target_department_id AS deptId, target_year AS year, max_attempts AS maxAttempts, IF(closes_at IS NOT NULL AND closes_at <= NOW(3), 'completed', status) AS status FROM tests WHERE id = ?", [testId]);
   const { w, p } = rosterWhere(t);
-  const text = q.q ? String(q.q).trim().slice(0, 60) : '';
-  if (text) { w.push('(s.reg_id LIKE ? OR s.name LIKE ?)'); p.push(`${text}%`, `%${text}%`); }
+  search.add(w, p, q.q, search.person('s', { contact: false }));
   const inner = `SELECT s.id, s.reg_id AS regId, s.name, s.year,
       (SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = ? AND x.student_id = s.id) AS used,
       (SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = ? AND x.student_id = s.id AND x.submitted_at IS NULL) AS open,

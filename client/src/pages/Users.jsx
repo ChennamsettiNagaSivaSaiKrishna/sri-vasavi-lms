@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { downloadText } from '../utils/certificate.js';
 import { loadXLSX } from '../utils/xlsx.js';
+import MatchChips, { personFields } from '../components/MatchChips.jsx';
 import { BulkPill, BulkUpdatePanel, BulkDeleteDialog } from './UsersBulk.jsx';
 import DeletedUsers from './DeletedUsers.jsx';
 
@@ -244,7 +245,7 @@ export default function Users() {
 
               <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
                 <div className="row gap">
-                  <label className="field grow" style={{ minWidth: 200 }}><span>Search roll number or name</span><div className="input-wrap"><Icon name="user" /><input value={q.q} onChange={(e) => setF('q', e.target.value)} placeholder="22A81A…" /></div></label>
+                  <label className="field grow" style={{ minWidth: 200 }}><span>Search</span><div className="input-wrap"><Icon name="search" /><input value={q.q} onChange={(e) => setF('q', e.target.value)} placeholder="Name, ID, email, phone, department…" /></div></label>
                   <button className="btn btn-sm" type="button" onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}>Filters{active ? ` (${active})` : ''} <Icon name="chevD" /></button>
                 </div>
                 {showFilters && (
@@ -276,12 +277,12 @@ export default function Users() {
                             {/* phones: the person as one line that opens to show the rest (on wider screens this cell is hidden and the columns show) */}
                             <td className="acc-head">
                               <button type="button" className="acc-btn" aria-expanded={open} onClick={() => toggleOpen(u.id)}>
-                                <span className="acc-who"><b>{u.name}</b><span className="small muted"><span className="mono">{u.regId}</span>{u.depts.length ? ` · ${u.depts.join(', ')}` : ''}{isStu && u.year ? ` · Year ${u.year}` : ''}</span></span>
+                                <span className="acc-who"><b>{u.name}</b><span className="small muted"><span className="mono">{u.regId}</span>{u.depts.length ? ` · ${u.depts.join(', ')}` : ''}{isStu && u.year ? ` · Year ${u.year}` : ''}</span><MatchChips q={q.q} fields={personFields(u, ROLE_LABEL)} /></span>
                                 <span className="acc-tags">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}{!u.active && <span className="chip chip-red">Inactive</span>}</span>
                                 <Icon name="chevD" />
                               </button>
                             </td>
-                            <td data-l="ID" className="mono acc-dup">{u.regId}</td><td data-l="Name" className="acc-dup"><b>{u.name}</b></td>
+                            <td data-l="ID" className="mono acc-dup">{u.regId}</td><td data-l="Name" className="acc-dup acc-name"><b>{u.name}</b><MatchChips q={q.q} fields={personFields(u, ROLE_LABEL)} /></td>
                             <td data-l="Roles" className="acc-dup"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
                             <td data-l="Depts" className="acc-more">{u.depts.join(', ')}</td>
                             {showFacultyCol && <td data-l="Assigned students" className="acc-more">{u.assigned}</td>}

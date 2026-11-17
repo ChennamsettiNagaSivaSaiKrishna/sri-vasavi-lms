@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const cache = require('../config/cache');
+const search = require('../utils/search');
 
 const Course = {
   // Enrolment rarely changes, so a positive answer is cached for a minute (it sits on every progress write). Negatives are never cached,
@@ -23,7 +24,7 @@ const Course = {
     const shared = await cache.wrap(`browse:${tenantId}:${gen}:${dept}:${q}:${page}:${limit}`, 30, async () => {
       const where = ['c.tenant_id = ?', 'c.published = 1', 'c.deleted_at IS NULL'], args = [tenantId];
       if (dept) { where.push('c.department = ?'); args.push(dept); }
-      if (q) { const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`; where.push('(c.title LIKE ? OR c.code LIKE ? OR c.instructor LIKE ?)'); args.push(like, like, like); }
+      search.add(where, args, q, search.subject('c')); // the words may be anywhere in the code, title, faculty or department
       const total = Number((await db.one(`SELECT COUNT(*) AS n FROM courses c WHERE ${where.join(' AND ')}`, args)).n);
       // page and limit are validated integers, so they go into the text (a bound LIMIT is refused by some MySQL 8 versions)
       const rows = await db.query(

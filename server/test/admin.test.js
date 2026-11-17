@@ -307,3 +307,47 @@ test('deleted subjects: hidden everywhere but kept; the Deleted subjects list; r
   assert.equal((await call('GET', '/subjects/deleted', null, admin)).body.subjects.some((s) => s.id === temp), false);
   assert.equal((await call('POST', '/subjects', { title: `Purge me ${stamp}`, code: `PG${stamp}`, departmentId: before.departmentId }, admin)).status, 201, 'the code is free again');
 });
+
+test('every search finds the typed words anywhere: roll number, name, email, phone, department, role (116 finds sai116, ok116ok and 116lkg)', async () => {
+  const admin = await login('ADMIN01'), fac = await login('FAC1001');
+  const cse = (await call('GET', '/meta/departments', null, admin.token)).body.departments.find((d) => d.code === 'CSE');
+  const n = stamp.slice(-3); // three digits that only these people have
+  const mk = async (regId, name, extra = {}) => { const r = await call('POST', '/users', { regId, name, roles: ['student'], departmentIds: [cse.id], year: 2, ...extra }, admin.token); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body.user; };
+  const a = await mk(`SAI${n}Z`, 'Search Alpha', { email: `alpha.${n}@example.com` });
+  const b = await mk(`OK${n}OK`, 'Search Beta');
+  const c = await mk(`${n}LKG`, 'Search Gamma', { phone: '9876501234' });
+  const mid = await mk(`MID${n}`, `Mohan ${n} Rao`);
+  const letters = stamp.split('').map((d) => String.fromCharCode(65 + Number(d))).join('');
+  const outsider = await mk(`NO${letters}`, 'Nobody Special'); // no digits in it
+  const ids = async (path, tok = admin.token) => (await call('GET', path, null, tok)).body;
+
+  // the people list: the digits sit at the start, in the middle and at the end of the roll numbers, and inside a name
+  let rows = (await ids(`/users?q=${n}&limit=100`)).rows.map((r) => r.regId);
+  for (const u of [a, b, c, mid]) assert.ok(rows.includes(u.regId), `${u.regId} is found by ${n}`);
+  assert.ok(!rows.includes(outsider.regId), 'and not somebody without those digits');
+  // email, phone, department and role are searched too; several words must all match
+  assert.ok((await ids(`/users?q=alpha.${n}%40example`)).rows.some((r) => r.id === a.id), 'by email');
+  assert.ok((await ids('/users?q=76501234')).rows.some((r) => r.id === c.id), 'by phone');
+  assert.ok((await ids(`/users?q=${encodeURIComponent(`search cse`)}&limit=100`)).rows.some((r) => r.id === b.id), 'by name and department together');
+  assert.ok(!(await ids(`/users?q=${encodeURIComponent(`search ece`)}&limit=100`)).rows.some((r) => r.id === b.id), 'every word must match');
+  assert.ok((await ids(`/users?q=${encodeURIComponent(`${n} student`)}&limit=100`)).rows.some((r) => r.id === a.id), 'by role');
+  assert.ok((await ids(`/users?q=${encodeURIComponent(`  GAMMA   search `)}`)).rows.some((r) => r.id === c.id), 'any order, any case, extra spaces');
+  // typed % and _ are ordinary characters
+  assert.equal((await ids('/users?q=%25')).total, 0, 'a % matches nothing but a %');
+  assert.equal((await ids('/users?q=_')).total, 0);
+
+  // the quiz student picker, the attempts sheet and the mentoring type-ahead
+  assert.ok((await ids(`/author/students?q=${n}&limit=100`, fac.token)).rows.some((r) => r.id === mid.id), 'the picker finds a number inside a name');
+  assert.ok((await ids(`/mentoring/search?q=${n}`, admin.token)).students.some((r) => r.id === b.id), 'the type-ahead finds a number inside a roll number');
+  // a faculty member choosing students cannot search by email or phone: that would let them work a number out digit by digit
+  assert.equal((await ids(`/author/students?q=alpha.${n}%40example`, fac.token)).total, 0, 'the picker does not search emails');
+  assert.equal((await ids('/author/students?q=76501234', fac.token)).total, 0, 'or phone numbers');
+  assert.ok((await ids(`/mentoring/search?q=alpha.${n}`, admin.token)).students.some((r) => r.id === a.id), 'the assigners (who see contact details anyway) can');
+  const test = await call('POST', '/author/tests', { courseId: (await ids('/author/courses', fac.token)).courses[0].id, title: `Search ${stamp}`, durationSec: 600, visibility: 'selected', studentIds: [a.id, b.id, c.id] }, fac.token);
+  assert.equal(test.status, 201);
+  assert.deepEqual((await ids(`/author/tests/${test.body.id}/attempts?q=${n}`, fac.token)).rows.map((r) => r.id).sort(), [a.id, b.id, c.id].sort(), 'the attempts sheet finds them anywhere in the roll number');
+
+  // the Deleted users tab searches the same way
+  assert.equal((await call('DELETE', `/users/${mid.id}`, null, admin.token)).status, 200);
+  assert.ok((await ids(`/users/deleted?q=${n}`)).rows.some((r) => r.id === mid.id), 'deleted people are found by what is in their name too');
+});

@@ -5,6 +5,7 @@ import Loader from '../components/Loader.jsx';
 import { ROLE_LABEL } from '../components/TopBar.jsx';
 import { api } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
+import MatchChips, { personFields } from '../components/MatchChips.jsx';
 import { BulkPill } from './UsersBulk.jsx';
 
 const PAGE = 25;
@@ -59,7 +60,7 @@ export default function DeletedUsers({ roles, isAdmin, onRestored }) {
           <p className="muted small" style={{ margin: '2px 0 0' }}>Deleted people cannot sign in and are hidden everywhere, but nothing about them is lost. Restore brings a person back exactly as they were{isAdmin ? '; Delete for good erases them' : ''}.</p>
         </div>
         <div className="row gap" style={{ flexWrap: 'wrap', alignItems: 'end' }}>
-          <label className="field grow" style={{ minWidth: 200 }}><span>Search roll number or name</span><div className="input-wrap"><Icon name="user" /><input value={q.q} onChange={(e) => set('q', e.target.value)} placeholder="22A81A…" /></div></label>
+          <label className="field grow" style={{ minWidth: 200 }}><span>Search</span><div className="input-wrap"><Icon name="search" /><input value={q.q} onChange={(e) => set('q', e.target.value)} placeholder="Name, ID, email, phone, department…" /></div></label>
           <Pick label="Role" value={q.role} onChange={(v) => set('role', v)}><option value="">All roles</option>{roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Pick>
         </div>
         {!data ? <Loader label="Loading…" /> : (
@@ -72,12 +73,12 @@ export default function DeletedUsers({ roles, isAdmin, onRestored }) {
                     <td data-l="Select" className="sel-col">{u.canManage ? <input type="checkbox" checked={picked.has(u.id)} onChange={() => toggle(u)} aria-label={`Select ${u.name}`} /> : null}</td>
                     <td className="acc-head">
                       <button type="button" className="acc-btn" aria-expanded={opened.has(u.id)} onClick={() => toggleOpen(u.id)}>
-                        <span className="acc-who"><b>{u.name}</b><span className="small muted"><span className="mono">{u.regId}</span>{u.depts.length ? ` · ${u.depts.join(', ')}` : ''}</span></span>
+                        <span className="acc-who"><b>{u.name}</b><span className="small muted"><span className="mono">{u.regId}</span>{u.depts.length ? ` · ${u.depts.join(', ')}` : ''}</span><MatchChips q={q.q} fields={personFields(u, ROLE_LABEL)} /></span>
                         <span className="acc-tags">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</span>
                         <Icon name="chevD" />
                       </button>
                     </td>
-                    <td data-l="ID" className="mono acc-dup">{u.regId}</td><td data-l="Name" className="acc-dup"><b>{u.name}</b></td>
+                    <td data-l="ID" className="mono acc-dup">{u.regId}</td><td data-l="Name" className="acc-dup acc-name"><b>{u.name}</b><MatchChips q={q.q} fields={personFields(u, ROLE_LABEL)} /></td>
                     <td data-l="Roles" className="acc-dup"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
                     <td data-l="Depts" className="acc-more">{u.depts.join(', ')}</td>
                     <td data-l="Deleted" className="acc-more">{when(u.deletedAt)}{u.deletedBy ? <small className="muted"> by {u.deletedBy}</small> : null}</td>

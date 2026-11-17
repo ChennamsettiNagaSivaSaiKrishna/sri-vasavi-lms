@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const search = require('../utils/search');
 
 const ph = (n) => Array(n).fill('?').join(',');
 const int = (v, d, max) => Math.max(0, Math.min(max, Number.isFinite(Number(v)) ? Math.floor(Number(v)) : d));
@@ -26,12 +27,12 @@ const User = {
     if (f.attMax != null) { where.push('s.attendance <= ?'); p.push(f.attMax); }
     if (f.marksMin != null) { where.push(`${MARKS} >= ?`); p.push(f.marksMin); }
     if (f.marksMax != null) { where.push(`${MARKS} <= ?`); p.push(f.marksMax); }
-    if (f.q) { where.push('(s.reg_id LIKE ? OR s.name LIKE ?)'); p.push(`${f.q}%`, `%${f.q}%`); }
+    search.add(where, p, f.q, search.person('s')); // the typed words may be anywhere in the ID, name, email, phone, department or role
     if (f.active != null) { where.push('s.active = ?'); p.push(f.active ? 1 : 0); }
     const W = where.join(' AND ');
     const limit = int(f.limit, 25, 200) || 25, offset = int(f.offset, 0, 1e7);
     const rows = await db.query(
-      `SELECT s.id, s.reg_id AS regId, s.name, s.role AS primaryRole, s.active, s.year, s.attendance, p.email, p.phone, ${MARKS} AS marks,
+      `SELECT s.id, s.reg_id AS regId, s.name, s.role AS primaryRole, s.active, s.year, s.attendance, s.programme, s.batch, p.email, p.phone, ${MARKS} AS marks,
               (SELECT GROUP_CONCAT(r.role ORDER BY r.role) FROM user_roles r WHERE r.user_id = s.id) AS roles,
               (SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id) AS depts,
               (SELECT COUNT(*) FROM faculty_students fs WHERE fs.faculty_id = s.id) AS assigned,
@@ -124,11 +125,11 @@ const User = {
     }
     if (f.onlyRoles) { where.push(`NOT EXISTS (SELECT 1 FROM user_roles ro WHERE ro.user_id = s.id AND ro.role NOT IN (${ph(f.onlyRoles.length)}))`); p.push(...f.onlyRoles); }
     if (f.role) { where.push('EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = s.id AND r.role = ?)'); p.push(f.role); }
-    if (f.q) { where.push('(s.reg_id LIKE ? OR s.name LIKE ?)'); p.push(`${f.q}%`, `%${f.q}%`); }
+    search.add(where, p, f.q, search.person('s')); // the typed words may be anywhere in the ID, name, email, phone, department or role
     const W = where.join(' AND ');
     const limit = int(f.limit, 25, 200) || 25, offset = int(f.offset, 0, 1e7);
     const rows = await db.query(
-      `SELECT s.id, s.reg_id AS regId, s.name, s.year, p.email, UNIX_TIMESTAMP(s.deleted_at) * 1000 AS deletedAt, b.name AS deletedBy,
+      `SELECT s.id, s.reg_id AS regId, s.name, s.year, s.programme, s.batch, p.email, p.phone, UNIX_TIMESTAMP(s.deleted_at) * 1000 AS deletedAt, b.name AS deletedBy,
               (SELECT GROUP_CONCAT(r.role ORDER BY r.role) FROM user_roles r WHERE r.user_id = s.id) AS roles,
               (SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id) AS depts
          FROM students s JOIN student_profiles p ON p.student_id = s.id LEFT JOIN students b ON b.id = s.deleted_by

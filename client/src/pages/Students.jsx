@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Pick from '../components/Pick.jsx';
 import { api } from '../api/client.js';
+import { matches } from '../utils/search.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { downloadText } from '../utils/certificate.js';
@@ -34,7 +35,7 @@ function MyStudents() {
     api.get(`/mentoring/students${admin ? `?facultyId=${facultyId}` : ''}`).then((d) => setRows(d.students)).catch((e) => { setRows([]); toast(e.message, 'warn'); });
   }, [facultyId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = useMemo(() => (rows || []).filter((s) => !q || `${s.regId} ${s.name}`.toLowerCase().includes(q.toLowerCase())), [rows, q]);
+  const shown = useMemo(() => (rows || []).filter((s) => matches(q, s.regId, s.name, s.depts, s.year ? `year ${s.year}` : '')), [rows, q]);
   const avg = rows?.length ? Math.round(rows.reduce((a, s) => a + s.progress, 0) / rows.length) : 0;
   const behind = (rows || []).filter((s) => s.courses && s.progress < 35).length;
 
@@ -53,7 +54,7 @@ function MyStudents() {
       </div>
       <section className="clay pad" style={{ display: 'grid', gap: 12 }}>
         <div className="row gap" style={{ flexWrap: 'wrap' }}>
-          <label className="field grow" style={{ minWidth: 200 }}><span>Search roll number or name</span><div className="input-wrap"><Icon name="user" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="22A81A…" /></div></label>
+          <label className="field grow" style={{ minWidth: 200 }}><span>Search</span><div className="input-wrap"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, roll number, department…" /></div></label>
           <button className="btn btn-sm" style={{ alignSelf: 'end' }} onClick={exportCsv} disabled={!shown.length}><Icon name="download" /> CSV</button>
         </div>
         <p className="muted small" style={{ margin: 0 }}>These are the students your HOD assigned to you. Progress counts every course the student is enrolled in. Open a row to see it course by course.</p>
@@ -110,7 +111,7 @@ function Scholars() {
     api.get(`/mentoring/courses/${courseId}/scholars`).then(setData).catch((e) => toast(e.message, 'warn'));
   }, [courseId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const shown = (data?.scholars || []).filter((s) => !q || `${s.regId} ${s.name}`.toLowerCase().includes(q.toLowerCase()));
+  const shown = (data?.scholars || []).filter((s) => matches(q, s.regId, s.name, s.depts, s.year ? `year ${s.year}` : ''));
   const exportCsv = () => downloadText(`scholars_${data.course.code}.csv`, `Roll,Name,Departments,Year,Topics done,Progress %,Quiz average %,Last activity\n${shown.map((s) => [s.regId, s.name, s.depts.join('|'), s.year ?? '', s.done, s.progress, s.quizAvg ?? '', s.last ? s.last.slice(0, 10) : ''].map(csvCell).join(',')).join('\n')}\n`, 'text/csv');
 
   if (courses && !courses.length) return <section className="clay pad"><p style={{ margin: 0 }}>No subject is assigned to you yet, so there are no scholars to show. Your HOD assigns subjects to faculty.</p></section>;
@@ -127,7 +128,7 @@ function Scholars() {
       )}
       <section className="clay pad" style={{ display: 'grid', gap: 12 }}>
         <div className="row gap" style={{ flexWrap: 'wrap' }}>
-          <label className="field grow" style={{ minWidth: 200 }}><span>Search roll number or name</span><div className="input-wrap"><Icon name="user" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="22A81A…" /></div></label>
+          <label className="field grow" style={{ minWidth: 200 }}><span>Search</span><div className="input-wrap"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, roll number, department…" /></div></label>
           <button className="btn btn-sm" style={{ alignSelf: 'end' }} onClick={exportCsv} disabled={!shown.length}><Icon name="download" /> CSV</button>
         </div>
         <div className="tbl-wrap">
