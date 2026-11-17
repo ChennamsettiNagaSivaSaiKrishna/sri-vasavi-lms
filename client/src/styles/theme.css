@@ -291,3 +291,57 @@ body.exam-mode .topbar { display: none; }
 .vp-short { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff1e0; color: #7a3e00; border: 1px solid #f3c58a; font-size: 0.84rem; line-height: 1.4; }
 .vp-short .ic { flex: none; margin-top: 2px; }
 :root[data-theme='dark'] .vp-short { background: #3a2a14; color: #ffd9a8; border-color: #6a4a22; }
+
+/* ---- Bulk actions (users and subjects): the floating pill, the update panel, the delete dialog ---- */
+.btn-danger { background: linear-gradient(180deg, #e5484d, #b3261e); color: #fff; box-shadow: 0 6px 14px rgba(179, 38, 30, 0.3); }
+.btn-danger:disabled { opacity: 0.5; box-shadow: none; }
+.sel-col { width: 38px; text-align: center; }
+.sel-col input, .bk-checks input, .bk-dlg input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+.tbl tr.picked td { background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.bk-pill { position: fixed; left: 50%; translate: -50% 0; bottom: 24px; z-index: 45; display: flex; align-items: center; gap: 8px; width: min(560px, calc(100vw - 24px)); padding: 7px 8px 7px 18px; border-radius: 999px;
+  background: #2b2438; color: #f6f1ff; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.4); animation: bk-up 0.22s ease; }
+@keyframes bk-up { from { opacity: 0; translate: -50% 14px; } }
+.bk-count { font-weight: 800; font-size: 0.86rem; white-space: nowrap; }
+.bk-b { border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: inherit; font: inherit; font-weight: 800; font-size: 0.8rem; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.bk-b:hover { background: rgba(255, 255, 255, 0.26); }
+.bk-b.danger { background: #e5484d; color: #fff; }
+@media (max-width: 760px) { .bk-pill { bottom: calc(92px + env(safe-area-inset-bottom)); } .bk-b { padding: 0 11px; } }
+.bk-b { white-space: nowrap; }
+/* on a phone the count gets its own line so three buttons always fit, the close button staying a small round one */
+@media (max-width: 480px) { .bk-pill { flex-wrap: wrap; border-radius: 24px; padding: 8px 10px; gap: 6px; } .bk-pill .bk-count { flex: 1 0 100%; } .bk-pill .grow { display: none; } .bk-pill .bk-b { flex: 1 1 auto; justify-content: center; } .bk-pill .bk-b[aria-label] { flex: 0 0 42px; padding: 0; } }
+@media (prefers-reduced-motion: reduce) { .bk-pill { animation: none; } }
+.bk-form { display: grid; gap: 10px; }
+.bk-field { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2, transparent); }
+.bk-field.on { border-color: var(--accent); background: var(--surface); }
+.bk-field .input-wrap select, .bk-field .input-wrap input { width: 100%; }
+.bk-checks { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.bk-checks label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.86rem; min-height: 32px; }
+.bk-list { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2, transparent); }
+.bk-row { padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 0.84rem; }
+.bk-row:last-child { border-bottom: 0; }
+.bk-row.line { padding: 6px 10px; }
+.bk-diff { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.78rem; margin-top: 2px; }
+.bk-diff em { font-style: normal; color: var(--muted); font-weight: 700; }
+.bk-diff s { color: var(--red, #c0392b); }
+.bk-skip summary { cursor: pointer; font-size: 0.84rem; font-weight: 600; }
+.bk-wrap { z-index: 93; }
+.bk-dlg { width: min(600px, 100%); max-height: min(92vh, 760px); }
+.bk-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.bk-tiles div { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2, transparent); font-size: 0.74rem; color: var(--muted); text-align: center; }
+.bk-tiles b { display: block; font-size: 1.15rem; color: var(--ink); }
+.bk-foot { position: sticky; bottom: -24px; margin: 4px -24px -24px; padding: 12px 24px 16px; background: var(--surface); border-top: 1px solid var(--line); z-index: 2; display: grid; gap: 10px; }
+.bk-foot .modal-actions { margin: 0; }
+@media (max-width: 480px) { .bk-foot { margin-inline: -16px; padding-inline: 16px; } .bk-foot .modal-actions .btn { flex: 1; } }
+/* in the phone card layout the tick box sits in the top-right corner of its card, without a caption */
+@media (max-width: 760px) {
+  .tbl.cards tr { position: relative; }
+  .tbl.cards td.sel-col { position: absolute; top: 8px; right: 10px; width: auto; padding: 0; }
+  .tbl.cards td.sel-col::before { content: none; }
+  .tbl.cards td.sel-col input { width: 24px; height: 24px; }
+}
+
+/* the Publish confirmation: what students will get, with a tick or a cross for each */
+.pub-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.pub-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.35; }
+.pub-list .ok { color: #2e9d5b; font-weight: 800; }
+.pub-list .no { color: #d62828; font-weight: 800; }

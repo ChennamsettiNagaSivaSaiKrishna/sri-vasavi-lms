@@ -35,7 +35,7 @@ async function review(user, testId) {
   if (testId) { w.push('a.test_id = ?'); p.push(String(testId)); }
   const rows = await db.query(
     `SELECT pc.id, pc.attempt_id AS attemptId, pc.n, pc.reason, DATE_FORMAT(pc.at, "%Y-%m-%d %H:%i:%s") AS at, s.reg_id AS roll, s.name, (SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id) AS dept, t.title AS quiz, a.violations
-       FROM proctor_captures pc JOIN test_attempts a ON a.id = pc.attempt_id JOIN tests t ON t.id = a.test_id JOIN courses c ON c.id = t.course_id JOIN students s ON s.id = a.student_id
+       FROM proctor_captures pc JOIN test_attempts a ON a.id = pc.attempt_id JOIN tests t ON t.id = a.test_id JOIN courses c ON c.id = t.course_id AND c.deleted_at IS NULL JOIN students s ON s.id = a.student_id
       WHERE ${w.join(' AND ')} ORDER BY pc.at DESC, pc.n LIMIT 600`, p,
   );
   const byAttempt = new Map();

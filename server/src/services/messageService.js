@@ -20,7 +20,7 @@ const MAGIC = [['%PDF-', 0, 'pdf'], ['PK', 0, 'zip'], ['\xd0\xcf\x11\xe0', 0, 'o
 async function facultyReach(u) {
   const [assigned, enrolled] = await Promise.all([
     db.query('SELECT student_id AS id FROM faculty_students WHERE faculty_id = ?', [u.id]),
-    db.query('SELECT e.course_id AS courseId, e.student_id AS id FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE c.owner_id = ? AND c.tenant_id = ?', [u.id, u.tenantId]),
+    db.query('SELECT e.course_id AS courseId, e.student_id AS id FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE c.owner_id = ? AND c.tenant_id = ? AND c.deleted_at IS NULL', [u.id, u.tenantId]),
   ]);
   const byCourse = new Map();
   for (const r of enrolled) { if (!byCourse.has(r.courseId)) byCourse.set(r.courseId, []); byCourse.get(r.courseId).push(r.id); }
@@ -74,7 +74,7 @@ async function send(user, raw) {
   }
   const regIds = [...new Set((Array.isArray(raw.regIds) ? raw.regIds : []).map((r) => String(r).trim().toUpperCase()).filter(Boolean))].slice(0, 100);
   for (const reg of regIds) {
-    const t = await db.one('SELECT s.id FROM students s WHERE s.tenant_id = ? AND s.reg_id = ?', [user.tenantId, reg]);
+    const t = await db.one('SELECT s.id FROM students s WHERE s.tenant_id = ? AND s.reg_id = ? AND s.deleted_at IS NULL', [user.tenantId, reg]);
     if (!t) throw bad(`Unknown ID: ${reg}`, 'validation');
     const [roles, tdeps] = await Promise.all([db.query('SELECT role FROM user_roles WHERE user_id = ?', [t.id]), User.departmentIds(t.id)]);
     if (!roles.some((r) => reach.includes(r.role))) throw forbidden(`You cannot message ${reg}`, 'role_not_allowed');

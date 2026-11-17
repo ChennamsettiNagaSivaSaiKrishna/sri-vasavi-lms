@@ -20,7 +20,7 @@ async function report(user, testId) {
             UNIX_TIMESTAMP(a.started_at) AS startedAt, UNIX_TIMESTAMP(a.submitted_at) AS submittedAt,
             (SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id) AS dept,
             (SELECT COUNT(*) FROM proctor_captures pc WHERE pc.attempt_id = a.id) AS captures
-       FROM test_attempts a JOIN students s ON s.id = a.student_id WHERE a.test_id = ? AND a.submitted_at IS NOT NULL ORDER BY s.reg_id LIMIT 3000`, [testId]);
+       FROM test_attempts a JOIN students s ON s.id = a.student_id WHERE a.test_id = ? AND a.counted = 1 AND a.submitted_at IS NOT NULL ORDER BY s.reg_id LIMIT 3000`, [testId]);
   const attempts = rows.map((r) => ({ ...r, paper: typeof r.paper === 'string' ? JSON.parse(r.paper) : r.paper, state: typeof r.state === 'string' ? JSON.parse(r.state) : r.state }));
 
   // each answer as the original option index per ORIGINAL question (the paper may be shuffled per student)

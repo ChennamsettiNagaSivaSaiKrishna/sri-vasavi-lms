@@ -11,7 +11,7 @@ const MAX_ROWS = 5000;
 const ph = (n) => Array(n).fill('?').join(',');
 const pct = (done, total) => (total ? Math.round((Number(done) / Number(total)) * 100) : 0);
 const DEPTS = '(SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id)';
-const MARKS = '(SELECT ROUND(AVG(100 * t.score / NULLIF(t.total, 0)), 1) FROM test_attempts t WHERE t.student_id = s.id AND t.submitted_at IS NOT NULL AND t.total > 0)';
+const MARKS = '(SELECT ROUND(AVG(100 * t.score / NULLIF(t.total, 0)), 1) FROM test_attempts t WHERE t.student_id = s.id AND t.submitted_at IS NOT NULL AND t.counted = 1 AND t.total > 0)';
 const split = (v) => (v ? String(v).split(',') : []);
 
 const assertAssigner = (actor) => { if (!ASSIGNERS.includes(actor.role)) throw forbidden('Your current role cannot assign students to faculty', 'role_not_allowed'); };
@@ -160,9 +160,9 @@ async function studentProgress(user, studentId) {
     `SELECT c.id, c.code, c.title, c.department, c.owner_id AS ownerId,
             (SELECT COUNT(*) FROM topics t WHERE t.course_id = c.id) AS total,
             (SELECT COUNT(*) FROM topic_progress tp WHERE tp.student_id = ? AND tp.course_id = c.id AND tp.done = 1) AS done,
-            (SELECT ROUND(AVG(100 * a.score / NULLIF(a.total, 0)), 1) FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.student_id = ? AND t.course_id = c.id AND a.submitted_at IS NOT NULL AND a.total > 0) AS quizAvg,
+            (SELECT ROUND(AVG(100 * a.score / NULLIF(a.total, 0)), 1) FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.student_id = ? AND t.course_id = c.id AND a.submitted_at IS NOT NULL AND a.counted = 1 AND a.total > 0) AS quizAvg,
             (SELECT MAX(tp.updated_at) FROM topic_progress tp WHERE tp.student_id = ? AND tp.course_id = c.id) AS last
-       FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? ORDER BY c.title`, [studentId, studentId, studentId, studentId]);
+       FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? AND c.deleted_at IS NULL ORDER BY c.title`, [studentId, studentId, studentId, studentId]);
   const visible = assigned ? rows : rows.filter((r) => r.ownerId === user.id);
   if (!assigned && !visible.length) throw forbidden('That student is neither assigned to you nor enrolled in one of your courses', 'not_yours');
   return {
@@ -174,13 +174,13 @@ async function studentProgress(user, studentId) {
 // Everyone enrolled in one of the faculty member's courses, with their progress in that course.
 async function scholars(user, courseId) {
   if (!isFacultyView(user)) throw forbidden('Your current role cannot open this screen', 'role_not_allowed');
-  const c = await db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title, published, (SELECT COUNT(*) FROM topics t WHERE t.course_id = courses.id) AS total FROM courses WHERE id = ?', [courseId]);
+  const c = await db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title, published, (SELECT COUNT(*) FROM topics t WHERE t.course_id = courses.id) AS total FROM courses WHERE id = ? AND deleted_at IS NULL', [courseId]);
   if (!c || c.tenantId !== user.tenantId) throw notFound('Course not found');
   if (user.role !== 'admin' && c.ownerId !== user.id) throw forbidden('This subject is not assigned to you', 'not_owner');
   const rows = await db.query(
     `SELECT s.id, s.reg_id AS regId, s.name, s.year, ${DEPTS} AS depts,
             (SELECT COUNT(*) FROM topic_progress tp WHERE tp.student_id = s.id AND tp.course_id = ? AND tp.done = 1) AS done,
-            (SELECT ROUND(AVG(100 * a.score / NULLIF(a.total, 0)), 1) FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.student_id = s.id AND t.course_id = ? AND a.submitted_at IS NOT NULL AND a.total > 0) AS quizAvg,
+            (SELECT ROUND(AVG(100 * a.score / NULLIF(a.total, 0)), 1) FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.student_id = s.id AND t.course_id = ? AND a.submitted_at IS NOT NULL AND a.counted = 1 AND a.total > 0) AS quizAvg,
             (SELECT MAX(tp.updated_at) FROM topic_progress tp WHERE tp.student_id = s.id AND tp.course_id = ?) AS last
        FROM enrollments e JOIN students s ON s.id = e.student_id WHERE e.course_id = ? ORDER BY s.reg_id LIMIT 5000`, [courseId, courseId, courseId, courseId]);
   const list = rows.map((r) => ({ id: r.id, regId: r.regId, name: r.name, year: r.year, depts: split(r.depts), done: Number(r.done), progress: pct(r.done, c.total), quizAvg: r.quizAvg == null ? null : Number(r.quizAvg), last: r.last ? new Date(r.last).toISOString() : null }));

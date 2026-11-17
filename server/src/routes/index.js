@@ -106,7 +106,14 @@ const subjectMgr = requireRole('admin', 'principal', 'hod');
 router.get('/subjects', subjectMgr, subjects.list);
 router.get('/subjects/faculty', subjectMgr, subjects.faculty);
 router.post('/subjects', subjectMgr, subjects.create);
+router.post('/subjects/bulk-update', subjectMgr, subjects.bulkUpdate);
+router.post('/subjects/impact', requireRole('admin'), subjects.impact);
+router.post('/subjects/bulk-delete', requireRole('admin'), subjects.bulkRemove);
+router.get('/subjects/deleted', requireRole('admin'), subjects.deleted);
+router.post('/subjects/bulk-restore', requireRole('admin'), subjects.bulkRestore);
+router.post('/subjects/bulk-purge', requireRole('admin'), subjects.bulkPurge);
 router.put('/subjects/:courseId', subjectMgr, subjects.update);
+router.delete('/subjects/:courseId', requireRole('admin'), subjects.remove);
 router.put('/subjects/:courseId/faculty', subjectMgr, subjects.assign);
 
 // --- quiz authoring
@@ -114,6 +121,13 @@ router.get('/author/tests', quizMgr, quiz.list);
 router.post('/author/tests', studio, quiz.create);
 router.put('/author/tests/:testId', quizMgr, quiz.update);
 router.get('/author/tests/:testId/bank', quizMgr, quiz.bank);
+router.post('/author/tests/:testId/publish', quizMgr, quiz.publish);
+router.post('/author/tests/:testId/unpublish', quizMgr, quiz.unpublish);
+router.get('/author/students', quizMgr, quiz.pickStudents);              // the picker for a quiz made for chosen students
+router.post('/author/students/resolve', quizMgr, quiz.resolveStudents); // roll numbers from an uploaded sheet -> students
+router.get('/author/tests/:testId/audience', quizMgr, quiz.audience);
+router.get('/author/tests/:testId/attempts', quizMgr, quiz.attemptsSheet);
+router.post('/author/tests/:testId/extra-attempts', quizMgr, quiz.grantAttempts);
 router.get('/author/tests/:testId/results', quizMgr, tests.results);
 router.post('/author/tests/:testId/questions', quizMgr, quiz.addQuestion);
 router.delete('/author/tests/:testId/questions/:qid', quizMgr, quiz.deleteQuestion);
@@ -215,11 +229,19 @@ router.post('/departments', users.createDepartment);
 router.put('/departments/:id', users.updateDepartment);
 router.delete('/departments/:id', users.deleteDepartment);
 router.get('/users', users.list);
+router.get('/users/deleted', users.deleted);
 router.post('/users', users.create);
 router.post('/users/bulk', users.bulk);
+router.post('/users/bulk-impact', users.bulkImpact);
+router.post('/users/bulk-delete', users.bulkDelete);
+router.post('/users/bulk-update', users.bulkUpdate);
+router.post('/users/bulk-restore', users.bulkRestore);
+router.post('/users/bulk-purge', requireRole('admin'), users.bulkPurge);
 router.put('/users/:id', users.update);
 router.patch('/users/:id/active', users.setActive);
 router.delete('/users/:id', users.remove);
+router.post('/users/:id/restore', users.restore);
+router.delete('/users/:id/purge', requireRole('admin'), users.purge);
 router.post('/users/:id/reset-password', users.resetPassword);
 router.get('/admin/settings', requireRole('admin'), users.getSettings);
 router.get('/admin/badges', requireRole('admin'), users.getBadges);

@@ -32,7 +32,7 @@ const balanced = (xml) => { const st = []; for (const m of xml.matchAll(/<(\/?)(
 
 test('faculty results model: letters per question, key row, and a row for students who did not attempt', () => {
   const m = resultsModel(results);
-  assert.equal(m.head.length, 2 + 3 + 7);
+  assert.equal(m.head.length, 2 + 3 + 8); // + the Attempts column
   assert.deepEqual(m.keyRow.slice(2, 5).map((c) => c.t), ['B', 'B', 'B']);
   const [a, b, c, d] = m.rows;
   assert.deepEqual(a.slice(2, 5).map((x) => [x.t, x.k]), [['B', 'ok'], ['A', 'no'], ['B', 'ok']]);
@@ -107,4 +107,20 @@ test('a question the student did not answer is grey and counted apart from wrong
   assert.match(String(x[2][0]), /1 correct, 1 wrong, 1 not answered/);
   const p = await buildStudentReport(report, 'pdf');
   assert.equal(strFromU8(p.bytes.slice(0, 5)), '%PDF-');
+});
+
+test('random questions per student: marked out of what each student was given, questions not given are shown as such', () => {
+  const sub = { ...results, quiz: { ...results.quiz, questionCount: 3, perStudent: 2 },
+    rows: [
+      { roll: '22A81A0501', name: 'Asha Reddy', status: 'submitted', answers: [1, null, 0], given: [true, false, true], score: 1, total: 2, answered: 2, skipped: 0, seconds: 600, violations: 0, ended: 'manual', attempts: 1, allowed: 1 },
+      { roll: '22A81A0504', name: 'Divya Sree', status: 'not_attempted', answers: [null, null, null], given: null, score: null, total: 2, answered: 0, skipped: 2, seconds: null, violations: 0, ended: null, attempts: 0, allowed: 1 },
+    ] };
+  const m = resultsModel(sub);
+  assert.equal(m.per, 2);
+  assert.equal(m.keyRow.find((c) => c.num).t, 2, 'the key row is out of what each student gets');
+  const [a, d] = m.rows;
+  assert.deepEqual(a.slice(2, 5).map((x) => [x.t, x.k]), [['B', 'ok'], ['·', 'na'], ['A', 'no']], 'the question that was not in the set shows a dot, not a wrong/unanswered cell');
+  assert.equal(a.find((c) => c.k === 'sum').t, '1/2');
+  assert.equal(a.find((c) => c.pct).t, 50);
+  assert.ok(d.slice(2, 5).every((x) => x.t === '–'), 'a student who did not attempt shows the usual dashes');
 });

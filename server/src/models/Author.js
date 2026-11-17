@@ -11,12 +11,12 @@ const Author = {
               (SELECT COUNT(*) FROM topics t WHERE t.course_id = c.id) AS topics,
               (SELECT COUNT(*) FROM topic_items ti WHERE ti.course_id = c.id) AS items,
               (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = c.id) AS students
-         FROM courses c WHERE c.tenant_id = ? ${ownerId ? 'AND c.owner_id = ?' : ''} ORDER BY c.position, c.title`, ownerId ? [tenantId, ownerId] : [tenantId],
+         FROM courses c WHERE c.tenant_id = ? AND c.deleted_at IS NULL ${ownerId ? 'AND c.owner_id = ?' : ''} ORDER BY c.position, c.title`, ownerId ? [tenantId, ownerId] : [tenantId],
     );
     return rows.map((r) => ({ ...r, published: !!r.published }));
   },
 
-  course: (courseId) => db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title, department, instructor, hue1, hue2, glyph, published FROM courses WHERE id = ?', [courseId]),
+  course: (courseId) => db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title, department, instructor, hue1, hue2, glyph, published FROM courses WHERE id = ? AND deleted_at IS NULL', [courseId]),
   unit: (unitId) => db.one('SELECT u.id, u.course_id AS courseId, u.position, u.title FROM units u WHERE u.id = ?', [unitId]),
   topic: (topicId) => db.one('SELECT t.id, t.course_id AS courseId, t.unit_id AS unitId, t.position, t.title FROM topics t WHERE t.id = ?', [topicId]),
   item: (id) => db.one('SELECT i.id, i.topic_id AS topicId, i.course_id AS courseId, i.position, i.kind, i.title, i.file_path AS filePath, i.file_name AS fileName, i.test_id AS testId FROM topic_items i WHERE i.id = ?', [id]),
@@ -102,7 +102,7 @@ const Author = {
     return true;
   }),
   // the faculty's own quizzes a topic can point at: same tenant, in a course they own (admin: any)
-  quizOwnedBy: (tenantId, testId, ownerId) => db.one(`SELECT t.id, t.title, t.course_id AS courseId FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND t.tenant_id = ?${ownerId ? ' AND c.owner_id = ?' : ''}`, ownerId ? [testId, tenantId, ownerId] : [testId, tenantId]),
+  quizOwnedBy: (tenantId, testId, ownerId) => db.one(`SELECT t.id, t.title, t.course_id AS courseId FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND t.tenant_id = ? AND c.deleted_at IS NULL${ownerId ? ' AND c.owner_id = ?' : ''}`, ownerId ? [testId, tenantId, ownerId] : [testId, tenantId]),
   deleteTopic: (topic) => db.tx(async (t) => {
     const itemIds = (await t.query('SELECT id FROM topic_items WHERE topic_id = ?', [topic.id])).map((x) => x.id);
     await t.query('DELETE FROM topic_progress WHERE topic_id = ?', [topic.id]);

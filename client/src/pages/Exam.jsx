@@ -336,18 +336,21 @@ function Run({ attempt, test, onFinished }) {
 }
 
 // ---- result -----------------------------------------------------------------------------------------------------------
-function Result({ test, result, onReset, back }) {
+function Result({ test, result, onReset, onRetake, back }) {
   useEffect(() => { document.body.classList.remove('exam-mode'); }, []);
+  const left = Math.max(0, Number(test.attemptsAllowed || 1) - Number(test.attemptsUsed || 0));
+  const canRetake = test.status === 'live' && left > 0 && !(Number(test.attemptsOpen) > 0); // attempts are left and the quiz is still open
   const pct = Math.round((result.score / result.total) * 100);
   const why = { manual: 'Submitted by you', time: 'Auto-submitted — time expired', violations: 'Auto-submitted — 3 proctoring violations' }[result.reason];
   return (
     <div className="page"><section className="clay pad result">
-      <span className="eyebrow">{why}</span>
+      <span className="eyebrow">{why}{Number(test.attemptsAllowed) > 1 ? ` · attempt ${result.attemptNo || 1} of ${test.attemptsAllowed}` : ''}</span>
       <h1 className="display">{result.score}<small>/{result.total}</small></h1>
       <p className="muted">{test.title}</p>
       <div className="rev-stats"><div><b>{pct}%</b>Score</div><div><b>{fmt((result.submittedAt - result.startedAt) / 1000)}</b>Time taken</div><div><b className={result.violations ? 'r' : 'g'}>{result.violations}</b>Violations</div><div><b className="g">+{result.xp}</b>XP (1.5x)</div></div>
+      {Number(test.attemptsAllowed) > 1 && <p className="muted small" style={{ margin: 0 }}>{canRetake ? `You have ${left} ${left === 1 ? 'attempt' : 'attempts'} left. Your best score counts.` : 'Your best score counts.'}</p>}
       {test.allowReport ? <div className="row gap center"><ReportDownload kind="report" label="Download report" getData={() => api.get(`/tests/${test.id}/report`)} /></div> : null}
-      <div className="row gap center"><Link className="btn btn-primary" to={back || '/tests'}>{back ? 'Back to the course' : 'Back to Tests'}</Link>{!import.meta.env.PROD && <button className="btn" id="retake" onClick={onReset}>Reset demo attempt</button>}</div>
+      <div className="row gap center">{canRetake && <button type="button" className="btn btn-primary" onClick={onRetake}><Icon name="redo" /> Take again ({left} left)</button>}<Link className={canRetake ? 'btn' : 'btn btn-primary'} to={back || '/tests'}>{back ? 'Back to the course' : 'Back to Tests'}</Link>{!import.meta.env.PROD && <button className="btn" id="retake" onClick={onReset}>Reset demo attempt</button>}</div>
     </section></div>
   );
 }
@@ -374,10 +377,15 @@ export default function Exam() {
     try { const { attempt } = await api.post(`/tests/${id}/attempts`, { camOk }); setBoot((b) => ({ ...b, attempt })); } catch (e) { toast(e.message, 'warn'); }
   };
   const onFinished = useCallback(async (r) => {
-    if (r) { setResult(r); return; }
-    const { attempt } = await api.get(`/tests/${id}/attempt`); // submitted elsewhere (e.g. another tab): show the stored result
-    setResult(attempt?.result || null);
+    if (r) setResult(r);
+    try {
+      const { attempt, test } = await api.get(`/tests/${id}/attempt`); // the stored result (submitted elsewhere, e.g. another tab) and the fresh count of attempts used
+      setBoot((b) => ({ ...b, test }));
+      if (!r) setResult(attempt?.result || null);
+    } catch { /* the result is already on screen */ }
   }, [id]);
+  // the next attempt: back to the check-in screen, and Begin starts a new paper
+  const retake = () => { setResult(null); setBoot((b) => ({ ...b, attempt: null })); };
   const reset = async () => { try { await api.del(`/tests/${id}/attempt`); } catch { /* ignore */ } navigate('/tests'); };
 
   const { loading, attempt, test, error } = boot;
@@ -385,7 +393,7 @@ export default function Exam() {
   if (error || !test || (test.status !== 'live' && !attempt)) {
     return <div className="page"><p>{error ? error.message : 'This test is not open.'}</p><Link className="btn" to={back || '/tests'}>{back ? 'Back to the course' : 'Back to tests'}</Link></div>;
   }
-  if (result) return <Result test={test} result={result} onReset={reset} back={back} />;
+  if (result) return <Result test={test} result={result} onReset={reset} onRetake={retake} back={back} />;
   if (!attempt) return <Preflight test={test} questionCount={test.questionCount} onBegin={begin} />;
   return <Run attempt={attempt} test={test} onFinished={onFinished} />;
 }

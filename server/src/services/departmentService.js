@@ -18,7 +18,7 @@ async function listDepartments(actor) {
   const rows = await db.query(
     `SELECT d.id, d.code, d.name,
             (SELECT COUNT(*) FROM user_departments ud WHERE ud.department_id = d.id) AS people,
-            (SELECT COUNT(*) FROM courses c WHERE c.department_id = d.id) AS subjects
+            (SELECT COUNT(*) FROM courses c WHERE c.department_id = d.id AND c.deleted_at IS NULL) AS subjects
        FROM departments d WHERE d.tenant_id = ? ORDER BY d.code`, [actor.tenantId]);
   return { departments: rows.map((r) => ({ ...r, people: Number(r.people), subjects: Number(r.subjects) })) };
 }

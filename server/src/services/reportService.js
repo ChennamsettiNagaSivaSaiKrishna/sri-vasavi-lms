@@ -18,9 +18,9 @@ const DEPTS = '(SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_department
 // A faculty member reports on students enrolled in their courses and students assigned to them; admin on everyone.
 // Returns the WHERE fragment (people table aliased s) and its parameters, in order.
 function peopleScope(user, q) {
-  const w = ['s.tenant_id = ?'], p = [user.tenantId];
+  const w = ['s.tenant_id = ?', 's.deleted_at IS NULL'], p = [user.tenantId];
   if (ownerOf(user)) {
-    w.push('(s.id IN (SELECT e.student_id FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE c.owner_id = ?) OR s.id IN (SELECT fs.student_id FROM faculty_students fs WHERE fs.faculty_id = ?))');
+    w.push('(s.id IN (SELECT e.student_id FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE c.owner_id = ? AND c.deleted_at IS NULL) OR s.id IN (SELECT fs.student_id FROM faculty_students fs WHERE fs.faculty_id = ?))');
     p.push(user.id, user.id);
   }
   if (q.deptId) { w.push('EXISTS (SELECT 1 FROM user_departments udf WHERE udf.user_id = s.id AND udf.department_id = ?)'); p.push(Number(q.deptId) || 0); }
@@ -28,14 +28,14 @@ function peopleScope(user, q) {
 }
 
 async function quizResults(user, q) {
-  const p = [user.tenantId], w = ['a.submitted_at IS NOT NULL', 't.tenant_id = ?'];
+  const p = [user.tenantId], w = ['a.submitted_at IS NOT NULL', 'a.counted = 1', 't.tenant_id = ?'];
   if (ownerOf(user)) { w.push('c.owner_id = ?'); p.push(user.id); }
   if (q.testId) { w.push('a.test_id = ?'); p.push(String(q.testId)); }
   if (q.deptId) { w.push('EXISTS (SELECT 1 FROM user_departments udf WHERE udf.user_id = s.id AND udf.department_id = ?)'); p.push(Number(q.deptId) || 0); }
   const rows = await db.query(
     `SELECT s.reg_id AS roll, s.name, ${DEPTS} AS dept, t.title AS quiz, a.score, a.total, ROUND(100 * a.score / NULLIF(a.total, 0), 1) AS percent, a.violations, a.reason,
             DATE_FORMAT(a.submitted_at, "%Y-%m-%d %H:%i") AS submitted
-       FROM test_attempts a JOIN tests t ON t.id = a.test_id JOIN courses c ON c.id = t.course_id JOIN students s ON s.id = a.student_id
+       FROM test_attempts a JOIN tests t ON t.id = a.test_id JOIN courses c ON c.id = t.course_id AND c.deleted_at IS NULL JOIN students s ON s.id = a.student_id
       WHERE ${w.join(' AND ')} ORDER BY t.title, s.reg_id LIMIT 5000`, p,
   );
   return { title: 'Quiz results', columns: ['Roll', 'Name', 'Department', 'Quiz', 'Score', 'Out of', '%', 'Violations', 'Submitted by', 'Submitted at'],

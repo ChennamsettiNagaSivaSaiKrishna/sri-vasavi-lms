@@ -29,7 +29,7 @@ async function loadCourses(pathIds) {
   if (!pathIds.length) return new Map();
   const rows = await db.query(
     `SELECT pc.path_id AS pathId, c.id, c.code, c.title, c.department, c.published
-       FROM learning_path_courses pc JOIN courses c ON c.id = pc.course_id WHERE pc.path_id IN (${ph(pathIds.length)}) ORDER BY pc.position`, pathIds);
+       FROM learning_path_courses pc JOIN courses c ON c.id = pc.course_id WHERE pc.path_id IN (${ph(pathIds.length)}) AND c.deleted_at IS NULL ORDER BY pc.position`, pathIds);
   const m = new Map();
   for (const r of rows) { if (!m.has(r.pathId)) m.set(r.pathId, []); m.get(r.pathId).push({ id: r.id, code: r.code, title: r.title, department: r.department, published: !!r.published }); }
   return m;
@@ -147,7 +147,7 @@ async function issuePath(user, pathId) {
 }
 
 async function certificate(user, id) {
-  const rows = await db.query('SELECT c.id FROM learning_path_courses pc JOIN courses c ON c.id = pc.course_id WHERE pc.path_id = ?', [id]);
+  const rows = await db.query('SELECT c.id FROM learning_path_courses pc JOIN courses c ON c.id = pc.course_id WHERE pc.path_id = ? AND c.deleted_at IS NULL', [id]);
   if (!rows.length) throw notFound('Learning path not found');
   const mine = new Set(await Course.enrolledIds(user.id));
   for (const r of rows) {

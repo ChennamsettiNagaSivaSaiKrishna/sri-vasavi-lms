@@ -12,6 +12,8 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { downloadText } from '../utils/certificate.js';
 import { loadXLSX } from '../utils/xlsx.js';
+import { BulkPill, BulkUpdatePanel, BulkDeleteDialog } from './UsersBulk.jsx';
+import DeletedUsers from './DeletedUsers.jsx';
 
 const PAGE = 25;
 const blank = { regId: '', name: '', roles: ['student'], email: '', phone: '', year: '', departmentIds: [] };
@@ -161,6 +163,8 @@ export default function Users() {
   const [loading, setLoading] = useState(true);
   const [editor, setEditor] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [picked, setPicked] = useState(() => new Map()); // id -> person, kept across pages and filters
+  const [bulkMode, setBulkMode] = useState(null);         // 'update' | 'delete'
 
   const loadMeta = useCallback(() => api.get('/meta/departments').then(setMeta).catch((e) => toast(e.message, 'warn')), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadMeta(); }, [loadMeta]);
@@ -189,6 +193,13 @@ export default function Users() {
   const showStudentCols = !q.role || q.role === 'student';
   const showFacultyCol = q.role === 'faculty';
 
+  // ---- selecting many people (the floating pill appears once somebody is ticked)
+  const pickable = data.rows.filter((u) => u.canManage);
+  const allOnPage = pickable.length > 0 && pickable.every((u) => picked.has(u.id));
+  const togglePick = (u) => setPicked((m) => { const n = new Map(m); if (n.has(u.id)) n.delete(u.id); else n.set(u.id, { id: u.id, regId: u.regId, name: u.name, roles: u.roles }); return n; });
+  const togglePage = () => setPicked((m) => { const n = new Map(m); if (allOnPage) pickable.forEach((u) => n.delete(u.id)); else pickable.forEach((u) => n.set(u.id, { id: u.id, regId: u.regId, name: u.name, roles: u.roles })); return n; });
+  const people = [...picked.values()];
+
   const edit = (u) => {
     setEditor({
       id: u.id, regId: u.regId, name: u.name, roles: u.roles, email: u.email, phone: u.phone === '0000000000' ? '' : u.phone, year: u.year ?? '',
@@ -204,8 +215,8 @@ export default function Users() {
   });
   const remove = (u) => modal({
     title: `Delete ${u.name}?`, tone: 'warn',
-    body: <><p><b>{u.name}</b> ({u.regId}) will be removed for good, together with their progress, quiz attempts, certificates and the messages they sent. Subjects they taught become unassigned.</p><p className="muted small">This cannot be undone. To stop someone signing in but keep their records, use Deactivate instead.</p></>,
-    actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Delete permanently', cls: 'btn-primary', onClick: async (c) => { c(); try { await api.del(`/users/${u.id}`); toast('User deleted', 'success'); if (data.rows.length === 1 && page > 0) setPage((p) => p - 1); else load(); } catch (e) { toast(e.message, 'warn'); } } }],
+    body: <><p><b>{u.name}</b> ({u.regId}) is signed out and hidden everywhere. Subjects they taught become unassigned.</p><p className="muted small">Nothing is erased: you can bring them back from the Deleted users tab.</p></>,
+    actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Delete', cls: 'btn-primary', onClick: async (c) => { c(); try { await api.del(`/users/${u.id}`); toast('User moved to Deleted users', 'success'); if (data.rows.length === 1 && page > 0) setPage((p) => p - 1); else load(); } catch (e) { toast(e.message, 'warn'); } } }],
   });
 
   return (
@@ -218,10 +229,12 @@ export default function Users() {
         <button role="tab" aria-selected={view === 'people'} className={view === 'people' ? 'on' : ''} onClick={() => setView('people')}>People</button>
         <button role="tab" aria-selected={view === 'org'} className={view === 'org' ? 'on' : ''} onClick={() => setView('org')}>Departments</button>
         {canAssign && <button role="tab" aria-selected={view === 'assign'} className={view === 'assign' ? 'on' : ''} onClick={() => setView('assign')}>Assign students to faculty</button>}
+        {canManage && <button role="tab" aria-selected={view === 'deleted'} className={view === 'deleted' ? 'on' : ''} onClick={() => setView('deleted')}>Deleted users</button>}
       </div>
 
       {view === 'org' ? <OrgManager key="org" meta={meta} reload={loadMeta} />
         : view === 'assign' && canAssign ? <AssignStudents key="assign" />
+          : view === 'deleted' && canManage ? <DeletedUsers key="deleted" roles={user.activeRole === 'hod' ? meta.manageable : meta.roles} isAdmin={user.activeRole === 'admin'} onRestored={load} />
           : (
             <div className="pane-in" key="people" style={{ '--dx': '-22px' }}>
               {editor && <Editor key={editor.id || 'new'} meta={meta} deptOptions={deptOptions} initial={editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); load(); }} />}
@@ -250,12 +263,13 @@ export default function Users() {
                 )}
                 <div className="tbl-wrap">
                   <table className="tbl cards">
-                    <thead><tr><th>ID</th><th>Name</th><th>Roles</th><th>Depts</th>{showFacultyCol && <th>Assigned students</th>}{showStudentCols && <><th>Courses</th><th>Year</th><th>Att %</th><th>Marks %</th></>}<th>Status</th>{canManage && <th />}</tr></thead>
+                    <thead><tr>{canManage && <th className="sel-col"><input type="checkbox" checked={allOnPage} disabled={!pickable.length} onChange={togglePage} aria-label="Select everyone on this page" /></th>}<th>ID</th><th>Name</th><th>Roles</th><th>Depts</th>{showFacultyCol && <th>Assigned students</th>}{showStudentCols && <><th>Courses</th><th>Year</th><th>Att %</th><th>Marks %</th></>}<th>Status</th>{canManage && <th />}</tr></thead>
                     <tbody>
                       {data.rows.map((u) => {
                         const isStu = u.roles.includes('student');
                         return (
-                          <tr key={u.id} className={u.active ? '' : 'off'}>
+                          <tr key={u.id} className={`${u.active ? '' : 'off'} ${picked.has(u.id) ? 'picked' : ''}`}>
+                            {canManage && <td data-l="Select" className="sel-col">{u.canManage ? <input type="checkbox" checked={picked.has(u.id)} onChange={() => togglePick(u)} aria-label={`Select ${u.name}`} /> : null}</td>}
                             <td data-l="ID" className="mono">{u.regId}</td><td data-l="Name"><b>{u.name}</b></td>
                             <td data-l="Roles"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
                             <td data-l="Depts">{u.depts.join(', ')}</td>
@@ -271,7 +285,7 @@ export default function Users() {
                           </tr>
                         );
                       })}
-                      {!data.rows.length && !loading && <tr><td colSpan={10} className="muted">No users match these filters.</td></tr>}
+                      {!data.rows.length && !loading && <tr><td colSpan={11} className="muted">No users match these filters.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -283,6 +297,10 @@ export default function Users() {
               </section>
             </div>
           )}
+
+      {view === 'people' && picked.size > 0 && <BulkPill count={picked.size} noun={picked.size === 1 ? 'person selected' : 'people selected'} onUpdate={() => setBulkMode('update')} onDelete={() => setBulkMode('delete')} onClear={() => setPicked(new Map())} />}
+      {bulkMode === 'update' && <BulkUpdatePanel people={people} deptOptions={deptOptions} roleOptions={meta.manageable} onClose={() => setBulkMode(null)} onDone={() => { setPicked(new Map()); load(); }} />}
+      {bulkMode === 'delete' && <BulkDeleteDialog people={people} onClose={() => setBulkMode(null)} onDone={(r) => { setPicked((m) => { const n = new Map(m); r.results.filter((x) => x.status === 'deleted').forEach((x) => n.delete(x.id)); return n; }); load(); }} />}
     </div>
   );
 }

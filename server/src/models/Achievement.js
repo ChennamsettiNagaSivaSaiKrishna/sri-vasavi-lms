@@ -39,7 +39,7 @@ const Achievement = {
   board: (tenantId, deptId, limit = 8) => cache.wrap(`board:${tenantId}:${deptId}`, 30, () => db.query(
     `SELECT x.student_id AS id, s.name, x.xp, p.anonymous AS anon
        FROM student_xp x JOIN students s ON s.id = x.student_id JOIN student_profiles p ON p.student_id = x.student_id
-      WHERE x.tenant_id = ? AND x.department_id = ? ORDER BY x.xp DESC LIMIT ${Number(limit) | 0}`, [tenantId, deptId],
+      WHERE x.tenant_id = ? AND x.department_id = ? AND s.deleted_at IS NULL ORDER BY x.xp DESC LIMIT ${Number(limit) | 0}`, [tenantId, deptId],
   )),
   rankOf: async (tenantId, deptId, xp) => Number((await db.one('SELECT COUNT(*) + 1 AS r FROM student_xp WHERE tenant_id = ? AND department_id = ? AND xp > ?', [tenantId, deptId, xp])).r),
   invalidateBoard: (tenantId, deptId) => cache.del(`board:${tenantId}:${deptId}`),

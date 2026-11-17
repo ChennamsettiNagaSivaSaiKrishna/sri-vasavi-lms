@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS students (
   batch          VARCHAR(40)  NOT NULL,
   attendance     DECIMAL(5,2) NULL DEFAULT NULL,   -- students only; NULL until their first college day has been counted
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,   -- attendance is counted from this day, not from the start of the college calendar
+  deleted_at     DATETIME     NULL,           -- set when the person was deleted: hidden everywhere and locked out, but nothing is erased until they are deleted for good
+  deleted_by     BIGINT UNSIGNED NULL,
+  deleted_info   VARCHAR(4000) NULL,          -- JSON: whether the account was active, and the subjects they taught (so a restore can hand them back)
   UNIQUE KEY uq_student_reg (tenant_id, reg_id),
   CONSTRAINT fk_student_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -59,6 +62,9 @@ CREATE TABLE IF NOT EXISTS courses (
   owner_id    BIGINT UNSIGNED NULL,                 -- faculty the subject is assigned to (only they can add content)
   department_id SMALLINT UNSIGNED NULL,
   published   TINYINT(1)   NOT NULL DEFAULT 0,       -- published subjects appear in every student's catalogue and can be enrolled in
+  deleted_at  DATETIME     NULL,                     -- set when the subject was deleted: hidden everywhere (and unpublished) but nothing is erased until it is deleted for good
+  deleted_by  BIGINT UNSIGNED NULL,
+  deleted_info VARCHAR(200) NULL,                    -- JSON: whether it was published, so a restore puts it back as it was
   KEY ix_course_tenant (tenant_id, position),
   KEY ix_course_catalog (tenant_id, published, department, title),
   KEY ix_course_owner (owner_id),
@@ -239,7 +245,7 @@ CREATE TABLE IF NOT EXISTS tests (
   tenant_id      SMALLINT UNSIGNED NOT NULL,
   course_id      VARCHAR(16)  NOT NULL,
   title          VARCHAR(200) NOT NULL,
-  status         ENUM('live','upcoming','completed') NOT NULL,
+  status         ENUM('live','upcoming','completed','draft') NOT NULL,   -- draft: being prepared, students cannot see it until the faculty publishes it
   window_label   VARCHAR(80)  NOT NULL,
   duration_sec   INT UNSIGNED NOT NULL,
   min_submit_sec INT UNSIGNED NOT NULL DEFAULT 0,   -- faculty threshold before Submit unlocks
@@ -252,7 +258,9 @@ CREATE TABLE IF NOT EXISTS tests (
   target_year       TINYINT UNSIGNED NULL,                                -- visibility 'all' only: show the quiz to students of this year of study only (NULL = every year)
   allow_report      TINYINT(1) NOT NULL DEFAULT 0,                       -- 1: students can download their detailed report (answers, correct answers, explanations) after submitting
   created_by        INT UNSIGNED NULL,                                  -- the faculty member (or admin) who published the quiz; NULL on quizzes made before this was recorded
-  visibility        ENUM('enrolled','all') NOT NULL DEFAULT 'enrolled', -- enrolled: only students enrolled in the course; all: every student of the college
+  visibility        ENUM('enrolled','all','selected') NOT NULL DEFAULT 'enrolled', -- enrolled: only students enrolled in the course; all: every student of the college (or of one department / year); selected: only the students listed in test_audience
+  questions_per_student SMALLINT UNSIGNED NULL,                           -- NULL: every student gets every question; N: each student gets N questions picked at random from the bank (a different set per student and attempt)
+  max_attempts      TINYINT UNSIGNED NOT NULL DEFAULT 1,                -- how many times each student may take the quiz (the best score counts); staff can add extra attempts per student (test_attempt_grants)
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
   KEY ix_test_tenant (tenant_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -272,6 +280,8 @@ CREATE TABLE IF NOT EXISTS test_attempts (
   id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
   test_id        VARCHAR(16) NOT NULL,
   student_id     BIGINT UNSIGNED NOT NULL,
+  attempt_no     TINYINT UNSIGNED NOT NULL DEFAULT 1,              -- 1 for the first time the student takes the quiz, 2 for the second, ...
+  counted        TINYINT(1) NOT NULL DEFAULT 1,                    -- 1 on the attempt whose score counts (the best submitted one); every report and average reads only these rows
   started_at     TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),   -- the server clock is the exam clock
   paper          JSON NOT NULL,                    -- per-student shuffled [{qi, opts:[...]}]
   state          JSON NOT NULL,                    -- [{ans, flag, seen}]
@@ -282,8 +292,27 @@ CREATE TABLE IF NOT EXISTS test_attempts (
   reason         ENUM('manual','time','violations') NULL,
   score          SMALLINT UNSIGNED NULL,
   total          SMALLINT UNSIGNED NULL,
-  UNIQUE KEY uq_attempt (test_id, student_id),
+  UNIQUE KEY uq_attempt (test_id, student_id, attempt_no),
   KEY ix_attempt_student (student_id, submitted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Quizzes made for chosen students (visibility 'selected'): the people who may see and take them.
+CREATE TABLE IF NOT EXISTS test_audience (
+  test_id     VARCHAR(16) NOT NULL,
+  student_id  BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (test_id, student_id),
+  KEY ix_audience_student (student_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Extra attempts staff gave one student on top of the quiz's own limit (a lost connection, a broken device, ...).
+CREATE TABLE IF NOT EXISTS test_attempt_grants (
+  test_id     VARCHAR(16) NOT NULL,
+  student_id  BIGINT UNSIGNED NOT NULL,
+  extra       SMALLINT NOT NULL DEFAULT 0,                 -- may be negative: staff can also take attempts away (never below what the student has already used)
+  granted_by  BIGINT UNSIGNED NULL,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (test_id, student_id),
+  KEY ix_grant_student (student_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS proctor_events (

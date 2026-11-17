@@ -66,10 +66,10 @@ function QuizCard({ item, courseId }) {
   return (
     <div className="quiz-card">
       <div className="tc-meta"><span><Icon name="clock" /> {fmt(q.durationSec)}</span><span><Icon name="target" /> {q.marks} marks</span>{q.closesAt ? <span><Icon name="lock" /> {q.closed ? 'Closed' : 'Closes'} {when(q.closesAt)}</span> : null}</div>
-      <p className="muted small" style={{ margin: '8px 0' }}>{item.done ? 'You have submitted this quiz.' : q.closed ? 'The deadline for this quiz has passed.' : q.status === 'upcoming' ? 'This quiz is not open yet.' : 'You will take it in the proctored exam window (webcam check, one attempt) and return here afterwards.'}</p>
+      <p className="muted small" style={{ margin: '8px 0' }}>{item.done ? 'You have submitted this quiz.' : q.closed ? 'The deadline for this quiz has passed.' : q.status === 'draft' ? 'This quiz has not been published yet.' : q.status === 'upcoming' ? 'This quiz is not open yet.' : 'You will take it in the proctored exam window (webcam check) and return here afterwards.'}</p>
       {item.done
         ? <button className="btn" onClick={go}><Icon name="check" /> See my result</button>
-        : <button className="btn btn-primary" disabled={q.closed || q.status !== 'live'} onClick={go}><Icon name="shield" /> {q.closed ? 'Closed' : q.status !== 'live' ? 'Not open yet' : 'Start quiz'}</button>}
+        : <button className="btn btn-primary" disabled={q.closed || q.status !== 'live'} onClick={go}><Icon name="shield" /> {q.closed ? 'Closed' : q.status === 'draft' ? 'Not published yet' : q.status !== 'live' ? 'Not open yet' : 'Start quiz'}</button>}
     </div>
   );
 }

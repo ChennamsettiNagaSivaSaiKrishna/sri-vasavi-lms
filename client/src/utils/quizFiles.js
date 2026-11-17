@@ -29,26 +29,29 @@ const rgb = (hex) => [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 1
 // ============================================================ faculty results
 export function resultsModel(data) {
   const n = data.quiz.questionCount;
+  const per = data.quiz.perStudent || n; // with "N random questions for each student" a student is marked out of N, not out of the whole bank
   const key = data.questions.map((q) => q.key);
-  const head = ['Roll no', 'Student', ...key.map((_, i) => `Q${i + 1}`), 'Score', '%', 'Attempted', 'Skipped', 'Time taken', 'Warnings', 'How it ended'];
-  const keyRow = [{ t: 'KEY', k: 'key' }, { t: 'Correct answers', k: 'key', left: true }, ...key.map((k) => ({ t: LET[k], k: 'key' })), { t: n, k: 'key', num: true }, { t: 100, k: 'key', pct: true }, ...Array(5).fill({ t: '', k: 'key' }), { t: '', k: 'key' }];
+  const head = ['Roll no', 'Student', ...key.map((_, i) => `Q${i + 1}`), 'Score', '%', 'Attempted', 'Skipped', 'Time taken', 'Warnings', 'Attempts', 'How it ended'];
+  const keyRow = [{ t: 'KEY', k: 'key' }, { t: 'Correct answers', k: 'key', left: true }, ...key.map((k) => ({ t: LET[k], k: 'key' })), { t: per, k: 'key', num: true }, { t: 100, k: 'key', pct: true }, ...Array(6).fill({ t: '', k: 'key' }), { t: '', k: 'key' }];
   const rows = data.rows.map((r) => {
     const submitted = r.status === 'submitted';
-    const ans = r.answers.map((a, i) => (a == null ? { t: '–', k: 'na' } : { t: LET[a], k: a === key[i] ? 'ok' : 'no' }));
+    const ans = r.answers.map((a, i) => (r.given && r.given[i] === false ? { t: '·', k: 'na' } : a == null ? { t: '–', k: 'na' } : { t: LET[a], k: a === key[i] ? 'ok' : 'no' })); // · = this question was not in the student's random set
+    const tot = r.total || per;
     const state = r.status === 'not_attempted' ? 'Not attempted' : submitted ? ENDED[r.ended] || 'Submitted' : 'Not submitted';
     const stateKind = r.status === 'not_attempted' ? 'na' : !submitted ? 'warn' : r.ended === 'violations' ? 'no' : r.ended === 'time' ? 'warn' : 'cell';
     return [
       { t: r.roll, k: 'fixed' }, { t: r.name, k: 'fixed' }, ...ans,
-      submitted ? { t: `${r.score}/${n}`, k: 'sum' } : { t: '–', k: 'na' },
-      submitted ? { t: n ? Math.round((r.score / n) * 1000) / 10 : 0, k: 'sum', pct: true } : { t: '–', k: 'na' },
-      r.status === 'not_attempted' ? { t: '–', k: 'na' } : { t: `${r.answered}/${n}`, k: 'cell' },
+      submitted ? { t: `${r.score}/${tot}`, k: 'sum' } : { t: '–', k: 'na' },
+      submitted ? { t: tot ? Math.round((r.score / tot) * 1000) / 10 : 0, k: 'sum', pct: true } : { t: '–', k: 'na' },
+      r.status === 'not_attempted' ? { t: '–', k: 'na' } : { t: `${r.answered}/${tot}`, k: 'cell' },
       r.status === 'not_attempted' ? { t: '–', k: 'na' } : { t: r.skipped, k: 'cell', num: true },
       submitted ? { t: mmss(r.seconds), k: 'cell' } : { t: '–', k: 'na' },
       r.status === 'not_attempted' ? { t: '–', k: 'na' } : { t: r.violations, k: r.violations >= 3 ? 'no' : r.violations ? 'warn' : 'cell', num: true },
+      { t: `${r.attempts || 0}/${r.allowed || 1}`, k: 'cell' }, // attempts used / allowed (the best attempt is the one shown)
       { t: state, k: stateKind },
     ];
   });
-  return { head, keyRow, rows, n };
+  return { head, keyRow, rows, n, per };
 }
 
 function resultsXlsx(data) {
@@ -66,7 +69,7 @@ function resultsXlsx(data) {
   const summary = { name: 'Summary', cols: [30, 40], landscape: false, rows: [
     [{ v: data.quiz.title, s: XL.title }], [{ v: `${data.quiz.course || ''}${data.quiz.code ? ` (${data.quiz.code})` : ''}`, s: XL.sub }], [{ v: `Generated ${when(Date.now())}`, s: XL.sub }], [],
     [{ v: 'Students it was open to', s: XL.label }, s.enrolled], [{ v: 'Submitted', s: XL.label }, s.submitted], [{ v: 'Started but not submitted', s: XL.label }, s.inProgress], [{ v: 'Not attempted', s: XL.label }, s.notAttempted],
-    [{ v: 'Average score', s: XL.label }, s.average == null ? '–' : `${s.average} / ${data.quiz.questionCount}`], [],
+    [{ v: 'Average score', s: XL.label }, s.average == null ? '–' : `${s.average} / ${data.quiz.perStudent || data.quiz.questionCount}`], [],
     [{ v: 'Colours on the Results sheet', s: XL.label }], legend('Green: the answer was right', XL.ok), legend('Red: the answer was wrong', XL.no), legend('Grey: skipped, or the student did not attempt the quiz', XL.na), legend('Amber: warnings, time up, or started but not submitted', XL.warn),
     [{ v: 'The yellow KEY row shows the correct letters and stays under the headings while you scroll; the roll number and name stay on the left.', s: XL.note }],
   ] };
@@ -98,7 +101,7 @@ async function resultsPdf(data) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(COLLEGE, 36, 34);
   doc.setFontSize(11); doc.text(`${data.quiz.title} · Results`, 36, 50);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(100);
-  doc.text(`${data.quiz.course || ''} · ${data.summary.submitted} submitted, ${data.summary.notAttempted} not attempted, ${data.summary.inProgress} not submitted · average ${data.summary.average == null ? '–' : `${data.summary.average}/${m.n}`} · ${when(Date.now())}`, 36, 63);
+  doc.text(`${data.quiz.course || ''} · ${data.summary.submitted} submitted, ${data.summary.notAttempted} not attempted, ${data.summary.inProgress} not submitted · average ${data.summary.average == null ? '–' : `${data.summary.average}/${m.per}`} · ${when(Date.now())}`, 36, 63);
   doc.setTextColor(0);
   const flat = (c) => ({ content: c.pct ? `${c.t}%` : String(c.t), kind: c.k });
   const headRow = m.head.map((h) => ({ content: h, kind: 'head' }));

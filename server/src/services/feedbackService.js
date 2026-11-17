@@ -28,7 +28,7 @@ const mineFor = async (studentId, courseId) => new Map((await db.query('SELECT t
 // Faculty (own courses) and Admin: every topic with its responses, average, spread and the "what confused you" comments.
 async function forCourse(user, courseId) {
   if (user.role !== 'faculty' && user.role !== 'admin') throw forbidden('Your current role cannot open this screen', 'role_not_allowed');
-  const c = await db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title FROM courses WHERE id = ?', [courseId]);
+  const c = await db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title FROM courses WHERE id = ? AND deleted_at IS NULL', [courseId]);
   if (!c || c.tenantId !== user.tenantId) throw notFound('Course not found');
   if (user.role !== 'admin' && c.ownerId !== user.id) throw forbidden('This subject is not assigned to you', 'not_owner');
   const topics = await db.query('SELECT t.id, t.title, u.position AS unit, t.position FROM topics t JOIN units u ON u.id = t.unit_id WHERE t.course_id = ? ORDER BY u.position, t.position', [courseId]);
@@ -61,9 +61,9 @@ async function forScope(user, q) {
   const W = where.join(' AND ');
   const [topics, subjects] = await Promise.all([
     db.query(`SELECT t.id, t.title, c.id AS courseId, c.code, c.title AS course, f2.name AS faculty, COUNT(*) AS n, ROUND(AVG(f.rating), 1) AS avg, ROUND(100 * AVG(f.rating <= 2)) AS low
-                FROM topic_feedback f JOIN topics t ON t.id = f.topic_id JOIN courses c ON c.id = f.course_id LEFT JOIN students f2 ON f2.id = c.owner_id WHERE ${W}
+                FROM topic_feedback f JOIN topics t ON t.id = f.topic_id JOIN courses c ON c.id = f.course_id AND c.deleted_at IS NULL LEFT JOIN students f2 ON f2.id = c.owner_id WHERE ${W}
                GROUP BY t.id, c.id, f2.name ORDER BY avg ASC, n DESC LIMIT 10`, p),
-    db.query(`SELECT c.id, c.code, c.title, COUNT(*) AS n, ROUND(AVG(f.rating), 1) AS avg FROM topic_feedback f JOIN courses c ON c.id = f.course_id WHERE ${W} GROUP BY c.id ORDER BY avg ASC LIMIT 20`, p),
+    db.query(`SELECT c.id, c.code, c.title, COUNT(*) AS n, ROUND(AVG(f.rating), 1) AS avg FROM topic_feedback f JOIN courses c ON c.id = f.course_id AND c.deleted_at IS NULL WHERE ${W} GROUP BY c.id ORDER BY avg ASC LIMIT 20`, p),
   ]);
   return {
     topics: topics.map((t) => ({ id: t.id, title: t.title, courseId: t.courseId, code: t.code, course: t.course, faculty: t.faculty, responses: Number(t.n), avg: Number(t.avg), low: Number(t.low) })),

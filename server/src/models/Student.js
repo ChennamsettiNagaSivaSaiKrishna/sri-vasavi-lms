@@ -2,7 +2,7 @@ const db = require('../config/db');
 
 const Student = {
   findByReg: (tenantSlug, regId) => db.one(
-    `SELECT s.id, s.tenant_id, s.role, s.active, s.password_hash, s.must_change_password FROM students s JOIN tenants t ON t.id = s.tenant_id WHERE t.slug = ? AND s.reg_id = ?`,
+    `SELECT s.id, s.tenant_id, s.role, s.active, s.password_hash, s.must_change_password FROM students s JOIN tenants t ON t.id = s.tenant_id WHERE t.slug = ? AND s.reg_id = ? AND s.deleted_at IS NULL`,
     [tenantSlug, regId],
   ),
 

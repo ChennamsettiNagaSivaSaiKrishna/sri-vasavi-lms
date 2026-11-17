@@ -19,6 +19,9 @@ exports.createDepartment = wrap(async (req, res) => res.status(201).json(await o
 exports.updateDepartment = wrap(async (req, res) => res.json(await org.updateDepartment(req.user, Number(req.params.id), req.body || {})));
 exports.deleteDepartment = wrap(async (req, res) => res.json(await org.removeDepartment(req.user, Number(req.params.id))));
 exports.remove = wrap(async (req, res) => res.json(await userService.remove(req.user, Number(req.params.id))));
+exports.deleted = wrap(async (req, res) => res.json(await userService.listDeleted(req.user, req.query)));
+exports.restore = wrap(async (req, res) => res.json(await userService.restore(req.user, Number(req.params.id))));
+exports.purge = wrap(async (req, res) => res.json(await userService.purge(req.user, Number(req.params.id))));
 exports.list = wrap(async (req, res) => res.json(await userService.list(req.user, req.query)));
 exports.create = wrap(async (req, res) => res.status(201).json(await userService.create(req.user, req.body || {})));
 exports.update = wrap(async (req, res) => res.json(await userService.update(req.user, Number(req.params.id), req.body || {})));
@@ -27,6 +30,12 @@ exports.setActive = wrap(async (req, res) => {
   res.json(await userService.setActive(req.user, Number(req.params.id), req.body.active));
 });
 exports.resetPassword = wrap(async (req, res) => res.json(await userService.resetPassword(req.user, Number(req.params.id))));
+const bulkSvc = require('../services/userBulkService');
+exports.bulkImpact = wrap(async (req, res) => res.json(await bulkSvc.deleteImpact(req.user, req.body && req.body.ids)));
+exports.bulkDelete = wrap(async (req, res) => res.json(await bulkSvc.bulkDelete(req.user, req.body && req.body.ids)));
+exports.bulkRestore = wrap(async (req, res) => res.json(await bulkSvc.bulkRestore(req.user, req.body && req.body.ids)));
+exports.bulkPurge = wrap(async (req, res) => res.json(await bulkSvc.bulkPurge(req.user, req.body && req.body.ids)));
+exports.bulkUpdate = wrap(async (req, res) => res.json(await bulkSvc.bulkUpdate(req.user, req.body && req.body.ids, req.body && req.body.changes, { dryRun: !!(req.body && req.body.dryRun) })));
 exports.bulk = wrap(async (req, res) => res.json(await userService.bulk(req.user, req.body && req.body.rows)));
 
 // Global institutional parameters (admin).

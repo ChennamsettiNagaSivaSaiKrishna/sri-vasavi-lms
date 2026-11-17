@@ -7,7 +7,7 @@ const Course = {
   isEnrolled: async (studentId, courseId) => {
     const key = `enr:${studentId}:${courseId}`;
     if (await cache.get(key)) return true;
-    const ok = !!(await db.one('SELECT 1 AS ok FROM enrollments WHERE student_id = ? AND course_id = ?', [studentId, courseId]));
+    const ok = !!(await db.one('SELECT 1 AS ok FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? AND e.course_id = ? AND c.deleted_at IS NULL', [studentId, courseId]));
     if (ok) await cache.set(key, true, 60);
     return ok;
   },
@@ -21,7 +21,7 @@ const Course = {
   browse: async (tenantId, studentId, { page = 1, limit = 24, q = '', dept = '' } = {}) => {
     const gen = await cache.wrap(`browse:${tenantId}`, 3600, async () => Date.now());
     const shared = await cache.wrap(`browse:${tenantId}:${gen}:${dept}:${q}:${page}:${limit}`, 30, async () => {
-      const where = ['c.tenant_id = ?', 'c.published = 1'], args = [tenantId];
+      const where = ['c.tenant_id = ?', 'c.published = 1', 'c.deleted_at IS NULL'], args = [tenantId];
       if (dept) { where.push('c.department = ?'); args.push(dept); }
       if (q) { const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`; where.push('(c.title LIKE ? OR c.code LIKE ? OR c.instructor LIKE ?)'); args.push(like, like, like); }
       const total = Number((await db.one(`SELECT COUNT(*) AS n FROM courses c WHERE ${where.join(' AND ')}`, args)).n);
@@ -44,18 +44,18 @@ const Course = {
   enrol: (studentId, courseId) => db.query('INSERT IGNORE INTO enrollments (student_id, course_id) VALUES (?,?)', [studentId, courseId]),
 
   enrolledIds: async (studentId) => (await db.query(
-    `SELECT e.course_id AS id FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? ORDER BY c.position`, [studentId],
+    `SELECT e.course_id AS id FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? AND c.deleted_at IS NULL ORDER BY c.position`, [studentId],
   )).map((r) => r.id),
 
   // Course structure is identical for every student, so it is cached (5 min) and shared across all requests.
   // Units hold topics; a topic holds items (video / material / note / assignment / quiz) in the order the faculty set.
   catalog: (courseId) => cache.wrap(`catalog:${courseId}`, 300, async () => {
-    const c = await db.one('SELECT id, code, title, instructor, department, hue1, hue2, glyph FROM courses WHERE id = ?', [courseId]);
+    const c = await db.one('SELECT id, code, title, instructor, department, hue1, hue2, glyph FROM courses WHERE id = ? AND deleted_at IS NULL', [courseId]);
     if (!c) return null;
     const rows = await db.query(
       `SELECT u.id AS unitId, u.position AS unitPos, u.title AS unitTitle, t.id AS topicId, t.position AS topicPos, t.title AS topicTitle,
               i.id AS itemId, i.kind, i.title AS itemTitle, i.src, i.duration_sec AS duration, i.pages, i.body, i.file_name AS fileName, (i.file_path IS NOT NULL) AS hasFile, i.test_id AS testId, UNIX_TIMESTAMP(i.created_at) * 1000 AS createdAt, UNIX_TIMESTAMP(i.updated_at) * 1000 AS updatedAt,
-              q.title AS quizTitle, q.duration_sec AS quizDuration, q.marks AS quizMarks, q.status AS quizStatus, UNIX_TIMESTAMP(q.closes_at) * 1000 AS quizClosesAt
+              q.title AS quizTitle, q.duration_sec AS quizDuration, IF(q.questions_per_student IS NOT NULL AND q.questions_per_student < q.marks, q.questions_per_student, q.marks) AS quizMarks, q.status AS quizStatus, UNIX_TIMESTAMP(q.closes_at) * 1000 AS quizClosesAt
          FROM units u LEFT JOIN topics t ON t.unit_id = u.id LEFT JOIN topic_items i ON i.topic_id = t.id LEFT JOIN tests q ON q.id = i.test_id
         WHERE u.course_id = ? ORDER BY u.position, t.position, i.position`, [courseId],
     );

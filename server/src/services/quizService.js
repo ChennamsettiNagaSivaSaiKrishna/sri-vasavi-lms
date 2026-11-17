@@ -4,9 +4,10 @@ const cache = require('../config/cache');
 const Test = require('../models/Test');
 const User = require('../models/User');
 const { ownCourse } = require('./authorService');
+const audience = require('./quizAudienceService');
 const { bad, forbidden, notFound } = require('../utils/errors');
 
-const STATUS = ['live', 'upcoming', 'completed'];
+const STATUS = ['draft', 'live', 'upcoming', 'completed'];
 
 // Who may edit a quiz's settings and questions: the admin (every quiz), the faculty member who published it (quizzes made before this was
 // recorded: the faculty member the subject is assigned to) and the HOD of the department the quiz's subject belongs to.
@@ -41,8 +42,12 @@ function clean(raw) {
   // question order is shuffled per student unless switched off; options keep the faculty's order unless shuffling is switched on
   const shuffleQuestions = raw.shuffleQuestions === undefined ? true : !!raw.shuffleQuestions;
   const shuffleOptions = raw.shuffleOptions === undefined ? false : !!raw.shuffleOptions;
-  // who may see and take the quiz: 'enrolled' = only students enrolled in its course (the default), 'all' = every student of the college; left out on an edit = unchanged
-  const visibility = raw.visibility === undefined ? undefined : raw.visibility === 'all' ? 'all' : 'enrolled';
+  // who may see and take the quiz: 'enrolled' = only students enrolled in its course (the default), 'all' = every student of the college (or of one department / year),
+  // 'selected' = only the students chosen for it; left out on an edit = unchanged
+  const visibility = raw.visibility === undefined ? undefined : raw.visibility === 'all' ? 'all' : raw.visibility === 'selected' ? 'selected' : 'enrolled';
+  // how many times each student may take the quiz (the best score counts); left out on an edit = unchanged
+  const maxAttempts = raw.maxAttempts === undefined || raw.maxAttempts === '' || raw.maxAttempts === null ? undefined : Number(raw.maxAttempts);
+  if (maxAttempts !== undefined && !(Number.isInteger(maxAttempts) && maxAttempts >= 1 && maxAttempts <= 10)) throw bad('Attempts allowed must be 1 to 10', 'validation');
   // whether students may download their detailed report after submitting (off by default); left out on an edit = unchanged
   // audience of an "All students" quiz: one department and/or one year of study; empty = every department / every year. Only used with visibility 'all' (the model clears them otherwise).
   const num = (v) => (v === '' || v == null ? null : Number(v));
@@ -50,10 +55,17 @@ function clean(raw) {
   if (targetDepartmentId !== null && !(Number.isInteger(targetDepartmentId) && targetDepartmentId > 0)) throw bad('Choose a department from the list', 'validation');
   if (targetYear !== null && !(Number.isInteger(targetYear) && targetYear >= 1 && targetYear <= 4)) throw bad('Year must be 1 to 4', 'validation');
   const allowReport = raw.allowReport === undefined ? undefined : !!raw.allowReport;
-  return { title, durationSec, minSubmitSec, status, windowLabel, closesAt, shuffleQuestions, shuffleOptions, visibility, targetDepartmentId, targetYear, allowReport };
+  // how many questions each student gets, picked at random from the bank: empty / 0 = every question; left out on an edit = unchanged
+  let questionsPerStudent;
+  if (raw.questionsPerStudent !== undefined) {
+    const n = raw.questionsPerStudent === '' || raw.questionsPerStudent === null ? 0 : Number(raw.questionsPerStudent);
+    if (!Number.isInteger(n) || n < 0 || n > 500) throw bad('Questions for each student must be a whole number from 1 to 500 (leave it empty to give every question)', 'validation');
+    questionsPerStudent = n || null;
+  }
+  return { title, durationSec, minSubmitSec, status, windowLabel, closesAt, shuffleQuestions, shuffleOptions, visibility, targetDepartmentId, targetYear, allowReport, maxAttempts, questionsPerStudent };
 }
 
-const list = async (user) => (await Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id })).map((t) => ({ ...t, allowReport: !!t.allowReport }));
+const list = async (user) => (await Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id })).map((t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent) }));
 
 // the department of a targeted quiz must be one of this college's
 async function checkDepartment(user, c) {
@@ -62,14 +74,46 @@ async function checkDepartment(user, c) {
 async function create(user, raw) {
   await ownCourse(user, String(raw.courseId || ''));
   const id = 'q' + crypto.randomBytes(5).toString('hex');
-  const c = clean(raw);
+  const c = clean({ ...raw, status: raw.status === undefined ? 'draft' : raw.status }); // a new quiz is a draft: students see nothing until it is published
   await checkDepartment(user, c);
+  if (c.visibility === 'selected' && !(Array.isArray(raw.studentIds) && raw.studentIds.length)) throw bad('Choose at least one student for this quiz', 'validation');
   await Test.create(user.tenantId, { id, courseId: raw.courseId, createdBy: user.id, ...c });
+  if (c.visibility === 'selected') {
+    try { await audience.setAudience(user, id, raw.studentIds); } catch (e) { await db.query('DELETE FROM tests WHERE id = ?', [id]); throw e; } // no half-made quiz: it is only kept when its students were accepted
+  }
   return { id };
 }
 // course pages cache their structure (including a quiz's title and closing time), so they are refreshed when a quiz changes
 const bustCourses = async (id) => { const rows = await db.query('SELECT DISTINCT course_id AS c FROM topic_items WHERE test_id = ?', [id]); if (rows.length) await cache.del(...rows.map((r) => `catalog:${r.c}`)); };
-async function update(user, id, raw) { await assertOwn(user, id); const c = clean(raw); await checkDepartment(user, c); await Test.update(id, c); await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
+// What must be true before students can see a quiz: it has questions, somebody to take it (a quiz for chosen students needs at least one), and it has not
+// already closed. The same check guards the Publish button and any other way of moving a draft to live / upcoming.
+async function assertPublishable(id) {
+  const t = await db.one('SELECT visibility, closes_at AS closesAt FROM tests WHERE id = ?', [id]);
+  if (!Number((await db.one('SELECT COUNT(*) AS n FROM questions WHERE test_id = ?', [id])).n)) throw bad('Add at least one question before publishing', 'not_ready');
+  if (t.visibility === 'selected' && !Number((await db.one('SELECT COUNT(*) AS n FROM test_audience WHERE test_id = ?', [id])).n)) throw bad('Choose at least one student before publishing', 'not_ready');
+  if (t.closesAt && new Date(t.closesAt).getTime() <= Date.now()) throw bad('The last date of this quiz has already passed: change it before publishing', 'not_ready');
+}
+async function publish(user, id) {
+  await assertOwn(user, id); await assertPublishable(id);
+  await db.query("UPDATE tests SET status = 'live' WHERE id = ?", [id]);
+  await cache.del(`tmeta:${id}`); await bustCourses(id);
+  return { ok: true, status: 'live' };
+}
+// back to a draft: students no longer see it (attempts already taken are kept, and a student who is in the middle of one can still finish it)
+async function unpublish(user, id) {
+  await assertOwn(user, id);
+  await db.query("UPDATE tests SET status = 'draft' WHERE id = ?", [id]);
+  await cache.del(`tmeta:${id}`); await bustCourses(id);
+  return { ok: true, status: 'draft' };
+}
+async function update(user, id, raw) {
+  await assertOwn(user, id); const c = clean(raw); await checkDepartment(user, c);
+  if (c.status !== 'draft' && (await db.one('SELECT status FROM tests WHERE id = ?', [id])).status === 'draft') await assertPublishable(id); // Make live / Upcoming from a draft is a publish
+  if (c.visibility === 'selected') { // the chosen students are replaced when a list is sent; a quiz made for chosen students always keeps at least one
+    if (Array.isArray(raw.studentIds)) await audience.setAudience(user, id, raw.studentIds);
+    else if (!Number((await db.one('SELECT COUNT(*) AS n FROM test_audience WHERE test_id = ?', [id])).n)) throw bad('Choose at least one student for this quiz', 'validation');
+  }
+  await Test.update(id, c); await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
 async function bank(user, id) { await assertOwn(user, id); return { questions: await Test.bankRows(id) }; }
 
 async function addQuestion(user, id, raw) {
@@ -89,4 +133,4 @@ async function addQuestion(user, id, raw) {
 }
 async function deleteQuestion(user, id, qid) { await assertOwn(user, id); await Test.deleteQuestion(id, qid); return { ok: true }; }
 
-module.exports = { canManage, assertOwn, list, create, update, bank, addQuestion, deleteQuestion };
+module.exports = { canManage, assertOwn, list, create, update, publish, unpublish, bank, addQuestion, deleteQuestion };

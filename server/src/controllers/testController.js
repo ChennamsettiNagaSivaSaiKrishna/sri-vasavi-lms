@@ -3,14 +3,21 @@ const examService = require('../services/examService');
 const env = require('../config/env');
 const { wrap, bad, forbidden, notFound } = require('../utils/errors');
 
+// a student with no attempts left who never took the quiz (staff took their attempts away): shown as finished, with its own message
+const noAttempts = (t) => !t.submittedAt && Number(t.attemptsUsed) >= Number(t.attemptsAllowed) && Number(t.attemptsOpen) === 0 && t.attemptsAllowed !== undefined && t.attemptsAllowed !== null;
 exports.list = wrap(async (req, res) => {
   const rows = req.user.role === 'faculty' ? await Test.listForTenant(req.user.tenantId) : await Test.listForStudent(req.user.id);
   res.json({
     tests: rows.map((t) => ({
-      id: t.id, title: t.title, course: t.course, window: t.windowLabel, closesAt: t.closesAt ? Number(t.closesAt) : null, durationSec: t.durationSec, minSubmitSec: t.minSubmitSec, marks: t.marks,
-      status: t.submittedAt ? 'completed' : t.status,
+      id: t.id, title: t.title, course: t.course, window: t.windowLabel, closesAt: t.closesAt ? Number(t.closesAt) : null, durationSec: t.durationSec, minSubmitSec: t.minSubmitSec,
+      marks: t.questionsPerStudent && t.questionsPerStudent < t.marks ? Number(t.questionsPerStudent) : t.marks, // a student's quiz is worth the questions THEY get
+      questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent),
+      // a finished quiz shows as completed unless the student may still take it again (attempts left, quiz live), or has one running
+      status: (t.submittedAt && !(Number(t.attemptsOpen) > 0) && !(t.status === 'live' && Number(t.attemptsUsed) < Number(t.attemptsAllowed))) || noAttempts(t) ? 'completed' : t.status,
+      noAttempts: noAttempts(t),
       score: t.submittedAt ? t.score : null, of: t.submittedAt ? t.total : null,
-      attemptStarted: !!t.attemptId && !t.submittedAt,
+      attemptStarted: Number(t.attemptsOpen) > 0,
+      attemptsUsed: Number(t.attemptsUsed) || 0, attemptsAllowed: t.attemptsAllowed == null ? 1 : Number(t.attemptsAllowed), retake: !!t.submittedAt && !(Number(t.attemptsOpen) > 0) && t.status === 'live' && Number(t.attemptsUsed) < Number(t.attemptsAllowed),
       questionCount: Number(t.questionCount), customBank: !!t.customBank,
       allowReport: !!t.submittedAt && !!t.allowReport, // the download button is shown only after submitting, and only when the faculty switched the report on
     })),
@@ -21,7 +28,7 @@ exports.current = wrap(async (req, res) => {
   const test = await Test.findForStudent(req.user.id, req.params.testId);
   if (!test) throw notFound('Test not found');
   const [attempt, bank] = await Promise.all([examService.current(req.user, req.params.testId), Test.bank(req.params.testId)]);
-  res.json({ attempt, test: { ...test, questionCount: bank.length } });
+  res.json({ attempt, test: { ...test, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
 });
 
 exports.start = wrap(async (req, res) => res.status(201).json({ attempt: await examService.start(req.user, req.params.testId, !!(req.body && req.body.camOk)) }));

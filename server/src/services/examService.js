@@ -15,10 +15,15 @@ const endsAt = (a, test) => { const own = a.startedAt + test.durationSec * 1000;
 
 // Per-student randomisation: seeded by student + test, so every reload of the same attempt keeps the same order.
 // `opts` lists the ORIGINAL option indexes in the order shown; an answer is stored as the original index, so grading is the same whatever the order.
-function buildPaper(studentId, testId, bank, test = {}) {
-  const rnd = mulberry32(hashStr(`${studentId}:${testId}`));
+function buildPaper(studentId, testId, bank, test = {}, attemptNo = 1) {
+  const rnd = mulberry32(hashStr(attemptNo > 1 ? `${studentId}:${testId}:${attemptNo}` : `${studentId}:${testId}`)); // a retake gets its own order
   const order = (n) => Array.from({ length: n }, (_, i) => i);
-  const questions = test.shuffleQuestions === 0 || test.shuffleQuestions === false ? order(bank.length) : shuffle(order(bank.length), rnd);
+  const inOrder = test.shuffleQuestions === 0 || test.shuffleQuestions === false;
+  // "N questions for each student": a random N of the bank, drawn from this student's and this attempt's own seed (so a reload gives the same paper, another
+  // student or another attempt a different one). Kept in the bank's order when question shuffling is off.
+  const per = Number(test.questionsPerStudent);
+  const picked = per > 0 && per < bank.length ? shuffle(order(bank.length), rnd).slice(0, per) : null;
+  const questions = picked ? (inOrder ? picked.sort((a, b) => a - b) : picked) : inOrder ? order(bank.length) : shuffle(order(bank.length), rnd);
   return questions.map((qi) => ({ qi, opts: test.shuffleOptions ? shuffle(order(bank[qi].options.length), rnd) : order(bank[qi].options.length) }));
 }
 
@@ -32,13 +37,19 @@ function grade(state, paper, bank) {
 }
 
 // Answers are never sent: the client receives question text and options only.
-const publicBank = (bank) => bank.map(({ q, options }) => ({ q, options }));
+// The browser gets the questions of the student's own paper only (the others stay null, so the positions in `paper` still point at the right place):
+// with a random pick from a big bank nobody can read the rest of it from the network.
+const publicBank = (bank, paper) => { const mine = paper ? new Set(paper.map((p) => p.qi)) : null; return bank.map((b, i) => (mine && !mine.has(i) ? null : { q: b.q, options: b.options })); };
 
 async function present(attempt, test, bank) {
-  const base = { id: attempt.id, testId: attempt.testId, startedAt: attempt.startedAt, serverNow: attempt.serverNow, durationSec: test.durationSec, minSubmitSec: test.minSubmitSec, cur: attempt.cur,
+  const base = { id: attempt.id, testId: attempt.testId, attemptNo: attempt.attemptNo, startedAt: attempt.startedAt, serverNow: attempt.serverNow, durationSec: test.durationSec, minSubmitSec: test.minSubmitSec, cur: attempt.cur,
     violations: attempt.violations, camOk: attempt.camOk, maxViolations: MAX_VIOLATIONS, submitted: !!attempt.submittedAt };
-  if (attempt.submittedAt) return { ...base, result: { score: attempt.score, total: attempt.total, reason: attempt.reason, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt, violations: attempt.violations, xp: attempt.score * XP_PER_MARK } };
-  return { ...base, paper: attempt.paper, state: attempt.state, bank: publicBank(bank) };
+  if (attempt.submittedAt) {
+    // a retake earns XP only for the marks above the best earlier score
+    const earlier = attempt.attemptNo > 1 ? await Attempt.bestBefore(attempt.testId, attempt.studentId, attempt.attemptNo) : 0;
+    return { ...base, result: { score: attempt.score, total: attempt.total, reason: attempt.reason, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt, violations: attempt.violations, xp: Math.max(0, attempt.score - earlier) * XP_PER_MARK, attemptNo: attempt.attemptNo } };
+  }
+  return { ...base, paper: attempt.paper, state: attempt.state, bank: publicBank(bank, attempt.paper) };
 }
 
 async function finalize(user, attempt, test, reason, state) {
@@ -47,8 +58,10 @@ async function finalize(user, attempt, test, reason, state) {
   const score = grade(finalState, attempt.paper, bank);
   const r = await Attempt.finalize(attempt.id, score, finalState.length, reason, finalState);
   if (r.affectedRows) { // only the winner of a concurrent submit awards XP
+    const gain = Math.max(0, score - (attempt.attemptNo > 1 ? await Attempt.bestBefore(test.id, user.id, attempt.attemptNo) : 0)); // XP only for marks above the best earlier attempt
+    await Attempt.recount(test.id, user.id); // the best attempt is the one every report counts
     const me = await Student.summary(user.id);
-    await Promise.all([Achievement.addXp(user.id, score * XP_PER_MARK, 'xp_tests'), Achievement.addTestActivity(user.id), Achievement.invalidateBoard(user.tenantId, me.departmentId)]);
+    await Promise.all([Achievement.addXp(user.id, gain * XP_PER_MARK, 'xp_tests'), Achievement.addTestActivity(user.id), Achievement.invalidateBoard(user.tenantId, me.departmentId)]);
     await progressService.onQuizSubmitted(user, test.id).catch(() => {}); // the quiz item inside a course topic is now done
   }
   return Attempt.byId(attempt.id);
@@ -71,14 +84,17 @@ async function start(user, testId, camOk) {
   const test = await Test.findForStudent(user.id, testId);
   if (!test) throw notFound('Test not found');
   let attempt = await Attempt.find(testId, user.id);
-  if (!attempt) {
+  const used = Number(test.attemptsUsed), allowed = Number(test.attemptsAllowed);
+  // a first attempt, or the next one once the last is submitted and the student still has attempts left (the quiz's limit + any extra staff gave them)
+  if (!attempt || (attempt.submittedAt && used < allowed)) {
     if (test.status !== 'live') throw forbidden('This test is not open', 'test_closed');
     const bank = await Test.bank(testId);
     if (!bank.length) throw conflict('This test has no questions yet', 'empty_bank');
-    const paper = buildPaper(user.id, testId, bank, test);
+    const paper = buildPaper(user.id, testId, bank, test, used + 1);
     const state = paper.map((_, i) => ({ ans: null, flag: false, seen: i === 0 }));
-    await Attempt.create(testId, user.id, paper, state, !!camOk);
+    await Attempt.create(testId, user.id, paper, state, !!camOk, allowed);
     attempt = await Attempt.find(testId, user.id);
+    if (!attempt) throw forbidden('You have no attempts left for this quiz. Ask your faculty if you need another.', 'no_attempts');
   }
   attempt = await expireIfNeeded(user, attempt, test);
   return present(attempt, test, attempt.submittedAt ? [] : await Test.bank(testId));

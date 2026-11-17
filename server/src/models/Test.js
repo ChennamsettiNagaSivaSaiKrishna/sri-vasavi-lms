@@ -4,18 +4,30 @@ const defaultBank = require('../../db/defaultBank');
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+// Who may see and take a quiz (the student is `me`, the quiz is `t`, the student's enrolment in the quiz's course is `e`):
+// enrolled students; every student of the college (or of one department / year) when it is open to all; or the students it was made for.
+const CAN_SEE = `((t.visibility = 'enrolled' AND e.student_id IS NOT NULL)
+  OR (t.visibility = 'all' AND (t.target_department_id IS NULL OR EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = me.id AND ud.department_id = t.target_department_id)) AND (t.target_year IS NULL OR me.year = t.target_year))
+  OR (t.visibility = 'selected' AND EXISTS (SELECT 1 FROM test_audience ta WHERE ta.test_id = t.id AND ta.student_id = me.id)))`;
+// how many times this student has started the quiz, whether one is still open, and how many they may take in all (the quiz's limit + extra attempts staff gave them)
+const ATTEMPT_COUNTS = `(SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = t.id AND x.student_id = me.id) AS attemptsUsed,
+            (SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = t.id AND x.student_id = me.id AND x.submitted_at IS NULL) AS attemptsOpen,
+            t.questions_per_student AS questionsPerStudent,
+            GREATEST(CAST(t.max_attempts AS SIGNED) + COALESCE((SELECT g.extra FROM test_attempt_grants g WHERE g.test_id = t.id AND g.student_id = me.id), 0),
+                     (SELECT COUNT(*) FROM test_attempts x WHERE x.test_id = t.id AND x.student_id = me.id)) AS attemptsAllowed`;
+
 const Test = {
   // Tests of the student courses plus their own attempt state in a single indexed join.
   listForStudent: (studentId) => db.query(
     `SELECT t.id, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
-            c.title AS course, a.id AS attemptId, a.submitted_at AS submittedAt, a.score, a.total,
+            c.title AS course, a.id AS attemptId, a.submitted_at AS submittedAt, a.score, a.total, ${ATTEMPT_COUNTS},
             (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount
        FROM tests t
        JOIN students me ON me.id = ?
-       JOIN courses c ON c.id = t.course_id
+       JOIN courses c ON c.id = t.course_id AND c.deleted_at IS NULL
        LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id
-       LEFT JOIN test_attempts a ON a.test_id = t.id AND a.student_id = me.id
-      WHERE t.tenant_id = me.tenant_id AND ((t.visibility = 'enrolled' AND e.student_id IS NOT NULL) OR (t.visibility = 'all' AND (t.target_department_id IS NULL OR EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = me.id AND ud.department_id = t.target_department_id)) AND (t.target_year IS NULL OR me.year = t.target_year)))
+       LEFT JOIN test_attempts a ON a.test_id = t.id AND a.student_id = me.id AND a.counted = 1
+      WHERE t.tenant_id = me.tenant_id AND t.status <> 'draft' AND ${CAN_SEE}
       ORDER BY t.position`, [studentId],
   ),
 
@@ -24,12 +36,12 @@ const Test = {
     `SELECT t.id, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
             c.title AS course, NULL AS attemptId, NULL AS submittedAt, NULL AS score, NULL AS total,
             (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount
-       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? ORDER BY t.position`, [tenantId],
+       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? AND c.deleted_at IS NULL ORDER BY t.position`, [tenantId],
   ),
 
   findForStudent: (studentId, testId) => db.one(
-    `SELECT t.id, t.tenant_id AS tenantId, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank, c.title AS course
-       FROM tests t JOIN students me ON me.id = ? LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND t.tenant_id = me.tenant_id AND ((t.visibility = 'enrolled' AND e.student_id IS NOT NULL) OR (t.visibility = 'all' AND (t.target_department_id IS NULL OR EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = me.id AND ud.department_id = t.target_department_id)) AND (t.target_year IS NULL OR me.year = t.target_year)))`, [studentId, testId],
+    `SELECT t.id, t.tenant_id AS tenantId, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank, c.title AS course, t.max_attempts AS maxAttempts, ${ATTEMPT_COUNTS}
+       FROM tests t JOIN students me ON me.id = ? LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL AND t.status <> 'draft' AND t.tenant_id = me.tenant_id AND ${CAN_SEE}`, [studentId, testId],
   ),
 
   find: (testId) => db.one("SELECT id, tenant_id AS tenantId, title, IF(closes_at IS NOT NULL AND closes_at <= NOW(3), 'completed', status) AS status, UNIX_TIMESTAMP(closes_at) * 1000 AS closesAt, duration_sec AS durationSec, min_submit_sec AS minSubmitSec, marks, shuffle_questions AS shuffleQuestions, shuffle_options AS shuffleOptions, visibility, allow_report AS allowReport, target_department_id AS targetDepartmentId, target_year AS targetYear FROM tests WHERE id = ?", [testId]),
@@ -58,17 +70,17 @@ const Test = {
   }).then(() => cache.del(`bank:${testId}`)),
 
   // ---- authoring ----
-  owner: (testId) => db.one('SELECT t.id, t.tenant_id AS tenantId, t.course_id AS courseId, t.created_by AS createdBy, c.department_id AS departmentId, c.owner_id AS ownerId FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ?', [testId]),
+  owner: (testId) => db.one('SELECT t.id, t.tenant_id AS tenantId, t.course_id AS courseId, t.created_by AS createdBy, c.department_id AS departmentId, c.owner_id AS ownerId FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL', [testId]),
   listOwned: (tenantId, who) => db.query(
-    `SELECT t.id, t.course_id AS courseId, t.title, t.status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
-            c.title AS course, (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount,
-            (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.submitted_at IS NOT NULL) AS submitted
-       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? ${who && who.userId ? 'AND (t.created_by = ? OR (t.created_by IS NULL AND c.owner_id = ?))' : ''}${who && who.deptIds ? `AND c.department_id IN (${who.deptIds.length ? who.deptIds.map(() => '?').join(',') : 'NULL'})` : ''} ORDER BY t.position, t.title`,
+    `SELECT t.id, t.course_id AS courseId, t.title, t.status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.max_attempts AS maxAttempts, t.questions_per_student AS questionsPerStudent, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
+            c.title AS course, (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount, (SELECT COUNT(*) FROM test_audience ta WHERE ta.test_id = t.id) AS selectedCount,
+            (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.counted = 1 AND a.submitted_at IS NOT NULL) AS submitted
+       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? AND c.deleted_at IS NULL ${who && who.userId ? 'AND (t.created_by = ? OR (t.created_by IS NULL AND c.owner_id = ?))' : ''}${who && who.deptIds ? `AND c.department_id IN (${who.deptIds.length ? who.deptIds.map(() => '?').join(',') : 'NULL'})` : ''} ORDER BY t.position, t.title`,
     who && who.userId ? [tenantId, who.userId, who.userId] : who && who.deptIds ? [tenantId, ...who.deptIds] : [tenantId],
   ),
-  create: (tenantId, t) => db.query('INSERT INTO tests (id, tenant_id, course_id, title, status, window_label, duration_sec, min_submit_sec, closes_at, shuffle_questions, shuffle_options, visibility, target_department_id, target_year, allow_report, created_by, marks, position) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,100)',
-    [t.id, tenantId, t.courseId, t.title, t.status, t.windowLabel, t.durationSec, t.minSubmitSec, t.closesAt, t.shuffleQuestions ? 1 : 0, t.shuffleOptions ? 1 : 0, t.visibility || 'enrolled', t.visibility === 'all' ? t.targetDepartmentId || null : null, t.visibility === 'all' ? t.targetYear || null : null, t.allowReport ? 1 : 0, t.createdBy || null]),
-  update: (id, t) => db.query('UPDATE tests SET title = ?, status = ?, window_label = ?, duration_sec = ?, min_submit_sec = ?, closes_at = ?, shuffle_questions = ?, shuffle_options = ?, visibility = COALESCE(?, visibility), target_department_id = IF(? = 1, ?, target_department_id), target_year = IF(? = 1, ?, target_year), allow_report = COALESCE(?, allow_report) WHERE id = ?', [t.title, t.status, t.windowLabel, t.durationSec, t.minSubmitSec, t.closesAt, t.shuffleQuestions ? 1 : 0, t.shuffleOptions ? 1 : 0, t.visibility || null, t.visibility ? 1 : 0, t.targetDepartmentId || null, t.visibility ? 1 : 0, t.targetYear || null, t.allowReport === undefined ? null : (t.allowReport ? 1 : 0), id]),
+  create: (tenantId, t) => db.query('INSERT INTO tests (id, tenant_id, course_id, title, status, window_label, duration_sec, min_submit_sec, closes_at, shuffle_questions, shuffle_options, visibility, target_department_id, target_year, allow_report, created_by, max_attempts, questions_per_student, marks, position) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,100)',
+    [t.id, tenantId, t.courseId, t.title, t.status, t.windowLabel, t.durationSec, t.minSubmitSec, t.closesAt, t.shuffleQuestions ? 1 : 0, t.shuffleOptions ? 1 : 0, t.visibility || 'enrolled', t.visibility === 'all' ? t.targetDepartmentId || null : null, t.visibility === 'all' ? t.targetYear || null : null, t.allowReport ? 1 : 0, t.createdBy || null, t.maxAttempts || 1, t.questionsPerStudent || null]),
+  update: (id, t) => db.query('UPDATE tests SET title = ?, status = ?, window_label = ?, duration_sec = ?, min_submit_sec = ?, closes_at = ?, shuffle_questions = ?, shuffle_options = ?, visibility = COALESCE(?, visibility), target_department_id = IF(? = 1, ?, target_department_id), target_year = IF(? = 1, ?, target_year), allow_report = COALESCE(?, allow_report), max_attempts = COALESCE(?, max_attempts), questions_per_student = IF(? = 1, ?, questions_per_student) WHERE id = ?', [t.title, t.status, t.windowLabel, t.durationSec, t.minSubmitSec, t.closesAt, t.shuffleQuestions ? 1 : 0, t.shuffleOptions ? 1 : 0, t.visibility || null, t.visibility ? 1 : 0, t.targetDepartmentId || null, t.visibility ? 1 : 0, t.targetYear || null, t.allowReport === undefined ? null : (t.allowReport ? 1 : 0), t.maxAttempts || null, t.questionsPerStudent === undefined ? 0 : 1, t.questionsPerStudent || null, id]),
   bankRows: async (testId) => (await db.query('SELECT id, position, body AS q, options, answer_idx AS answer, explanation FROM questions WHERE test_id = ? ORDER BY position', [testId]))
     .map((r) => ({ ...r, explanation: r.explanation || '', options: typeof r.options === 'string' ? JSON.parse(r.options) : r.options })),
   addQuestion: async (testId, q, options, answer, explanation) => {

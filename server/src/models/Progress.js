@@ -77,7 +77,7 @@ const Progress = {
   // Courses where every topic (that has content) is done: certificate eligible.
   completedCourses: (studentId) => db.query(
     `SELECT c.id, c.title, c.instructor
-       FROM enrollments e JOIN courses c ON c.id = e.course_id
+       FROM enrollments e JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
        JOIN topics t ON t.course_id = c.id AND EXISTS (SELECT 1 FROM topic_items i WHERE i.topic_id = t.id)
        LEFT JOIN topic_progress tp ON tp.topic_id = t.id AND tp.student_id = e.student_id
       WHERE e.student_id = ? GROUP BY c.id, c.title, c.instructor

@@ -98,6 +98,29 @@ const env = require('../src/config/env');
 
   if (!(await has('certificates', 'path_id'))) await step('certificates.path_id', () => conn.query('ALTER TABLE certificates ADD COLUMN path_id VARCHAR(16) NULL AFTER course_id, ADD UNIQUE KEY uq_cert_student_path (student_id, path_id)'));
 
+  // quizzes can be made for chosen students, with a limit on how many times each student may take them (the best score counts)
+  {
+    const [[vis]] = await conn.query("SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'tests' AND COLUMN_NAME = 'visibility'", [env.db.database]);
+    if (vis && !String(vis.t).includes('selected')) await step('tests.visibility selected', () => conn.query("ALTER TABLE tests MODIFY visibility ENUM('enrolled','all','selected') NOT NULL DEFAULT 'enrolled'"));
+  }
+  {
+    const [[st]] = await conn.query("SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'tests' AND COLUMN_NAME = 'status'", [env.db.database]);
+    if (st && !String(st.t).includes('draft')) await step('tests.status draft', () => conn.query("ALTER TABLE tests MODIFY status ENUM('live','upcoming','completed','draft') NOT NULL"));
+    const [[ex]] = await conn.query("SELECT COLUMN_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'test_attempt_grants' AND COLUMN_NAME = 'extra'", [env.db.database]);
+    if (ex && /unsigned/i.test(String(ex.t))) await step('grants.extra signed', () => conn.query('ALTER TABLE test_attempt_grants MODIFY extra SMALLINT NOT NULL DEFAULT 0'));
+  }
+  if (!(await has('tests', 'questions_per_student'))) await step('tests.questions_per_student', () => conn.query('ALTER TABLE tests ADD COLUMN questions_per_student SMALLINT UNSIGNED NULL'));
+  if (!(await has('tests', 'max_attempts'))) await step('tests.max_attempts', () => conn.query('ALTER TABLE tests ADD COLUMN max_attempts TINYINT UNSIGNED NOT NULL DEFAULT 1'));
+  if (!(await has('test_attempts', 'attempt_no'))) {
+    await step('test_attempts.attempt_no', () => conn.query('ALTER TABLE test_attempts ADD COLUMN attempt_no TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER student_id, ADD COLUMN counted TINYINT(1) NOT NULL DEFAULT 1 AFTER attempt_no, DROP INDEX uq_attempt, ADD UNIQUE KEY uq_attempt (test_id, student_id, attempt_no)'));
+  }
+
+  // deleting a subject hides it (restorable from Deleted subjects) instead of erasing it
+  if (!(await has('courses', 'deleted_at'))) await step('courses.deleted_at', () => conn.query('ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(200) NULL'));
+
+  // deleting a person hides and locks them (restorable from the Deleted users tab) instead of erasing them
+  if (!(await has('students', 'deleted_at'))) await step('students.deleted_at', () => conn.query('ALTER TABLE students ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(4000) NULL'));
+
   await conn.end();
   console.log(`Schema applied to ${env.db.database}`);
 })().catch((e) => { console.error(e); process.exit(1); });

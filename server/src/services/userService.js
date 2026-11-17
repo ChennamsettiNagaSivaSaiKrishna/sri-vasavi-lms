@@ -8,6 +8,7 @@ const { bad, forbidden, notFound, conflict } = require('../utils/errors');
 
 const uiService = require('./uiService');
 const revocation = require('../config/revocation');
+const cache = require('../config/cache');
 const Setting = require('../models/Setting');
 
 // Global parameter: when on, an account that starts on the default password must replace it at first sign-in. It is read when the account is created, so it never changes accounts that already exist.
@@ -84,10 +85,10 @@ async function list(actor, q) {
 }
 
 // A target is manageable when every role they hold is manageable by the actor and (for HODs) they share a department.
-async function loadManageable(actor, id) {
+async function loadManageable(actor, id, opts) {
   assertCanManage(actor);
-  const target = await User.byId(actor.tenantId, id);
-  if (!target) throw notFound('User not found');
+  const target = await User.byId(actor.tenantId, id, opts);
+  if (!target) throw notFound(opts && opts.deleted ? 'That person is not in the deleted list' : 'User not found');
   assertRolesAllowed(actor, target.roles);
   assertDeptsAllowed(null, []); // placeholder keeps the order of checks explicit
   const scope = await scopeOf(actor);
@@ -100,7 +101,7 @@ async function create(actor, raw) {
   const d = await cleanInput(actor.tenantId, raw);
   assertRolesAllowed(actor, d.roles);
   assertDeptsAllowed(await scopeOf(actor), d.departmentIds);
-  if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict(`ID ${d.regId} already exists`, 'duplicate');
+  if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict(`ID ${d.regId} already exists (if it belonged to somebody you deleted, restore them from the Deleted users tab)`, 'duplicate');
   const pw = raw.password ? String(raw.password) : DEFAULT_PASSWORD;
   if (pw.length < 8) throw bad('Password must be at least 8 characters', 'validation');
   const id = await User.create(actor.tenantId, { ...d, passwordHash: await password.hash(pw), mustChange: !raw.password && (await mustForce(actor.tenantId)) }); // the default password must be replaced at first sign-in (when the global parameter is on)
@@ -126,20 +127,54 @@ async function setActive(actor, id, on) {
   return { active: on };
 }
 
-// Deleting is permanent: the person, their progress, attempts, certificates and the messages they sent go. Subjects they taught become unassigned.
-// Deactivating (setActive) is the reversible alternative.
+// Deleting hides and locks the person but erases nothing: they leave every list and roster and lose their sessions, and the Deleted users tab can bring them
+// back with everything as it was. Subjects they taught become unassigned until then. Deleting for good is purge().
 async function remove(actor, id) {
   assertCanManage(actor);
   if (id === actor.id) throw bad('You cannot delete your own account', 'validation');
   const { target } = await loadManageable(actor, id);
   if (target.roles.includes('admin')) {
-    const admins = Number((await db.one("SELECT COUNT(*) AS n FROM user_roles WHERE role = 'admin' AND user_id IN (SELECT id FROM students WHERE tenant_id = ?)", [actor.tenantId])).n);
+    const admins = Number((await db.one("SELECT COUNT(*) AS n FROM user_roles WHERE role = 'admin' AND user_id IN (SELECT id FROM students WHERE tenant_id = ? AND deleted_at IS NULL)", [actor.tenantId])).n);
     if (admins <= 1) throw bad('This is the last administrator, so it cannot be deleted', 'validation');
   }
+  const taught = await User.softDelete(actor.tenantId, id, actor.id);
+  if (!taught) throw notFound('User not found');
+  if (taught.length) await cache.del(`browse:${actor.tenantId}`, ...taught.map((c) => `catalog:${c}`)); // the catalogue shows who teaches a subject
+  await revocation.revoke(id, { block: true }); // a deleted account loses its open sessions at once and cannot sign in
+  return { deleted: true };
+}
+
+// The Deleted users tab: the same people the actor could manage, with who deleted them and when.
+async function listDeleted(actor, q) {
+  assertCanManage(actor);
+  const scope = await scopeOf(actor);
+  const ok = MANAGES[actor.role];
+  const out = await User.listDeleted(actor.tenantId, {
+    deptScope: scope, onlyRoles: Array.isArray(ok) && actor.role === 'hod' ? ok : null,
+    role: (await uiService.roleKeys(actor.tenantId)).includes(q.role) ? q.role : null, q: q.q ? String(q.q).trim().slice(0, 60) : null, limit: q.limit, offset: q.offset,
+  });
+  const can = (roles) => ok === '*' || (Array.isArray(ok) && roles.every((r) => ok.includes(r)));
+  return { ...out, rows: out.rows.map((r) => ({ ...r, canManage: can(r.roles) })) };
+}
+
+// Brings somebody back from the Deleted users tab. They return active or not, exactly as they were when deleted; their old sessions stay ended.
+async function restore(actor, id) {
+  const { target } = await loadManageable(actor, id, { deleted: true });
+  const r = await User.restore(actor.tenantId, id);
+  if (!r) throw notFound('That person is not in the deleted list');
+  await revocation.revoke(id, { block: !r.active });
+  if (r.courseIds.length) await cache.del(`browse:${actor.tenantId}`, ...r.courseIds.map((c) => `catalog:${c}`));
+  return { restored: true, regId: target.regId, name: target.name, subjects: r.subjects };
+}
+
+// Deleting for good (admin only, and only from the Deleted users tab): the person, their progress, attempts, certificates and the messages they sent go.
+async function purge(actor, id) {
+  if (actor.role !== 'admin') throw forbidden('Only an administrator can delete people for good', 'forbidden');
+  await loadManageable(actor, id, { deleted: true });
   await revocation.revoke(id, { block: true }); // the row outlives the account, so a token that is still around keeps being refused
   const files = await User.remove(actor.tenantId, id, actor.id);
   await Promise.all(files.map((f) => fsp.rm(path.join(env.storageDir, f), { force: true }).catch(() => {})));
-  return { deleted: true };
+  return { purged: true };
 }
 
 async function resetPassword(actor, id) {
@@ -180,4 +215,4 @@ async function bulk(actor, rows) {
   return { created, errors };
 }
 
-module.exports = { list, create, update, setActive, remove, resetPassword, bulk, MANAGES };
+module.exports = { list, listDeleted, restore, purge, create, update, setActive, remove, resetPassword, bulk, MANAGES, assertCanManage, assertRolesAllowed, assertDeptsAllowed, scopeOf };
