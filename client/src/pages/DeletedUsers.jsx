@@ -19,7 +19,7 @@ export default function DeletedUsers({ roles, isAdmin, onRestored }) {
   const [data, setData] = useState(null);
   const [picked, setPicked] = useState(() => new Map());
   const [opened, setOpened] = useState(() => new Set()); // phone view: whose card is open
-  const toggleOpen = (id) => setOpened((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleOpen = (id) => setOpened((s) => (s.has(id) ? new Set() : new Set([id]))); // one card open at a time: opening another closes the first
 
   const load = useCallback(async () => {
     const p = new URLSearchParams({ limit: PAGE, offset: page * PAGE });

@@ -167,7 +167,7 @@ export default function Users() {
   const [picked, setPicked] = useState(() => new Map()); // id -> person, kept across pages and filters
   const [bulkMode, setBulkMode] = useState(null);         // 'update' | 'delete'
   const [opened, setOpened] = useState(() => new Set());  // phone view: the people whose card is open
-  const toggleOpen = (id) => setOpened((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleOpen = (id) => setOpened((s) => (s.has(id) ? new Set() : new Set([id]))); // one card open at a time: opening another closes the first
 
   const loadMeta = useCallback(() => api.get('/meta/departments').then(setMeta).catch((e) => toast(e.message, 'warn')), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadMeta(); }, [loadMeta]);

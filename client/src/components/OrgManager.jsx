@@ -9,6 +9,8 @@ export default function OrgManager({ meta, reload }) {
   const [depts, setDepts] = useState(null);
   const [dform, setDform] = useState(null); // { id?, code, name }
   const canDept = meta.canManageDepartments;
+  const [opened, setOpened] = useState(() => new Set()); // phone view: whose card is open
+  const toggleOpen = (id) => setOpened((s) => (s.has(id) ? new Set() : new Set([id]))); // one card open at a time: opening another closes the first
 
   const loadDepts = () => api.get('/departments').then((d) => setDepts(d.departments)).catch((e) => toast(e.message, 'warn'));
   useEffect(() => { loadDepts(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -39,16 +41,23 @@ export default function OrgManager({ meta, reload }) {
           </form>
         )}
         <div className="tbl-wrap">
-          <table className="tbl cards">
+          <table className="tbl cards acc">
             <thead><tr><th>Code</th><th>Name</th><th>People</th><th>Subjects</th>{canDept && <th />}</tr></thead>
             <tbody>
               {(depts || []).map((d) => (
-                <tr key={d.id}>
-                  <td data-l="Code" className="mono"><b>{d.code}</b></td><td data-l="Name">{d.name}</td><td data-l="People">{d.people}</td><td data-l="Subjects">{d.subjects}</td>
-                  {canDept && <td><div className="row gap" style={{ flexWrap: 'nowrap' }}><button className="btn btn-sm" onClick={() => setDform({ id: d.id, code: d.code, name: d.name })}>Edit</button><button className="btn btn-sm" onClick={() => askDelete(d)}>Delete</button></div></td>}
+                <tr key={d.id} className={opened.has(d.id) ? 'open' : ''}>
+                  {/* phones: the department as one line that opens to show the rest (wider screens show the normal columns) */}
+                  <td className="acc-head">
+                    <button type="button" className="acc-btn" aria-expanded={opened.has(d.id)} onClick={() => toggleOpen(d.id)}>
+                      <span className="acc-who"><b>{d.name}</b><span className="small muted"><span className="mono">{d.code}</span> · {d.people} {d.people === 1 ? 'person' : 'people'} · {d.subjects} {d.subjects === 1 ? 'subject' : 'subjects'}</span></span>
+                      <Icon name="chevD" />
+                    </button>
+                  </td>
+                  <td data-l="Code" className="mono acc-dup"><b>{d.code}</b></td><td data-l="Name" className="acc-dup">{d.name}</td><td data-l="People" className="acc-more">{d.people}</td><td data-l="Subjects" className="acc-more">{d.subjects}</td>
+                  {canDept && <td className="acc-more acc-wide"><div className="row gap" style={{ flexWrap: 'nowrap' }}><button className="btn btn-sm" onClick={() => setDform({ id: d.id, code: d.code, name: d.name })}>Edit</button><button className="btn btn-sm" onClick={() => askDelete(d)}>Delete</button></div></td>}
                 </tr>
               ))}
-              {depts && !depts.length && <tr><td colSpan={5} className="muted">No departments yet.</td></tr>}
+              {depts && !depts.length && <tr><td colSpan={5} className="muted acc-wide">No departments yet.</td></tr>}
             </tbody>
           </table>
         </div>
