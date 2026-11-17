@@ -206,8 +206,9 @@ main.enter > * { animation: rise 0.45s cubic-bezier(.2,.8,.2,1) both; }
 .glance-card b { display: block; margin: 2px 0 6px; font-size: 0.98rem; line-height: 1.3; }
 .glance-card .chip { margin-top: 2px; }
 .gc-ico { flex: none; width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 1.2rem; color: #fff;
-  background: linear-gradient(150deg, var(--h1, #f29a3a), var(--h2, #c2571f)); box-shadow: 4px 6px 14px rgba(0,0,0,.15), inset 2px 2px 3px rgba(255,255,255,.4); }
+  background: linear-gradient(150deg, var(--h1, var(--accent-from)), var(--h2, var(--accent-to))); box-shadow: 4px 6px 14px rgba(0,0,0,.15), inset 2px 2px 3px rgba(255,255,255,.4); }
 .gc-ico.live { --h1: #ff7a7f; --h2: #d0303a; }
+.glance-card .progress > span { background: linear-gradient(90deg, var(--accent-from), var(--accent)); } /* the Home tiles follow the selected colour palette */
 .gc-ico .ic { width: 26px; height: 26px; }
 .gc-ring { position: relative; display: grid; place-items: center; flex: none; }
 .gc-ring b { position: absolute; margin: 0; font-size: 0.8rem; }

@@ -32,7 +32,7 @@ export default function Home() {
       <div className="glance">
         {inProgress && (
           <Block id="home.continue"><Link className="clay glance-card continue" to={`/course/${inProgress.c.id}`}>
-            <span className="gc-ico" style={{ '--h1': inProgress.c.hue[0], '--h2': inProgress.c.hue[1] }}>{inProgress.c.glyph}</span>
+            <span className="gc-ico">{inProgress.c.glyph}</span>
             <div><small>Continue learning</small><b>{inProgress.c.title}</b><div className="progress"><span style={{ width: `${inProgress.p}%` }} /></div><small>{inProgress.p}% complete</small></div>
           </Link></Block>
         )}
