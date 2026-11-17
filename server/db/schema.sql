@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS students (
   programme      VARCHAR(80)  NOT NULL,
   batch          VARCHAR(40)  NOT NULL,
   attendance     DECIMAL(5,2) NULL DEFAULT NULL,   -- students only; NULL until their first college day has been counted
-  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,   -- attendance is counted from this day, not from the start of the college calendar
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,   -- attendance is counted from this day, unless attendance_from says otherwise
+  attendance_from DATE        NULL,                               -- set by the admin: the day attendance starts counting for this student (NULL = the day the account was created)
   deleted_at     DATETIME     NULL,           -- set when the person was deleted: hidden everywhere and locked out, but nothing is erased until they are deleted for good
   deleted_by     BIGINT UNSIGNED NULL,
   deleted_info   VARCHAR(4000) NULL,          -- JSON: whether the account was active, and the subjects they taught (so a restore can hand them back)

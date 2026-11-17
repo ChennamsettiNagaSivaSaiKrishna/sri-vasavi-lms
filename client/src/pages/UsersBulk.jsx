@@ -62,11 +62,11 @@ export function BulkResult({ res, preview }) {
 const TEXT_FIELDS = [['advisor', 'Advisor'], ['batch', 'Batch'], ['programme', 'Programme']];
 
 // ---- update fields of the selected people at once (preview first, then apply)
-export function BulkUpdatePanel({ people, deptOptions, roleOptions, onClose, onDone }) {
+export function BulkUpdatePanel({ people, deptOptions, roleOptions, isAdmin, onClose, onDone }) {
   const { toast } = useUI();
   const [step, setStep] = useState('form'); // form | preview | done
   const [on, setOn] = useState({});
-  const [v, setV] = useState({ year: '', deptMode: 'add', depts: [], rolesAdd: [], rolesRemove: [], active: 'true', advisor: '', batch: '', programme: '' });
+  const [v, setV] = useState({ year: '', deptMode: 'add', depts: [], rolesAdd: [], rolesRemove: [], active: 'true', advisor: '', batch: '', programme: '', attMode: 'date', attDate: '' });
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k, x) => setV((s) => ({ ...s, [k]: x }));
@@ -79,11 +79,12 @@ export function BulkUpdatePanel({ people, deptOptions, roleOptions, onClose, onD
     if (on.depts) c.departments = { mode: v.deptMode, ids: v.depts };
     if (on.roles) c.roles = { add: v.rolesAdd, remove: v.rolesRemove };
     if (on.active) c.active = v.active === 'true';
+    if (isAdmin && on.att) c.attendanceFrom = v.attMode === 'reset' ? null : v.attDate;
     TEXT_FIELDS.forEach(([k]) => { if (on[k]) c[k] = v[k]; });
     return c;
   }, [on, v]);
   const problem = !Object.keys(changes).length ? 'Switch on at least one field to change.'
-    : on.depts && !v.depts.length ? 'Choose the departments.' : on.roles && !v.rolesAdd.length && !v.rolesRemove.length ? 'Choose the roles to add or remove.' : '';
+    : isAdmin && on.att && v.attMode === 'date' && !v.attDate ? 'Choose the day attendance starts.' : on.depts && !v.depts.length ? 'Choose the departments.' : on.roles && !v.rolesAdd.length && !v.rolesRemove.length ? 'Choose the roles to add or remove.' : '';
   const dirty = Object.keys(on).some((k) => on[k]);
 
   const run = async (dryRun) => {
@@ -135,6 +136,17 @@ export function BulkUpdatePanel({ people, deptOptions, roleOptions, onClose, onD
             <label className="switch"><input type="checkbox" role="switch" checked={!!on.active} onChange={() => flip('active')} /><span></span> Status</label>
             {on.active && <div className="input-wrap"><select value={v.active} onChange={(e) => set('active', e.target.value)}><option value="true">Active (can sign in)</option><option value="false">Inactive (signed out, cannot sign in)</option></select></div>}
           </div>
+
+          {isAdmin && (
+            <div className={`bk-field ${on.att ? 'on' : ''}`}>
+              <label className="switch"><input type="checkbox" role="switch" checked={!!on.att} onChange={() => flip('att')} /><span></span> Attendance start day</label>
+              {on.att && <>
+                <div className="input-wrap"><select value={v.attMode} onChange={(e) => set('attMode', e.target.value)}><option value="date">Count attendance from this day</option><option value="reset">Count from the day each account was created</option></select></div>
+                {v.attMode === 'date' && <div className="input-wrap"><input type="date" value={v.attDate} onChange={(e) => set('attDate', e.target.value)} aria-label="Attendance counted from" /></div>}
+                <small className="hint">Applies to students only; staff in the selection are left as they are. Everyone's attendance is recalculated.</small>
+              </>}
+            </div>
+          )}
 
           {TEXT_FIELDS.map(([k, label]) => (
             <div key={k} className={`bk-field ${on[k] ? 'on' : ''}`}>

@@ -10,6 +10,7 @@ const uiService = require('./uiService');
 const revocation = require('../config/revocation');
 const cache = require('../config/cache');
 const Setting = require('../models/Setting');
+const attendance = require('./attendanceService');
 
 // Global parameter: when on, an account that starts on the default password must replace it at first sign-in. It is read when the account is created, so it never changes accounts that already exist.
 const mustForce = async (tenantId) => !!(await Setting.all(tenantId)).force_password_change;
@@ -18,6 +19,19 @@ const mustForce = async (tenantId) => !!(await Setting.all(tenantId)).force_pass
 const MANAGES = { admin: '*', principal: ['hod', 'faculty', 'student'], hod: ['faculty', 'student'] };
 // Who may see the directory. Management is read-only.
 const VIEWS = ['admin', 'principal', 'management', 'hod'];
+
+// The day attendance starts counting for a student. undefined = not mentioned (leave as it is); '' / null = back to the day the account was created;
+// a date = that day. Only the administrator may set it.
+function cleanAttendanceFrom(actor, raw) {
+  if (raw === undefined) return undefined;
+  if (actor.role !== 'admin') throw forbidden('Only the administrator can change the day attendance starts', 'forbidden');
+  if (raw === null || raw === '') return null;
+  const d = String(raw);
+  const t = new Date(`${d}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== d) throw bad('Choose a valid date', 'validation');
+  if (d < '2000-01-01' || t.getTime() > Date.now() + 366 * 86400000) throw bad('Choose a date from 2000 up to one year ahead', 'validation');
+  return d;
+}
 
 const REG = /^[A-Z0-9][A-Z0-9_-]{3,23}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -101,10 +115,12 @@ async function create(actor, raw) {
   const d = await cleanInput(actor.tenantId, raw);
   assertRolesAllowed(actor, d.roles);
   assertDeptsAllowed(await scopeOf(actor), d.departmentIds);
+  const from = cleanAttendanceFrom(actor, raw.attendanceFrom);
   if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict(`ID ${d.regId} already exists (if it belonged to somebody you deleted, restore them from the Deleted users tab)`, 'duplicate');
   const pw = raw.password ? String(raw.password) : DEFAULT_PASSWORD;
   if (pw.length < 8) throw bad('Password must be at least 8 characters', 'validation');
   const id = await User.create(actor.tenantId, { ...d, passwordHash: await password.hash(pw), mustChange: !raw.password && (await mustForce(actor.tenantId)) }); // the default password must be replaced at first sign-in (when the global parameter is on)
+  if (from && d.roles.includes('student')) { await User.setAttendanceFrom(actor.tenantId, id, from); await attendance.startChanged(actor.tenantId, id); }
   return { user: await User.byId(actor.tenantId, id), temporaryPassword: raw.password ? undefined : pw };
 }
 
@@ -113,8 +129,10 @@ async function update(actor, id, raw) {
   const d = await cleanInput(actor.tenantId, { ...raw, regId: target.regId }, { partial: true });
   assertRolesAllowed(actor, d.roles);
   assertDeptsAllowed(scope, d.departmentIds);
+  const from = cleanAttendanceFrom(actor, raw.attendanceFrom);
   if (id === actor.id && !d.roles.includes(actor.role)) throw bad('You cannot remove your own active role', 'validation');
   await User.update(actor.tenantId, id, { ...d, email: d.email || target.email, phone: d.phone || target.phone });
+  if (from !== undefined && d.roles.includes('student') && from !== (target.attendanceFrom || null)) { await User.setAttendanceFrom(actor.tenantId, id, from); await attendance.startChanged(actor.tenantId, id); }
   return { user: await User.byId(actor.tenantId, id) };
 }
 
@@ -191,6 +209,7 @@ async function bulk(actor, rows) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 2000) throw bad('Send between 1 and 2000 rows', 'validation');
   const scope = await scopeOf(actor);
   const created = [], errors = [], seen = new Set();
+  let startMoved = false;
   const force = await mustForce(actor.tenantId);
   const defaultHash = await password.hash(DEFAULT_PASSWORD); // one hash for the whole sheet: every new account starts with the same password
   // hash with limited concurrency: scrypt runs on the libuv thread pool
@@ -201,18 +220,23 @@ async function bulk(actor, rows) {
       try {
         const d = await cleanInput(actor.tenantId, raw);
         assertRolesAllowed(actor, d.roles); assertDeptsAllowed(scope, d.departmentIds);
+        // optional "attendance from" column: the day attendance starts counting (day-first dates and Excel dates are fine); only the administrator may use it
+        const rawFrom = raw.attendanceFrom;
+        const from = rawFrom === undefined || rawFrom === null || String(rawFrom).trim() === '' ? undefined : cleanAttendanceFrom(actor, attendance.parseDay(rawFrom));
         if (seen.has(d.regId)) throw conflict('Duplicate ID inside the file', 'duplicate');
         seen.add(d.regId);
         if (await User.regIdExists(actor.tenantId, d.regId)) throw conflict('ID already exists', 'duplicate');
         const pw = DEFAULT_PASSWORD;
         const nid = await User.create(actor.tenantId, { ...d, passwordHash: defaultHash, mustChange: force });
+        if (from && d.roles.includes('student')) { await User.setAttendanceFrom(actor.tenantId, nid, from); startMoved = true; }
         created.push({ row: i + 2, regId: d.regId, name: d.name, temporaryPassword: pw });
       } catch (e) { errors.push({ row: i + 2, regId: String(raw.regId || '').toUpperCase(), message: e.message }); }
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
+  if (startMoved) await attendance.refresh(actor.tenantId); // the calendar may have to reach back to the earliest start day, then every figure follows
   created.sort((a, b) => a.row - b.row); errors.sort((a, b) => a.row - b.row);
   return { created, errors };
 }
 
-module.exports = { list, listDeleted, restore, purge, create, update, setActive, remove, resetPassword, bulk, MANAGES, assertCanManage, assertRolesAllowed, assertDeptsAllowed, scopeOf };
+module.exports = { cleanAttendanceFrom, list, listDeleted, restore, purge, create, update, setActive, remove, resetPassword, bulk, MANAGES, assertCanManage, assertRolesAllowed, assertDeptsAllowed, scopeOf };

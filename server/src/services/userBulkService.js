@@ -6,6 +6,7 @@ const User = require('../models/User');
 const uiService = require('./uiService');
 const revocation = require('../config/revocation');
 const users = require('./userService');
+const attendance = require('./attendanceService');
 const { bad, forbidden } = require('../utils/errors');
 
 const MAX = 500;
@@ -98,7 +99,8 @@ const bulkRestore = (actor, ids) => bulkOnDeleted(actor, ids, users.restore, 're
 const bulkPurge = (actor, ids) => bulkOnDeleted(actor, ids, users.purge, 'purged');
 
 // ---------------------------------------------------------------- update fields
-// changes: { year, departments: { mode: add | replace | remove, ids }, roles: { add, remove }, active, advisor, batch, programme } (only what is present is changed)
+// changes: { year, departments: { mode: add | replace | remove, ids }, roles: { add, remove }, active, advisor, batch, programme, attendanceFrom } (only what is present is changed;
+// attendanceFrom is a date, or null for "the day the account was created", and only the administrator may change it)
 async function cleanChanges(actor, raw) {
   if (!raw || typeof raw !== 'object') throw bad('Choose what to change', 'validation');
   const out = {};
@@ -131,6 +133,7 @@ async function cleanChanges(actor, raw) {
     if (v.length > max) throw bad(`${label} can be up to ${max} characters`, 'validation');
     out[k] = v || '-';
   }
+  if ('attendanceFrom' in raw) out.attendanceFrom = users.cleanAttendanceFrom(actor, raw.attendanceFrom === undefined ? null : raw.attendanceFrom);
   if (!Object.keys(out).length) throw bad('Choose at least one field to change', 'validation');
   return { changes: out, depts };
 }
@@ -142,6 +145,7 @@ async function bulkUpdate(actor, rawIds, rawChanges, { dryRun = false } = {}) {
   const scope = await users.scopeOf(actor);
   const code = (id) => (depts.find((d) => d.id === id) || {}).code || String(id);
   const results = [];
+  let startMoved = false;
   for (const id of ids) {
     const t = await User.byId(actor.tenantId, id);
     if (!t) { results.push({ ...who(null, id), status: 'skipped', reason: 'Not found', changes: [] }); continue; }
@@ -172,6 +176,12 @@ async function bulkUpdate(actor, rawIds, rawChanges, { dryRun = false } = {}) {
     }
     const textNow = { advisor: t.advisor, batch: t.batch, programme: t.programme }, text = {};
     if (!reason) for (const k of Object.keys(TEXT)) if (k in c && c[k] !== textNow[k]) { text[k] = c[k]; diff.push({ field: TEXT[k][0], from: textNow[k] || '–', to: c[k] }); }
+    let startDay;
+    if (!reason && 'attendanceFrom' in c && roles.includes('student') && (c.attendanceFrom || null) !== (t.attendanceFrom || null)) {
+      const created = `${t.joined} (account created)`;
+      startDay = c.attendanceFrom || null;
+      diff.push({ field: 'Attendance counted from', from: t.attendanceFrom || created, to: startDay || created });
+    }
     if (reason) { out('skipped', { reason }); continue; }
     if (!diff.length) { out('unchanged'); continue; }
     if (dryRun) { out('will_update', { changes: diff }); continue; }
@@ -182,9 +192,11 @@ async function bulkUpdate(actor, rawIds, rawChanges, { dryRun = false } = {}) {
       if (active !== t.active) { await User.setActive(actor.tenantId, id, active); await revocation.revoke(id, { block: !active }); }
       else if (diff.some((d) => d.field === 'Roles') && t.roles.some((r) => !roles.includes(r))) await revocation.revoke(id); // a lost role stops working at once
       if (Object.keys(text).length) await User.setFields(actor.tenantId, id, text);
+      if (diff.some((d) => d.field === 'Attendance counted from')) { await User.setAttendanceFrom(actor.tenantId, id, startDay); startMoved = true; }
       out('updated', { changes: diff });
     } catch (e) { out('skipped', { reason: e.message }); }
   }
+  if (startMoved) await attendance.refresh(actor.tenantId); // the calendar may have to reach further back, then every figure follows
   const n = (s) => results.filter((r) => r.status === s).length;
   return { dryRun, summary: { change: n(dryRun ? 'will_update' : 'updated'), unchanged: n('unchanged'), skipped: n('skipped') }, results };
 }

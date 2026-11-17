@@ -122,6 +122,7 @@ const env = require('../src/config/env');
   if (!(await has('courses', 'deleted_at'))) await step('courses.deleted_at', () => conn.query('ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(200) NULL'));
 
   // deleting a person hides and locks them (restorable from the Deleted users tab) instead of erasing them
+  if (!(await has('students', 'attendance_from'))) await step('students.attendance_from', () => conn.query('ALTER TABLE students ADD COLUMN attendance_from DATE NULL'));
   if (!(await has('students', 'deleted_at'))) await step('students.deleted_at', () => conn.query('ALTER TABLE students ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(4000) NULL'));
 
   await conn.end();

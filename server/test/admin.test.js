@@ -351,3 +351,125 @@ test('every search finds the typed words anywhere: roll number, name, email, pho
   assert.equal((await call('DELETE', `/users/${mid.id}`, null, admin.token)).status, 200);
   assert.ok((await ids(`/users/deleted?q=${n}`)).rows.some((r) => r.id === mid.id), 'deleted people are found by what is in their name too');
 });
+
+test('the admin sets the day attendance starts counting, for one student and for many; nobody else can', async () => {
+  const admin = await login('ADMIN01'), hod = (await login('HOD001')).token;
+  const cse = (await call('GET', '/meta/departments', null, admin.token)).body.departments.find((d) => d.code === 'CSE');
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const s0 = (await call('GET', '/admin/settings', null, admin.token)).body.settings;
+  const putSettings = (workingDays) => call('PUT', '/admin/settings', { videoThresholdPct: s0.videoThresholdPct, unitUnlockPct: s0.unitUnlockPct, attendanceThresholdPct: s0.attendanceThresholdPct, attendanceMinMinutes: s0.attendanceMinMinutes, workingDays }, admin.token);
+  assert.equal((await putSettings(7)).status, 200); // every day is a college day, so the test does not depend on the weekday it runs on
+  try {
+    const mk = async (tag, extra = {}) => { const r = await call('POST', '/users', { regId: `AF${tag}${stamp}`, name: `Start ${tag}`, roles: ['student'], departmentIds: [cse.id], year: 1, ...extra }, admin.token); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body.user; };
+    const row = async (u) => (await call('GET', `/users?q=${u.regId}`, null, admin.token)).body.rows.find((r) => r.id === u.id);
+    const a = await mk('A'), b = await mk('B'), c = await mk('C');
+    const edit = (u, extra, tok = admin.token) => call('PUT', `/users/${u.id}`, { name: u.name, roles: ['student'], departmentIds: [cse.id], year: 1, email: u.email, phone: u.phone === '0000000000' ? '' : u.phone, ...extra }, tok);
+
+    // a new student has no college day behind them yet: no figure
+    let r = await row(a);
+    assert.equal(r.attendance, null); assert.equal(r.attendanceFrom, null); assert.match(r.joined, /^\d{4}-\d{2}-\d{2}$/);
+    // the admin moves the start back: every college day since then, with no visit, counts against them
+    assert.equal((await edit(a, { attendanceFrom: day(6) })).status, 200);
+    r = await row(a);
+    assert.equal(r.attendanceFrom, day(6)); assert.equal(r.attendance, 0, 'six days absent');
+    // empty = back to the day the account was created
+    assert.equal((await edit(a, { attendanceFrom: '' })).status, 200);
+    r = await row(a);
+    assert.equal(r.attendanceFrom, null); assert.equal(r.attendance, null);
+    // an edit that does not mention it leaves it alone
+    await edit(b, { attendanceFrom: day(3) });
+    assert.equal((await edit(b, { name: 'Start B renamed' })).status, 200);
+    assert.equal((await row(b)).attendanceFrom, day(3));
+    // bad dates, and nobody but the admin
+    for (const bad of ['2026-02-30', 'tomorrow', '1999-12-31', '2999-01-01']) assert.equal((await edit(a, { attendanceFrom: bad })).status, 400, bad);
+    assert.equal((await edit(a, { attendanceFrom: day(5) }, hod)).status, 403, 'an HOD cannot');
+    assert.equal((await edit(a, {}, hod)).status, 200, 'but can still edit the person');
+    assert.equal((await row(a)).attendanceFrom, null);
+    // creating a student with a start day
+    const d = await mk('D', { attendanceFrom: day(4) });
+    assert.equal((await row(d)).attendanceFrom, day(4)); assert.equal((await row(d)).attendance, 0);
+
+    // many at once: preview, apply, reset; staff in the selection are left alone; HODs cannot
+    const fac = (await call('GET', '/users?q=FAC1001', null, admin.token)).body.rows[0];
+    const bulk = (ids, changes, extra = {}, tok = admin.token) => call('POST', '/users/bulk-update', { ids, changes, ...extra }, tok);
+    let p = await bulk([a.id, c.id, fac.id], { attendanceFrom: day(8) }, { dryRun: true });
+    assert.equal(p.status, 200);
+    assert.deepEqual(p.body.summary, { change: 2, unchanged: 1, skipped: 0 });
+    assert.equal(p.body.results.find((x) => x.id === a.id).changes[0].field, 'Attendance counted from');
+    assert.equal((await row(c)).attendanceFrom, null, 'a preview writes nothing');
+    p = await bulk([a.id, c.id, fac.id], { attendanceFrom: day(8) });
+    assert.deepEqual(p.body.summary, { change: 2, unchanged: 1, skipped: 0 });
+    assert.equal((await row(a)).attendanceFrom, day(8)); assert.equal((await row(c)).attendance, 0);
+    assert.equal((await row(a)).attendance, 0);
+    assert.equal((await bulk([a.id], { attendanceFrom: day(8) })).body.summary.unchanged, 1, 'the same day again changes nothing');
+    assert.equal((await bulk([a.id, c.id], { attendanceFrom: null })).body.summary.change, 2, 'null puts them back to the day the account was created');
+    assert.equal((await row(c)).attendanceFrom, null);
+    assert.equal((await bulk([a.id], { attendanceFrom: day(2) }, {}, hod)).status, 403);
+    assert.equal((await bulk([a.id], { attendanceFrom: 'soon' })).status, 400);
+  } finally { await putSettings(s0.workingDays); }
+});
+
+test('college holidays can be uploaded in bulk: single days, breaks, several date styles, per-row problems', async () => {
+  const admin = (await login('ADMIN01')).token, fac = (await login('FAC1001')).token;
+  const serial = (y, m, d) => (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; // how Excel stores a date
+  for (const d of ['2031-03-03', '2031-03-04', '2031-03-05', '2031-03-06', '2031-03-20', '2031-03-25']) await call('DELETE', `/admin/holidays/${d}`, null, admin); // leftovers of an earlier failed run
+  const rows = [
+    { day: '2031-03-03', label: 'Founders day' },
+    { day: '04/03/2031', to: '06-03-2031', label: 'Exam break' },       // day first, a three-day break
+    { day: serial(2031, 3, 20), label: 'From Excel' },
+    { day: '25.03.2031' },
+    { day: 'nonsense', label: 'bad' },
+    { day: '2031-03-10', to: '2031-03-01' },                           // ends before it starts
+    { day: '2031-04-01', to: '2031-06-30' },                           // longer than a month
+    {},
+    { day: '2031-03-03', label: 'Founders day (again)' },              // the same day twice in the sheet: one day
+  ];
+  const r = await call('POST', '/admin/holidays/bulk', { rows }, admin);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.days, 6, '3 Mar, 4-6 Mar, 20 Mar, 25 Mar');
+  assert.equal(r.body.added, 6); assert.equal(r.body.updated, 0);
+  assert.deepEqual(r.body.errors.map((e) => e.row), [6, 7, 8, 9], 'the sheet row numbers (row 1 is the heading)');
+  assert.match(r.body.errors[0].message, /not a date/); assert.match(r.body.errors[1].message, /before/); assert.match(r.body.errors[2].message, /31 days/);
+  const list = (await call('GET', '/admin/holidays', null, admin)).body.holidays;
+  const get = (d) => list.find((h) => h.day === d);
+  assert.equal(get('2031-03-03').label, 'Founders day (again)'); assert.equal(get('2031-03-05').label, 'Exam break'); assert.equal(get('2031-03-20').label, 'From Excel'); assert.ok(get('2031-03-25'));
+  // uploading the same sheet again updates, adds nothing
+  const again = (await call('POST', '/admin/holidays/bulk', { rows: rows.slice(0, 4) }, admin)).body;
+  assert.equal(again.added, 0); assert.equal(again.updated, 6);
+  // only the admin, and sensible sizes
+  assert.equal((await call('POST', '/admin/holidays/bulk', { rows }, fac)).status, 403);
+  assert.equal((await call('POST', '/admin/holidays/bulk', { rows: [] }, admin)).status, 400);
+  assert.equal((await call('POST', '/admin/holidays/bulk', { rows: Array.from({ length: 501 }, () => ({ day: '2031-05-01' })) }, admin)).status, 400);
+  for (const d of ['2031-03-03', '2031-03-04', '2031-03-05', '2031-03-06', '2031-03-20', '2031-03-25']) await call('DELETE', `/admin/holidays/${d}`, null, admin);
+  assert.ok(!(await call('GET', '/admin/holidays', null, admin)).body.holidays.some((h) => h.day.startsWith('2031-03')));
+});
+
+test('bulk creating users can carry the day attendance starts counting (admin only; day-first and Excel dates)', async () => {
+  const admin = await login('ADMIN01'), hod = (await login('HOD001')).token;
+  const iso = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+  const dayFirst = (n) => iso(n).split('-').reverse().join('/');
+  const serial = (n) => { const [y, m, d] = iso(n).split('-').map(Number); return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86400000; };
+  const s0 = (await call('GET', '/admin/settings', null, admin.token)).body.settings;
+  const putSettings = (workingDays) => call('PUT', '/admin/settings', { videoThresholdPct: s0.videoThresholdPct, unitUnlockPct: s0.unitUnlockPct, attendanceThresholdPct: s0.attendanceThresholdPct, attendanceMinMinutes: s0.attendanceMinMinutes, workingDays }, admin.token);
+  assert.equal((await putSettings(7)).status, 200);
+  try {
+    const id = (tag) => `BC${tag}${stamp}`;
+    const row = (tag, extra = {}) => ({ regId: id(tag), name: `Bulk Start ${tag}`, roles: 'student', departments: 'CSE', year: 1, ...extra });
+    const rows = [row('A', { attendanceFrom: dayFirst(6) }), row('B', { attendanceFrom: serial(5) }), row('C', { attendanceFrom: '' }), row('D', { attendanceFrom: 'nonsense' }), row('E', { attendanceFrom: iso(4) }), { ...row('F', { attendanceFrom: dayFirst(3) }), roles: 'faculty' }];
+    const r = await call('POST', '/users/bulk', { rows }, admin.token);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(r.body.created.map((c) => c.regId).sort(), [id('A'), id('B'), id('C'), id('E'), id('F')].sort());
+    assert.deepEqual(r.body.errors.map((e) => e.regId), [id('D')]); assert.match(r.body.errors[0].message, /not a date/);
+    const find = async (tag) => (await call('GET', `/users?q=${id(tag)}`, null, admin.token)).body.rows.find((x) => x.regId === id(tag));
+    assert.equal((await find('A')).attendanceFrom, iso(6)); assert.equal((await find('A')).attendance, 0, 'six college days with nobody there');
+    assert.equal((await find('B')).attendanceFrom, iso(5), 'an Excel date');
+    assert.equal((await find('C')).attendanceFrom, null); assert.equal((await find('C')).attendance, null, 'no column value: counted from the day the account is created');
+    assert.equal((await find('E')).attendanceFrom, iso(4), 'a plain 2026-11-12 style date');
+    assert.equal((await find('F')).attendanceFrom, null, 'staff have no attendance, so the date is ignored');
+    // an HOD cannot use the column; their rows without a date are created as before
+    const h = await call('POST', '/users/bulk', { rows: [row('G', { attendanceFrom: dayFirst(2) }), row('H')] }, hod);
+    assert.equal(h.status, 200);
+    assert.deepEqual(h.body.created.map((c) => c.regId), [id('H')]);
+    assert.deepEqual(h.body.errors.map((e) => e.regId), [id('G')]); assert.match(h.body.errors[0].message, /Only the administrator/);
+  } finally { await putSettings(s0.workingDays); }
+});

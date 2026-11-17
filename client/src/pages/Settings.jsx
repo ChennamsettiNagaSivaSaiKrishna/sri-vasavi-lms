@@ -1,9 +1,11 @@
 import Loader from '../components/Loader.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { api, fetchBlob } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
+import { loadXLSX } from '../utils/xlsx.js';
+import { downloadText } from '../utils/certificate.js';
 
 const ROWS = [
   ['videoThresholdPct', 'video_threshold_pct', 'Mandatory video watch', 'Share of each video a student must verifiably watch before it counts as complete.'],
@@ -64,6 +66,23 @@ function Holidays() {
     if (!day) return;
     try { await api.post('/admin/holidays', { day, label }); setDay(''); setLabel(''); toast('Holiday added: nobody is marked absent for that day', 'success'); load(); } catch (err) { toast(err.message, 'warn'); }
   };
+  // Many at once: a CSV or Excel sheet with Date, To (optional, for a break) and Reason. CSV is read as plain text so 12/11/2026 stays day-first.
+  const file = useRef(null);
+  const [up, setUp] = useState(null);
+  const [upBusy, setUpBusy] = useState(false);
+  const upload = async (f) => {
+    setUpBusy(true); setUp(null);
+    try {
+      const XLSX = await loadXLSX();
+      const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string', raw: true }) : XLSX.read(await f.arrayBuffer());
+      const sheet = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: true });
+      const pick = (r, ...starts) => { const k = Object.keys(r).find((x) => starts.some((s) => x.trim().toLowerCase().startsWith(s))); return k ? r[k] : ''; };
+      const rows = sheet.map((r) => ({ day: pick(r, 'date', 'from', 'day'), to: pick(r, 'to', 'till', 'until', 'end'), label: String(pick(r, 'reason', 'label', 'holiday', 'name', 'desc', 'occasion')).trim() }));
+      if (!rows.length) throw new Error('The sheet has no rows');
+      const out = await api.post('/admin/holidays/bulk', { rows });
+      setUp(out); toast(`${out.added} added, ${out.updated} updated${out.errors.length ? `, ${out.errors.length} rows with problems` : ''}`, out.errors.length ? 'warn' : 'success'); load();
+    } catch (err) { toast(err.message || 'Could not read that file', 'warn'); } finally { setUpBusy(false); if (file.current) file.current.value = ''; }
+  };
   const remove = async (d) => { try { await api.del(`/admin/holidays/${d}`); toast('Holiday removed: it counts as a college day again', 'success'); load(); } catch (err) { toast(err.message, 'warn'); } };
   return (
     <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
@@ -74,6 +93,19 @@ function Holidays() {
         <label className="field grow" style={{ minWidth: 200 }}><span>Reason (optional)</span><div className="input-wrap"><input value={label} maxLength={80} placeholder="e.g. Diwali" onChange={(e) => setLabel(e.target.value)} /></div></label>
         <button className="btn btn-primary" disabled={!day}><Icon name="plus" /> Add holiday</button>
       </form>
+      <div className="row gap" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <b>Many at once</b>
+        <button type="button" className="btn btn-sm" onClick={() => downloadText('holidays_template.csv', 'Date,To (optional),Reason\n2026-11-12,,Diwali\n2026-12-24,2026-12-31,Winter break\n', 'text/csv')}><Icon name="download" /> Template</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={upBusy} onClick={() => file.current.click()}><Icon name="upload" /> {upBusy ? 'Working…' : 'Upload CSV / Excel'}</button>
+        <input ref={file} type="file" hidden accept=".csv,.xlsx,.xls" onChange={(e) => e.target.files[0] && upload(e.target.files[0])} />
+      </div>
+      <small className="muted">Columns: <span className="mono">Date | To (optional) | Reason</span>. Fill <b>To</b> for a break of several days (up to 31). Dates can be 2026-11-12 or 12/11/2026 (day first), or Excel dates. Days already on the list are updated.</small>
+      {up && (
+        <div className="unfold">
+          <p style={{ margin: 0 }}><b>{up.added}</b> added · <b>{up.updated}</b> updated{up.errors.length ? <> · <b>{up.errors.length}</b> rows skipped</> : null}</p>
+          {up.errors.length > 0 && <ul className="small" style={{ margin: '8px 0 0', paddingLeft: 18 }}>{up.errors.slice(0, 30).map((e) => <li key={e.row} className="err">Row {e.row}: {e.message}</li>)}</ul>}
+        </div>
+      )}
       {!list ? <p className="muted small">Loading…</p> : !list.length ? <p className="muted small">No holidays added.</p> : (
         <div className="tbl-wrap"><table className="tbl cards"><thead><tr><th>Date</th><th>Reason</th><th></th></tr></thead><tbody>
           {list.map((h) => <tr key={h.day}><td data-l="Date"><b>{h.day}</b></td><td data-l="Reason">{h.label || '–'}</td><td><button type="button" className="btn btn-sm" onClick={() => remove(h.day)}><Icon name="trash" /> Remove</button></td></tr>)}

@@ -250,6 +250,7 @@ router.put('/admin/badges', requireRole('admin'), users.putBadges);
 router.delete('/admin/badges', requireRole('admin'), users.resetBadges);
 router.get('/admin/holidays', requireRole('admin'), users.holidays);
 router.post('/admin/holidays', requireRole('admin'), users.addHoliday);
+router.post('/admin/holidays/bulk', requireRole('admin'), users.addHolidaysBulk);
 router.delete('/admin/holidays/:day', requireRole('admin'), users.removeHoliday);
 router.put('/admin/settings', requireRole('admin'), users.putSettings);
 

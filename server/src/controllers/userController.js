@@ -68,4 +68,5 @@ exports.putSettings = wrap(async (req, res) => {
 // College holidays (admin): days the college was closed, so nobody is marked absent for them.
 exports.holidays = wrap(async (req, res) => res.json({ holidays: await attendance.holidays(req.user.tenantId) }));
 exports.addHoliday = wrap(async (req, res) => res.status(201).json(await attendance.addHoliday(req.user.tenantId, req.body && req.body.day, req.body && req.body.label)));
+exports.addHolidaysBulk = wrap(async (req, res) => res.status(201).json(await attendance.addHolidaysBulk(req.user.tenantId, req.body && req.body.rows)));
 exports.removeHoliday = wrap(async (req, res) => res.json(await attendance.removeHoliday(req.user.tenantId, req.params.day)));

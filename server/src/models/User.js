@@ -32,7 +32,7 @@ const User = {
     const W = where.join(' AND ');
     const limit = int(f.limit, 25, 200) || 25, offset = int(f.offset, 0, 1e7);
     const rows = await db.query(
-      `SELECT s.id, s.reg_id AS regId, s.name, s.role AS primaryRole, s.active, s.year, s.attendance, s.programme, s.batch, p.email, p.phone, ${MARKS} AS marks,
+      `SELECT s.id, s.reg_id AS regId, s.name, s.role AS primaryRole, s.active, s.year, s.attendance, s.programme, s.batch, p.email, p.phone, DATE_FORMAT(s.attendance_from, '%Y-%m-%d') AS attendanceFrom, DATE_FORMAT(s.created_at, '%Y-%m-%d') AS joined, ${MARKS} AS marks,
               (SELECT GROUP_CONCAT(r.role ORDER BY r.role) FROM user_roles r WHERE r.user_id = s.id) AS roles,
               (SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id) AS depts,
               (SELECT COUNT(*) FROM faculty_students fs WHERE fs.faculty_id = s.id) AS assigned,
@@ -49,7 +49,7 @@ const User = {
   // People who were deleted are not found here (so no single or bulk action can touch them); { deleted: true } finds them instead (restore, delete for good).
   byId: async (tenantId, id, { deleted = false } = {}) => {
     const r = await db.one(
-      `SELECT s.id, s.reg_id AS regId, s.name, s.role AS primaryRole, s.active, s.year, s.attendance, s.advisor, s.batch, s.programme, p.email, p.phone, s.deleted_info AS deletedInfo
+      `SELECT s.id, s.reg_id AS regId, s.name, s.role AS primaryRole, s.active, s.year, s.attendance, s.advisor, s.batch, s.programme, p.email, p.phone, DATE_FORMAT(s.attendance_from, '%Y-%m-%d') AS attendanceFrom, DATE_FORMAT(s.created_at, '%Y-%m-%d') AS joined, s.deleted_info AS deletedInfo
          FROM students s JOIN student_profiles p ON p.student_id = s.id WHERE s.id = ? AND s.tenant_id = ? AND s.deleted_at IS ${deleted ? 'NOT ' : ''}NULL`, [id, tenantId]);
     if (!r) return null;
     const [roles, depts] = await Promise.all([
@@ -167,6 +167,8 @@ const User = {
     const cols = ['advisor', 'batch', 'programme'].filter((k) => f[k] !== undefined);
     return cols.length ? db.query(`UPDATE students SET ${cols.map((k) => `${k} = ?`).join(', ')} WHERE id = ? AND tenant_id = ?`, [...cols.map((k) => f[k]), id, tenantId]) : null;
   },
+  // the day attendance starts counting for a student (null = the day the account was created)
+  setAttendanceFrom: (tenantId, id, day) => db.query('UPDATE students SET attendance_from = ? WHERE id = ? AND tenant_id = ?', [day || null, id, tenantId]),
   setActive: (tenantId, id, on) => db.query('UPDATE students SET active = ? WHERE id = ? AND tenant_id = ?', [on ? 1 : 0, id, tenantId]),
   setPassword: (tenantId, id, hash, mustChange = false) => db.query('UPDATE students SET password_hash = ?, must_change_password = ? WHERE id = ? AND tenant_id = ?', [hash, mustChange ? 1 : 0, id, tenantId]),
 };

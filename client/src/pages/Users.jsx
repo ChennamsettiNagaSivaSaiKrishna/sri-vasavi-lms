@@ -17,7 +17,7 @@ import { BulkPill, BulkUpdatePanel, BulkDeleteDialog } from './UsersBulk.jsx';
 import DeletedUsers from './DeletedUsers.jsx';
 
 const PAGE = 25;
-const blank = { regId: '', name: '', roles: ['student'], email: '', phone: '', year: '', departmentIds: [] };
+const blank = { regId: '', name: '', roles: ['student'], email: '', phone: '', year: '', attendanceFrom: '', departmentIds: [] };
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 // Which filters make sense for a role: attendance and quiz marks exist only for students, so they appear only for that role.
@@ -28,7 +28,7 @@ const filterFlags = (role) => ({ year: role === 'student', perf: role === 'stude
 let rowKey = 0;
 const newRow = (deptId = '') => ({ key: ++rowKey, deptId: deptId === '' ? '' : String(deptId) });
 
-function Editor({ meta, deptOptions, initial, onClose, onSaved }) {
+function Editor({ meta, deptOptions, initial, isAdmin, onClose, onSaved }) {
   const { toast, modal } = useUI();
   const [f, setF] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ function Editor({ meta, deptOptions, initial, onClose, onSaved }) {
   const save = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      const body = { regId: f.regId, name: f.name, roles: f.roles, email: f.email, phone: f.phone, year: isStudent && f.year !== '' ? Number(f.year) : null, departmentIds };
+      const body = { regId: f.regId, name: f.name, roles: f.roles, email: f.email, phone: f.phone, year: isStudent && f.year !== '' ? Number(f.year) : null, departmentIds, ...(isAdmin && isStudent ? { attendanceFrom: f.attendanceFrom || '' } : {}) };
       const r = editing ? await api.put(`/users/${initial.id}`, body) : await api.post('/users', body);
       if (r.temporaryPassword) {
         modal({ title: 'Account created', body: <><p><b>{r.user.name}</b> ({r.user.regId}) can sign in now.</p><p>Their password is the default one until they change it:</p><p className="mono" style={{ fontSize: '1.2rem' }}>{r.temporaryPassword}</p></>, actions: [{ label: 'Done', cls: 'btn-primary', onClick: (c) => c() }] });
@@ -85,7 +85,9 @@ function Editor({ meta, deptOptions, initial, onClose, onSaved }) {
           <div className="form-grid" style={{ margin: '6px 0 0' }}>
             <Pick label="Department" value={sDept} onChange={setSDept} required><option value="">Choose a department…</option>{deptOptions.map((d) => <option key={d.id} value={d.id}>{d.code} — {d.name}</option>)}</Pick>
             <Pick label="Year of study" value={f.year ?? ''} onChange={(v) => set('year', v)}><option value="">–</option>{[1, 2, 3, 4].map((y) => <option key={y} value={y}>Year {y}</option>)}</Pick>
+            {isAdmin && <label className="field"><span>Attendance counted from</span><div className="input-wrap"><input type="date" value={f.attendanceFrom || ''} onChange={(e) => set('attendanceFrom', e.target.value)} /></div></label>}
           </div>
+          {isAdmin && <small className="hint">Attendance counted from: leave empty to count from the day the account was created{f.joined ? ` (${f.joined})` : ''}. An earlier day also counts the days before the account existed; a later day starts attendance later.</small>}
           <small className="hint">Students can enrol in the published courses of any department from their Courses screen.</small>
         </div>
       )}
@@ -110,7 +112,7 @@ function Editor({ meta, deptOptions, initial, onClose, onSaved }) {
   );
 }
 
-function BulkUpload({ onDone, canHigher }) {
+function BulkUpload({ onDone, canHigher, isAdmin }) {
   const { toast } = useUI();
   const file = useRef(null);
   const [res, setRes] = useState(null);
@@ -120,11 +122,13 @@ function BulkUpload({ onDone, canHigher }) {
     setBusy(true); setRes(null);
     try {
       const XLSX = await loadXLSX();
-      const wb = XLSX.read(await f.arrayBuffer());
+      // a CSV is read as plain text, so a day-first date such as 12/11/2026 is not turned into a month-first one
+      const wb = /[.]csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string', raw: true }) : XLSX.read(await f.arrayBuffer());
       const sheet = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
       const pick = (r, ...names) => { const k = Object.keys(r).find((x) => names.includes(x.trim().toLowerCase())); return k ? String(r[k]).trim() : ''; };
       const rows = sheet.map((r) => ({ regId: pick(r, 'id', 'regid', 'roll', 'roll number', 'reg id'), name: pick(r, 'name', 'full name'), roles: pick(r, 'roles', 'role'), departments: pick(r, 'departments', 'department', 'dept', 'branch'),
-        year: pick(r, 'year'), email: pick(r, 'email'), phone: pick(r, 'phone', 'mobile') }));
+        year: pick(r, 'year'), email: pick(r, 'email'), phone: pick(r, 'phone', 'mobile'),
+        ...(isAdmin ? { attendanceFrom: pick(r, 'attendance from', 'attendance start', 'attendance start date', 'attendance start day', 'attendance counted from', 'start date') } : {}) }));
       if (!rows.length) throw new Error('The sheet has no rows');
       const out = await api.post('/users/bulk', { rows });
       setRes(out); toast(`${out.created.length} created, ${out.errors.length} skipped`, out.errors.length ? 'warn' : 'success'); onDone();
@@ -134,9 +138,9 @@ function BulkUpload({ onDone, canHigher }) {
   return (
     <details className="clay pad">
       <summary><Icon name="upload" /> <b>Bulk provisioning</b> — create many users from CSV / Excel</summary>
-      <p className="muted">Columns: <span className="mono">ID | Name | Roles | Departments | Year | Email | Phone</span>. Use commas for several roles and <span className="mono">|</span> between departments (e.g. <span className="mono">hod,faculty</span> and <span className="mono">CSE|IT</span>). Every new user gets a temporary password (replaced at first sign-in when that is switched on in Global Parameters; after the upload you can download the list of passwords){canHigher ? '' : ' (an HOD can create students and faculty only)'}.</p>
+      <p className="muted">Columns: <span className="mono">ID | Name | Roles | Departments | Year | Email | Phone{isAdmin ? ' | Attendance from' : ''}</span>. Use commas for several roles and <span className="mono">|</span> between departments (e.g. <span className="mono">hod,faculty</span> and <span className="mono">CSE|IT</span>). Every new user gets a temporary password (replaced at first sign-in when that is switched on in Global Parameters; after the upload you can download the list of passwords){canHigher ? '' : ' (an HOD can create students and faculty only)'}.{isAdmin ? <> <b>Attendance from</b> is optional: the day attendance starts counting for that student (2026-06-15 or 15/06/2026, day first). Leave it empty to count from the day the account is created.</> : null}</p>
       <div className="row gap">
-        <button className="btn btn-sm" onClick={() => downloadText('users_template.csv', 'ID,Name,Roles,Departments,Year,Email,Phone\n22A81A0501,Example Student,student,CSE,3,example@svec.edu.in,9876543210\n', 'text/csv')}><Icon name="download" /> Template</button>
+        <button className="btn btn-sm" onClick={() => downloadText('users_template.csv', isAdmin ? 'ID,Name,Roles,Departments,Year,Email,Phone,Attendance from\n22A81A0501,Example Student,student,CSE,3,example@svec.edu.in,9876543210,2026-06-15\n' : 'ID,Name,Roles,Departments,Year,Email,Phone\n22A81A0501,Example Student,student,CSE,3,example@svec.edu.in,9876543210\n', 'text/csv')}><Icon name="download" /> Template</button>
         <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => file.current.click()}><Icon name="upload" /> {busy ? 'Working…' : 'Choose file'}</button>
         <input ref={file} type="file" hidden accept=".csv,.xlsx,.xls" onChange={(e) => e.target.files[0] && parse(e.target.files[0])} />
       </div>
@@ -205,7 +209,7 @@ export default function Users() {
 
   const edit = (u) => {
     setEditor({
-      id: u.id, regId: u.regId, name: u.name, roles: u.roles, email: u.email, phone: u.phone === '0000000000' ? '' : u.phone, year: u.year ?? '',
+      id: u.id, regId: u.regId, name: u.name, roles: u.roles, email: u.email, phone: u.phone === '0000000000' ? '' : u.phone, year: u.year ?? '', attendanceFrom: u.attendanceFrom || '', joined: u.joined,
       departmentIds: meta.departments.filter((d) => u.depts.includes(d.code)).map((d) => d.id),
     });
     setView('people');
@@ -240,8 +244,8 @@ export default function Users() {
           : view === 'deleted' && canManage ? <DeletedUsers key="deleted" roles={user.activeRole === 'hod' ? meta.manageable : meta.roles} isAdmin={user.activeRole === 'admin'} onRestored={load} />
           : (
             <div className="pane-in" key="people" style={{ '--dx': '-22px' }}>
-              {editor && <Editor key={editor.id || 'new'} meta={meta} deptOptions={deptOptions} initial={editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); load(); }} />}
-              {canManage && <Block id="users.bulk"><BulkUpload onDone={load} canHigher={user.activeRole !== 'hod'} /></Block>}
+              {editor && <Editor key={editor.id || 'new'} meta={meta} deptOptions={deptOptions} initial={editor} isAdmin={user.activeRole === 'admin'} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); load(); }} />}
+              {canManage && <Block id="users.bulk"><BulkUpload onDone={load} canHigher={user.activeRole !== 'hod'} isAdmin={user.activeRole === 'admin'} /></Block>}
 
               <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
                 <div className="row gap">
@@ -311,7 +315,7 @@ export default function Users() {
           )}
 
       {view === 'people' && picked.size > 0 && <BulkPill count={picked.size} noun={picked.size === 1 ? 'person selected' : 'people selected'} onUpdate={() => setBulkMode('update')} onDelete={() => setBulkMode('delete')} onClear={() => setPicked(new Map())} />}
-      {bulkMode === 'update' && <BulkUpdatePanel people={people} deptOptions={deptOptions} roleOptions={meta.manageable} onClose={() => setBulkMode(null)} onDone={() => { setPicked(new Map()); load(); }} />}
+      {bulkMode === 'update' && <BulkUpdatePanel people={people} deptOptions={deptOptions} roleOptions={meta.manageable} isAdmin={user.activeRole === 'admin'} onClose={() => setBulkMode(null)} onDone={() => { setPicked(new Map()); load(); }} />}
       {bulkMode === 'delete' && <BulkDeleteDialog people={people} onClose={() => setBulkMode(null)} onDone={(r) => { setPicked((m) => { const n = new Map(m); r.results.filter((x) => x.status === 'deleted').forEach((x) => n.delete(x.id)); return n; }); load(); }} />}
     </div>
   );
