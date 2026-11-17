@@ -17,6 +17,8 @@ export default function DeletedUsers({ roles, isAdmin, onRestored }) {
   const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
   const [picked, setPicked] = useState(() => new Map());
+  const [opened, setOpened] = useState(() => new Set()); // phone view: whose card is open
+  const toggleOpen = (id) => setOpened((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const load = useCallback(async () => {
     const p = new URLSearchParams({ limit: PAGE, offset: page * PAGE });
@@ -62,20 +64,27 @@ export default function DeletedUsers({ roles, isAdmin, onRestored }) {
         </div>
         {!data ? <Loader label="Loading…" /> : (
           <div className="tbl-wrap">
-            <table className="tbl cards">
+            <table className="tbl cards acc has-sel">
               <thead><tr><th className="sel-col"><input type="checkbox" checked={allOnPage} disabled={!pickable.length} onChange={togglePage} aria-label="Select everyone on this page" /></th><th>ID</th><th>Name</th><th>Roles</th><th>Depts</th><th>Deleted</th><th /></tr></thead>
               <tbody>
                 {rows.map((u) => (
-                  <tr key={u.id} className={picked.has(u.id) ? 'picked' : ''}>
+                  <tr key={u.id} className={`${picked.has(u.id) ? 'picked' : ''} ${opened.has(u.id) ? 'open' : ''}`}>
                     <td data-l="Select" className="sel-col">{u.canManage ? <input type="checkbox" checked={picked.has(u.id)} onChange={() => toggle(u)} aria-label={`Select ${u.name}`} /> : null}</td>
-                    <td data-l="ID" className="mono">{u.regId}</td><td data-l="Name"><b>{u.name}</b></td>
-                    <td data-l="Roles"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
-                    <td data-l="Depts">{u.depts.join(', ')}</td>
-                    <td data-l="Deleted">{when(u.deletedAt)}{u.deletedBy ? <small className="muted"> by {u.deletedBy}</small> : null}</td>
-                    <td>{u.canManage ? <div className="row gap" style={{ flexWrap: 'wrap' }}><button type="button" className="btn btn-sm btn-primary" onClick={() => restore([u])}><Icon name="undo" /> Restore</button>{isAdmin && <button type="button" className="btn btn-sm" onClick={() => purge([u])} aria-label={`Delete ${u.name} for good`}><Icon name="trash" /> Delete for good</button>}</div> : <span className="muted small">View only</span>}</td>
+                    <td className="acc-head">
+                      <button type="button" className="acc-btn" aria-expanded={opened.has(u.id)} onClick={() => toggleOpen(u.id)}>
+                        <span className="acc-who"><b>{u.name}</b><span className="small muted"><span className="mono">{u.regId}</span>{u.depts.length ? ` · ${u.depts.join(', ')}` : ''}</span></span>
+                        <span className="acc-tags">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</span>
+                        <Icon name="chevD" />
+                      </button>
+                    </td>
+                    <td data-l="ID" className="mono acc-dup">{u.regId}</td><td data-l="Name" className="acc-dup"><b>{u.name}</b></td>
+                    <td data-l="Roles" className="acc-dup"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
+                    <td data-l="Depts" className="acc-more">{u.depts.join(', ')}</td>
+                    <td data-l="Deleted" className="acc-more">{when(u.deletedAt)}{u.deletedBy ? <small className="muted"> by {u.deletedBy}</small> : null}</td>
+                    <td className="acc-more acc-wide">{u.canManage ? <div className="row gap" style={{ flexWrap: 'wrap' }}><button type="button" className="btn btn-sm btn-primary" onClick={() => restore([u])}><Icon name="undo" /> Restore</button>{isAdmin && <button type="button" className="btn btn-sm" onClick={() => purge([u])} aria-label={`Delete ${u.name} for good`}><Icon name="trash" /> Delete for good</button>}</div> : <span className="muted small">View only</span>}</td>
                   </tr>
                 ))}
-                {!rows.length && <tr><td colSpan={7} className="muted">{q.q || q.role ? 'Nobody deleted matches this search.' : 'Nobody has been deleted.'}</td></tr>}
+                {!rows.length && <tr><td colSpan={7} className="muted acc-wide">{q.q || q.role ? 'Nobody deleted matches this search.' : 'Nobody has been deleted.'}</td></tr>}
               </tbody>
             </table>
           </div>

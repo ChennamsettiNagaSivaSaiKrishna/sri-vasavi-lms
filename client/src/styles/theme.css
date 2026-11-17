@@ -340,6 +340,34 @@ body.exam-mode .topbar { display: none; }
   .tbl.cards td.sel-col input { width: 24px; height: 24px; }
 }
 
+/* tables with class "acc": on phones every row is a card that shows one line (who, roles) and opens on a tap to show the rest and the actions;
+   on wider screens the one-line cell is hidden and the normal columns show */
+.tbl .acc-head { display: none; }
+@media (max-width: 760px) {
+  .tbl.acc tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; padding: 0; overflow: hidden; }
+  .tbl.acc td.acc-head { display: block; grid-column: 1 / -1; padding: 0; }
+  .tbl.acc td.acc-dup, .tbl.acc td.acc-na { display: none !important; }
+  .tbl.acc tr:not(.open) td.acc-more { display: none; }
+  .tbl.acc tr.open td.acc-more { padding: 4px 14px; animation: accIn 0.18s ease both; }
+  .tbl.acc td.acc-wide { grid-column: 1 / -1; }
+  .tbl.acc tr.open td.acc-wide { padding-top: 10px; padding-bottom: 14px; }
+  .tbl.acc tr.open { border-color: rgba(var(--accent-rgb), 0.45); }
+  .acc-btn { appearance: none; border: 0; background: none; font: inherit; color: inherit; text-align: left; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; min-height: 58px; cursor: pointer; }
+  .tbl.acc.has-sel .acc-btn { padding-left: 48px; }
+  .tbl.acc td.sel-col { left: 14px; right: auto; top: 50%; transform: translateY(-50%); z-index: 1; }
+  .tbl.acc tr.open td.sel-col { top: 29px; }
+  .acc-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .acc-who > b { overflow-wrap: anywhere; line-height: 1.25; }
+  .acc-who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acc-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 46%; }
+  .acc-tags .chip { font-size: 0.7rem; padding: 2px 8px; }
+  .acc-btn > svg { flex: none; transition: transform 0.2s ease; color: var(--muted); }
+  .acc-btn[aria-expanded='true'] > svg { transform: rotate(180deg); color: var(--accent); }
+  .acc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 16px; }
+}
+@keyframes accIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tbl.acc tr.open td.acc-more { animation: none; } .acc-btn > svg { transition: none; } }
+
 /* the Publish confirmation: what students will get, with a tick or a cross for each */
 .pub-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
 .pub-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.35; }

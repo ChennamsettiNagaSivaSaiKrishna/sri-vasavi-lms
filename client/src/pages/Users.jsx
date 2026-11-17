@@ -165,6 +165,8 @@ export default function Users() {
   const [showFilters, setShowFilters] = useState(false);
   const [picked, setPicked] = useState(() => new Map()); // id -> person, kept across pages and filters
   const [bulkMode, setBulkMode] = useState(null);         // 'update' | 'delete'
+  const [opened, setOpened] = useState(() => new Set());  // phone view: the people whose card is open
+  const toggleOpen = (id) => setOpened((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const loadMeta = useCallback(() => api.get('/meta/departments').then(setMeta).catch((e) => toast(e.message, 'warn')), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadMeta(); }, [loadMeta]);
@@ -262,30 +264,39 @@ export default function Users() {
                   </div>
                 )}
                 <div className="tbl-wrap">
-                  <table className="tbl cards">
+                  <table className={`tbl cards acc ${canManage ? 'has-sel' : ''}`}>
                     <thead><tr>{canManage && <th className="sel-col"><input type="checkbox" checked={allOnPage} disabled={!pickable.length} onChange={togglePage} aria-label="Select everyone on this page" /></th>}<th>ID</th><th>Name</th><th>Roles</th><th>Depts</th>{showFacultyCol && <th>Assigned students</th>}{showStudentCols && <><th>Courses</th><th>Year</th><th>Att %</th><th>Marks %</th></>}<th>Status</th>{canManage && <th />}</tr></thead>
                     <tbody>
                       {data.rows.map((u) => {
                         const isStu = u.roles.includes('student');
+                        const open = opened.has(u.id);
                         return (
-                          <tr key={u.id} className={`${u.active ? '' : 'off'} ${picked.has(u.id) ? 'picked' : ''}`}>
+                          <tr key={u.id} className={`${u.active ? '' : 'off'} ${picked.has(u.id) ? 'picked' : ''} ${open ? 'open' : ''}`}>
                             {canManage && <td data-l="Select" className="sel-col">{u.canManage ? <input type="checkbox" checked={picked.has(u.id)} onChange={() => togglePick(u)} aria-label={`Select ${u.name}`} /> : null}</td>}
-                            <td data-l="ID" className="mono">{u.regId}</td><td data-l="Name"><b>{u.name}</b></td>
-                            <td data-l="Roles"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
-                            <td data-l="Depts">{u.depts.join(', ')}</td>
-                            {showFacultyCol && <td data-l="Assigned students">{u.assigned}</td>}
+                            {/* phones: the person as one line that opens to show the rest (on wider screens this cell is hidden and the columns show) */}
+                            <td className="acc-head">
+                              <button type="button" className="acc-btn" aria-expanded={open} onClick={() => toggleOpen(u.id)}>
+                                <span className="acc-who"><b>{u.name}</b><span className="small muted"><span className="mono">{u.regId}</span>{u.depts.length ? ` · ${u.depts.join(', ')}` : ''}{isStu && u.year ? ` · Year ${u.year}` : ''}</span></span>
+                                <span className="acc-tags">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}{!u.active && <span className="chip chip-red">Inactive</span>}</span>
+                                <Icon name="chevD" />
+                              </button>
+                            </td>
+                            <td data-l="ID" className="mono acc-dup">{u.regId}</td><td data-l="Name" className="acc-dup"><b>{u.name}</b></td>
+                            <td data-l="Roles" className="acc-dup"><div className="chips">{u.roles.map((r) => <span key={r} className="chip">{ROLE_LABEL[r]}</span>)}</div></td>
+                            <td data-l="Depts" className="acc-more">{u.depts.join(', ')}</td>
+                            {showFacultyCol && <td data-l="Assigned students" className="acc-more">{u.assigned}</td>}
                             {showStudentCols && <>
-                              <td data-l="Courses">{isStu ? u.courses : '–'}</td>
-                              <td data-l="Year">{u.year ?? '–'}</td>
-                              <td data-l="Attendance">{isStu && u.attendance != null ? `${u.attendance}%` : '–'}</td>
-                              <td data-l="Marks">{isStu && u.marks != null ? `${u.marks}%` : '–'}</td>
+                              <td data-l="Courses" className={`acc-more ${isStu ? '' : 'acc-na'}`}>{isStu ? u.courses : '–'}</td>
+                              <td data-l="Year" className={`acc-more ${isStu ? '' : 'acc-na'}`}>{u.year ?? '–'}</td>
+                              <td data-l="Attendance" className={`acc-more ${isStu ? '' : 'acc-na'}`}>{isStu && u.attendance != null ? `${u.attendance}%` : '–'}</td>
+                              <td data-l="Marks" className={`acc-more ${isStu ? '' : 'acc-na'}`}>{isStu && u.marks != null ? `${u.marks}%` : '–'}</td>
                             </>}
-                            <td data-l="Status">{u.active ? <span className="chip chip-green">Active</span> : <span className="chip chip-red">Inactive</span>}</td>
-                            {canManage && <td>{u.canManage ? <div className="row gap" style={{ flexWrap: 'wrap' }}><button className="btn btn-sm" onClick={() => edit(u)}>Edit</button><button className="btn btn-sm" onClick={() => reset(u)}>Reset pw</button><button className="btn btn-sm" onClick={() => toggleActive(u)} disabled={u.id === user.id}>{u.active ? 'Deactivate' : 'Activate'}</button><button className="btn btn-sm" onClick={() => remove(u)} disabled={u.id === user.id} aria-label={`Delete ${u.name}`}><Icon name="trash" /> Delete</button></div> : <span className="muted small">View only</span>}</td>}
+                            <td data-l="Status" className="acc-more">{u.active ? <span className="chip chip-green">Active</span> : <span className="chip chip-red">Inactive</span>}</td>
+                            {canManage && <td className="acc-more acc-wide">{u.canManage ? <div className="row gap" style={{ flexWrap: 'wrap' }}><button className="btn btn-sm" onClick={() => edit(u)}>Edit</button><button className="btn btn-sm" onClick={() => reset(u)}>Reset pw</button><button className="btn btn-sm" onClick={() => toggleActive(u)} disabled={u.id === user.id}>{u.active ? 'Deactivate' : 'Activate'}</button><button className="btn btn-sm" onClick={() => remove(u)} disabled={u.id === user.id} aria-label={`Delete ${u.name}`}><Icon name="trash" /> Delete</button></div> : <span className="muted small">View only</span>}</td>}
                           </tr>
                         );
                       })}
-                      {!data.rows.length && !loading && <tr><td colSpan={11} className="muted">No users match these filters.</td></tr>}
+                      {!data.rows.length && !loading && <tr><td colSpan={11} className="muted acc-wide">No users match these filters.</td></tr>}
                     </tbody>
                   </table>
                 </div>
