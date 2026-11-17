@@ -45,16 +45,17 @@ exports.putBadges = wrap(async (req, res) => res.json(await badgeSvc.put(req.use
 exports.resetBadges = wrap(async (req, res) => res.json(await badgeSvc.reset(req.user)));
 exports.getSettings = wrap(async (req, res) => {
   const s = await Setting.all(req.user.tenantId);
-  res.json({ settings: { videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change }, limits: Setting.LIMITS });
+  res.json({ settings: { videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change, examAwaySeconds: s.exam_away_seconds }, limits: Setting.LIMITS });
 });
 exports.putSettings = wrap(async (req, res) => {
   const b = req.body || {};
   const cur = await Setting.all(req.user.tenantId);
   if (b.attendanceMinMinutes === undefined) b.attendanceMinMinutes = cur.attendance_min_minutes;
   if (b.workingDays === undefined) b.workingDays = cur.working_days;
+  if (b.examAwaySeconds === undefined) b.examAwaySeconds = cur.exam_away_seconds;
   // on = accounts created (or reset) from now on must replace the default password at first sign-in; accounts that exist are not touched
   b.forcePasswordChange = b.forcePasswordChange === undefined ? cur.force_password_change : (b.forcePasswordChange === true || b.forcePasswordChange === 1 ? 1 : 0);
-  const map = { video_threshold_pct: b.videoThresholdPct, unit_unlock_pct: b.unitUnlockPct, attendance_threshold_pct: b.attendanceThresholdPct, attendance_min_minutes: b.attendanceMinMinutes, working_days: b.workingDays, force_password_change: b.forcePasswordChange };
+  const map = { video_threshold_pct: b.videoThresholdPct, unit_unlock_pct: b.unitUnlockPct, attendance_threshold_pct: b.attendanceThresholdPct, attendance_min_minutes: b.attendanceMinMinutes, working_days: b.workingDays, force_password_change: b.forcePasswordChange, exam_away_seconds: b.examAwaySeconds };
   for (const [k, v] of Object.entries(map)) {
     const [lo, hi] = Setting.LIMITS[k];
     if (!Number.isInteger(v) || v < lo || v > hi) throw bad(`${k.replace(/_/g, ' ')} must be a whole number from ${lo} to ${hi}`, 'validation');

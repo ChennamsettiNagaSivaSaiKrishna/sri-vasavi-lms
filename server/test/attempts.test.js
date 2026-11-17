@@ -352,3 +352,64 @@ test('fewer attempts: staff can take attempts away, never below what a student h
   const res = (await call('GET', `/author/tests/${id}/results`, null, w.fac.token)).body.rows.find((x) => x.roll === w.a.regId);
   assert.ok(res.allowed >= res.attempts, 'allowed is never below the attempts used');
 });
+
+test('leaving the exam page and coming back counts as a violation; three submit the paper; a quick reload costs nothing; the admin sets how long', async () => {
+  const w = await world();
+  // the limit is a Global Parameter: 5-300 seconds, admin only
+  const cur = (await call('GET', '/admin/settings', null, w.admin.token)).body.settings;
+  const put = (n, tok = w.admin.token) => call('PUT', '/admin/settings', { videoThresholdPct: cur.videoThresholdPct, unitUnlockPct: cur.unitUnlockPct, attendanceThresholdPct: cur.attendanceThresholdPct, examAwaySeconds: n }, tok);
+  assert.ok(Number.isInteger(cur.examAwaySeconds), 'the parameter is listed');
+  for (const bad of [4, 301, 0, 12.5, 'x']) assert.equal((await put(bad)).status, 400, `${bad} is refused`);
+  assert.equal((await put(10, w.fac.token)).status, 403, 'only the admin changes it');
+  assert.equal((await call('PUT', '/admin/settings', { videoThresholdPct: cur.videoThresholdPct, unitUnlockPct: cur.unitUnlockPct, attendanceThresholdPct: cur.attendanceThresholdPct }, w.admin.token)).status, 200);
+  assert.equal((await call('GET', '/admin/settings', null, w.admin.token)).body.settings.examAwaySeconds, cur.examAwaySeconds, 'leaving it out of a save keeps it');
+  const away = 5; // as short as the admin may set it, so the test is quick
+  assert.equal((await put(away)).status, 200);
+  try {
+  const id = await w.make({ visibility: 'all' });
+  const started = await call('POST', `/tests/${id}/attempts`, { camOk: false }, w.a.token);
+  assert.equal(started.status, 201);
+  const at = started.body.attempt;
+  const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
+  const reopen = async (s = w.a) => (await call('GET', `/tests/${id}/attempt`, null, s.token)).body.attempt;
+  const ping = (s = w.a) => call('POST', `/attempts/${at.id}/ping`, {}, s.token);
+
+  // a quick reload is not leaving
+  let r = await reopen();
+  assert.equal(r.violations, 0); assert.equal(r.away, undefined);
+  assert.equal((await ping()).body.ok, true);
+  assert.equal((await ping(w.b)).status, 404, 'nobody else can ping your attempt');
+
+  // staying on the page (pinging) keeps you present however long it takes
+  await wait(away * 0.6); await ping(); await wait(away * 0.6);
+  r = await reopen();
+  assert.equal(r.violations, 0, 'the gap since the last ping was short');
+
+  // away for longer than the limit: one violation, and the answers given so far are still there
+  const ans = r.state.map((x, i) => (i === 0 ? { ...x, ans: 1 } : x));
+  assert.equal((await call('PUT', `/attempts/${at.id}`, { state: ans, cur: 0 }, w.a.token)).status, 200);
+  await wait(away + 1);
+  r = await reopen();
+  assert.equal(r.violations, 1); assert.ok(r.away && r.away.sec >= away, 'told how long they were away');
+  assert.equal(r.state[0].ans, 1);
+  assert.equal(r.submitted, false);
+  // opening it again straight away is the same absence, not a second one
+  r = await reopen();
+  assert.equal(r.violations, 1); assert.equal(r.away, undefined);
+
+  // when the tab-switch check already recorded the absence (it fires just before the page goes quiet), coming back is not counted twice
+  await wait(1.7); await ping(); // (two violations within 1.5 s count as one)
+  assert.equal((await call('POST', `/attempts/${at.id}/violations`, { why: 'tab switched' }, w.a.token)).body.violations, 2);
+  await wait(away + 1);
+  r = await reopen();
+  assert.equal(r.violations, 2); assert.equal(r.away, undefined);
+
+  // the third time submits the paper
+  await ping(); await wait(away + 1);
+  r = await reopen();
+  assert.equal(r.submitted, true); assert.equal(r.result.reason, 'violations'); assert.equal(r.result.violations, 3);
+  assert.equal((await ping()).body.submitted, true, 'pinging a finished attempt says so');
+  const row = (await call('GET', `/author/tests/${id}/results`, null, w.fac.token)).body.rows.find((x) => x.roll === w.a.regId);
+  assert.equal(row.violations, 3);
+  } finally { await put(cur.examAwaySeconds); }
+});

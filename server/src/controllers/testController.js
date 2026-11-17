@@ -38,6 +38,8 @@ exports.save = wrap(async (req, res) => {
   res.json(await examService.save(req.user, Number(req.params.attemptId), state, cur));
 });
 
+exports.ping = wrap(async (req, res) => res.json(await examService.ping(req.user, Number(req.params.attemptId))));
+
 exports.violation = wrap(async (req, res) => res.json(await examService.violation(req.user, Number(req.params.attemptId), String((req.body && req.body.why) || ''))));
 
 exports.submit = wrap(async (req, res) => res.json(await examService.submit(req.user, Number(req.params.attemptId), req.body && req.body.state)));

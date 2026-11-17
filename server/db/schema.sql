@@ -288,6 +288,7 @@ CREATE TABLE IF NOT EXISTS test_attempts (
   cur            SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   violations     TINYINT UNSIGNED NOT NULL DEFAULT 0,
   cam_ok         TINYINT(1) NOT NULL DEFAULT 0,
+  last_seen_at   TIMESTAMP(3) NULL,                -- the last time the open exam page told the server it was there; coming back after a long gap counts as leaving the exam
   submitted_at   TIMESTAMP(3) NULL,
   reason         ENUM('manual','time','violations') NULL,
   score          SMALLINT UNSIGNED NULL,

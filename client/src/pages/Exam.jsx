@@ -54,7 +54,7 @@ function Preflight({ test, questionCount, onBegin }) {
           <p className="muted">{test.course} · {questionCount} questions · {fmt(test.durationSec)} · {test.marks} marks</p>
           <ul className="rules">
             <li><Icon name="shield" /> Your webcam stays on. A presence check runs every few seconds.</li>
-            <li><Icon name="alert" /> Leaving this tab or window is a violation. <b>3 violations auto-submit</b> the exam.</li>
+            <li><Icon name="alert" /> Leaving this tab or window is a violation, and so is closing the exam and coming back later. <b>3 violations auto-submit</b> the exam, and the timer keeps running while you are away.</li>
             <li><Icon name="lock" /> Submit stays locked for the first <b>{fmt(test.minSubmitSec)}</b> (faculty threshold).</li>
             <li><Icon name="sparkles" /> Questions and options are shuffled for you. Answers auto-save as you go.</li>
           </ul>
@@ -180,6 +180,30 @@ function Run({ attempt, test, onFinished }) {
     document.addEventListener('visibilitychange', onVis); window.addEventListener('blur', onBlur);
     return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('blur', onBlur); };
   }, [attempt.id, closeAllModals, maxViolations, modal, onFinished, stopCam]);
+
+  // ---- "still here": the open exam page tells the server every few seconds. Closing it, opening another page or shutting the browser, then coming back later,
+  // is counted by the server as leaving the exam (a violation, the same as switching tabs). The ping also ends the exam on time if the page missed the clock. ----
+  useEffect(() => {
+    const ping = () => {
+      if (finishing.current) return;
+      api.post(`/attempts/${attempt.id}/ping`, {}).then((r) => { if (r.submitted && !finishing.current) { finishing.current = true; closeAllModals(); stopCam(); onFinished(r.result); } }).catch(() => { /* offline: the next ping tells the server */ });
+    };
+    const t = setInterval(ping, 5000);
+    return () => clearInterval(t);
+  }, [attempt.id, closeAllModals, onFinished, stopCam]);
+
+  // coming back to an exam that had been left open: say so, and count it
+  const shownAway = useRef(false);
+  useEffect(() => {
+    if (!attempt.away || shownAway.current) return;
+    shownAway.current = true;
+    const more = maxViolations - attempt.violations;
+    modal({
+      title: <><Icon name="alert" /> Violation {attempt.violations}/{maxViolations} recorded</>, tone: 'danger',
+      body: <><p>You left the exam page for {attempt.away.sec >= 60 ? `${Math.floor(attempt.away.sec / 60)} min ${attempt.away.sec % 60} s` : `${attempt.away.sec} seconds`} and came back. Leaving the exam, closing it or opening another page, is logged and reported to your invigilator. The timer kept running while you were away.</p><p><b>{more}</b> more violation{more === 1 ? '' : 's'} will auto-submit your exam.</p></>,
+      actions: [{ label: 'Return to exam', cls: 'btn-primary', onClick: (c) => c() }],
+    });
+  }, [attempt.away, attempt.violations, maxViolations, modal]);
 
   // ---- proctoring HUD: camera + presence check ----
   useEffect(() => {

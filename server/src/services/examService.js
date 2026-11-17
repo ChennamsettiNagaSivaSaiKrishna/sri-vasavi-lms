@@ -1,6 +1,7 @@
 const Test = require('../models/Test');
 const Attempt = require('../models/Attempt');
 const Student = require('../models/Student');
+const Setting = require('../models/Setting');
 const Achievement = require('../models/Achievement');
 const progressService = require('./progressService');
 const { mulberry32, hashStr, shuffle } = require('../utils/prng');
@@ -9,6 +10,9 @@ const { bad, conflict, forbidden, notFound } = require('../utils/errors');
 const MAX_VIOLATIONS = 3;
 const GRACE_MS = 5000;     // network slack on the server-authoritative deadline
 const XP_PER_MARK = 15;    // 10 base x 1.5 streak multiplier
+// The open exam page pings every few seconds. Coming back to an open attempt after no ping for the admin's "seconds away" limit (Global Parameters) means the
+// student left the exam page (closed it, opened another page, shut the browser) and counts as a violation, like leaving the tab. A quick reload is shorter and costs nothing.
+const awayMs = async (tenantId) => Number((await Setting.all(tenantId)).exam_away_seconds) * 1000;
 
 // An attempt ends when its time is up or when the quiz closes (the faculty's last date and time), whichever comes first.
 const endsAt = (a, test) => { const own = a.startedAt + test.durationSec * 1000; return test.closesAt ? Math.min(own, Number(test.closesAt)) : own; };
@@ -80,6 +84,25 @@ async function expireIfNeeded(user, attempt, test) {
   return attempt;
 }
 
+// An open attempt is being opened again: if the student was gone for a while, record it (three violations submit the paper). Returns the attempt as it now is,
+// and how long they were away when that cost a violation.
+async function welcomeBack(user, attempt, test) {
+  if (attempt.submittedAt) return { attempt, away: 0 };
+  const away = await Attempt.returned(attempt.id, await awayMs(user.tenantId), 'left the exam page');
+  if (!away) return { attempt, away: 0 };
+  attempt = await Attempt.byId(attempt.id);
+  if (attempt.violations >= MAX_VIOLATIONS) attempt = await finalize(user, attempt, test, 'violations');
+  return { attempt, away };
+}
+
+// What the exam page is sent: the attempt, and (when coming back cost a violation) how long they were away.
+async function resumed(user, attempt, test) {
+  attempt = await expireIfNeeded(user, attempt, test);
+  const back = await welcomeBack(user, attempt, test);
+  const out = await present(back.attempt, test, back.attempt.submittedAt ? [] : await Test.bank(test.id));
+  return back.away ? { ...out, away: { sec: Math.round(back.away / 1000) } } : out;
+}
+
 async function start(user, testId, camOk) {
   const test = await Test.findForStudent(user.id, testId);
   if (!test) throw notFound('Test not found');
@@ -96,17 +119,25 @@ async function start(user, testId, camOk) {
     attempt = await Attempt.find(testId, user.id);
     if (!attempt) throw forbidden('You have no attempts left for this quiz. Ask your faculty if you need another.', 'no_attempts');
   }
-  attempt = await expireIfNeeded(user, attempt, test);
-  return present(attempt, test, attempt.submittedAt ? [] : await Test.bank(testId));
+  return resumed(user, attempt, test);
 }
 
+// Opening the exam page again. An open attempt is handed over only after the "were you away?" check above.
 async function current(user, testId) {
   const test = await Test.findForStudent(user.id, testId);
   if (!test) throw notFound('Test not found');
-  let attempt = await Attempt.find(testId, user.id);
+  const attempt = await Attempt.find(testId, user.id);
   if (!attempt) return null;
-  attempt = await expireIfNeeded(user, attempt, test);
-  return present(attempt, test, attempt.submittedAt ? [] : await Test.bank(testId));
+  return resumed(user, attempt, test);
+}
+
+// The exam page is still open. Also ends an attempt whose time is up even if the page never noticed.
+async function ping(user, attemptId) {
+  let { attempt, test } = await loadOwned(user, attemptId);
+  if (!attempt.submittedAt) attempt = await expireIfNeeded(user, attempt, test);
+  if (attempt.submittedAt) return { submitted: true, result: (await present(attempt, test, [])).result };
+  await Attempt.touch(attemptId);
+  return { ok: true };
 }
 
 async function save(user, attemptId, state, cur) {
@@ -147,4 +178,4 @@ async function reset(user, testId) {
   await Attempt.remove(testId, user.id);
 }
 
-module.exports = { start, current, save, violation, submit, reset, MAX_VIOLATIONS };
+module.exports = { start, current, ping, save, violation, submit, reset, MAX_VIOLATIONS };

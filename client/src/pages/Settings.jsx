@@ -11,6 +11,7 @@ const ROWS = [
   ['attendanceThresholdPct', 'attendance_threshold_pct', 'Minimum attendance', 'Below this the student sees the At risk badge and attendance warnings.'],
   ['attendanceMinMinutes', 'attendance_min_minutes', 'Minutes online to count as present', 'A student who stays signed in (app open and visible) this long on a day is marked present automatically.', ' min'],
   ['workingDays', 'working_days', 'Working days per week', 'The college calendar behind attendance: 5 = Monday to Friday, 6 = Monday to Saturday, 7 = every day. A student is counted absent only on these days, and only from the day their account was created.', ' days'],
+  ['examAwaySeconds', 'exam_away_seconds', 'Exam: seconds away that count as a violation', 'During a proctored quiz, a student who closes the exam page (or opens another page) and comes back after more than this many seconds gets a violation, like switching tabs. Three violations submit the exam. A quick reload under this limit costs nothing. Raise it where connections are poor.', ' s'],
 ];
 
 const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;

@@ -115,6 +115,9 @@ const env = require('../src/config/env');
     await step('test_attempts.attempt_no', () => conn.query('ALTER TABLE test_attempts ADD COLUMN attempt_no TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER student_id, ADD COLUMN counted TINYINT(1) NOT NULL DEFAULT 1 AFTER attempt_no, DROP INDEX uq_attempt, ADD UNIQUE KEY uq_attempt (test_id, student_id, attempt_no)'));
   }
 
+  // the exam page pings the server while it is open, so closing it and coming back later can be told apart from staying on it (attempts already open start with no ping)
+  if (!(await has('test_attempts', 'last_seen_at'))) await step('test_attempts.last_seen_at', () => conn.query('ALTER TABLE test_attempts ADD COLUMN last_seen_at TIMESTAMP(3) NULL AFTER cam_ok'));
+
   // deleting a subject hides it (restorable from Deleted subjects) instead of erasing it
   if (!(await has('courses', 'deleted_at'))) await step('courses.deleted_at', () => conn.query('ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(200) NULL'));
 

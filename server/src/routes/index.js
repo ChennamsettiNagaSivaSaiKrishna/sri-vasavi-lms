@@ -73,6 +73,7 @@ router.get('/tests/:testId/report', tests.report);
 router.post('/tests/:testId/attempts', tests.start);
 router.delete('/tests/:testId/attempt', tests.reset);
 router.put('/attempts/:attemptId', limits.autosave, tests.save);
+router.post('/attempts/:attemptId/ping', limits.autosave, tests.ping);
 router.post('/attempts/:attemptId/violations', tests.violation);
 router.post('/attempts/:attemptId/submit', tests.submit);
 const quizMgr = requireRole('faculty', 'admin', 'hod'); // what each of them may do with a given quiz is decided in quizService.canManage
