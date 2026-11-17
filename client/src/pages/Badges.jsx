@@ -109,7 +109,7 @@ export default function Badges() {
       </section>
 
       <div className="bdg-admin">
-        <div style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+        <div className="bdg-col">
           <section className="clay pad" style={{ display: 'grid', gap: 12 }}>
             <h3 style={{ margin: 0 }}>{KIND[kind].name}</h3>
             <div className="bdg-stage">{sample(kind, cur)}</div>
@@ -198,7 +198,7 @@ export default function Badges() {
             </div>
           </section>
 
-          <section className="clay pad row gap" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+          <section className="clay pad row gap bdg-actions" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
             <button type="button" className="btn btn-sm" onClick={toAll}><Icon name="copy" /> Use this style, icon weight, holder, animation and tilt for every badge</button>
             <button type="button" className="btn btn-sm" onClick={() => set(saved[kind])} disabled={JSON.stringify(saved[kind]) === JSON.stringify(cur)}><Icon name="undo" /> Undo changes to this badge</button>
           </section>
@@ -224,7 +224,7 @@ export default function Badges() {
               ))}
             </div>
           )}
-          <div className="row gap end" style={{ flexWrap: 'wrap' }}>
+          <div className="row gap end bdg-foot" style={{ flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-sm" onClick={resetAll}><Icon name="rotate" /> Reset to built-in</button>
             <button type="button" className="btn btn-sm" disabled={!dirty || busy} onClick={() => setDraft(saved)}>Discard changes</button>
             <button type="button" className="btn btn-primary" disabled={!dirty || busy} onClick={save}><Icon name="save" /> {busy ? 'Saving…' : 'Save badges'}</button>

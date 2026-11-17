@@ -105,9 +105,30 @@
 /* ---- admin Badges page ---- */
 .bdg-admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 @media (min-width: 1100px) { .bdg-admin { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); } .bdg-preview { position: sticky; top: 72px; } }
+/* the editor column and the preview are grids: their one column must be allowed to shrink to the screen, or a wide child (the icon grid) stretches every card past it */
+/* animated badges (beacon, float, shine...) draw outside their box; that must not widen the page. `clip` (unlike `hidden`) keeps the sticky preview working */
+.bdg-admin { overflow-x: clip; }
+.bdg-col { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.bdg-col > section, .bdg-preview > * { min-width: 0; }
+/* long button labels wrap onto a second line instead of running off the card */
+.bdg-actions .btn { white-space: normal; height: auto; text-align: left; line-height: 1.3; }
+/* phones: Save on its own full-width row, then Discard and Reset side by side */
+@media (max-width: 640px) {
+  .bdg-foot { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .bdg-foot .btn { width: 100%; justify-content: center; }
+  .bdg-foot .btn-primary { grid-column: 1 / -1; order: -1; min-height: 46px; }
+}
+@media (max-width: 640px) { .bdg-actions { display: grid; } .bdg-actions .btn { width: 100%; justify-content: flex-start; } }
+.bdg-preview { grid-template-columns: minmax(0, 1fr); }
 .bdg-kinds { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: thin; }
 .bdg-kinds button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 14px; padding: 8px 10px; font-weight: 700; cursor: pointer; min-height: 44px; }
 .bdg-kinds button.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* phones: every badge kind in view as a two-column grid (badge above its name), instead of a strip that hides most of them */
+@media (max-width: 640px) {
+  .bdg-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding: 4px 2px; }
+  .bdg-kinds button { flex-direction: column; justify-content: center; gap: 6px; text-align: center; padding: 10px 6px; min-height: 76px; }
+  .bdg-kinds button .small { line-height: 1.2; }
+}
 .bdg-pickgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .bdg-pickgrid button { display: grid; place-items: center; gap: 8px; min-height: 74px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-2, transparent); color: var(--ink); cursor: pointer; font-size: 0.72rem; font-weight: 600; }
 .bdg-pickgrid button.on { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--surface); }
