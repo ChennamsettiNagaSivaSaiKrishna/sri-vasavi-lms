@@ -122,6 +122,10 @@ const env = require('../src/config/env');
   if (!(await has('courses', 'deleted_at'))) await step('courses.deleted_at', () => conn.query('ALTER TABLE courses ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(200) NULL'));
 
   // deleting a person hides and locks them (restorable from the Deleted users tab) instead of erasing them
+  // achievement badges have levels (Bronze I ... Legendary III); badges that were already earned count as level 1 and need no celebration
+  if (!(await has('student_badges', 'level'))) await step('student_badges.level', () => conn.query('ALTER TABLE student_badges ADD COLUMN level TINYINT UNSIGNED NOT NULL DEFAULT 1, ADD COLUMN seen_level TINYINT UNSIGNED NOT NULL DEFAULT 1').then(() => conn.query('ALTER TABLE student_badges ALTER COLUMN seen_level SET DEFAULT 0')));
+  // the badges a student chooses to show next to their name (at most 5, in an order they pick)
+  if (!(await has('student_badges', 'showcase'))) await step('student_badges.showcase', () => conn.query('ALTER TABLE student_badges ADD COLUMN showcase TINYINT UNSIGNED NULL'));
   if (!(await has('students', 'attendance_from'))) await step('students.attendance_from', () => conn.query('ALTER TABLE students ADD COLUMN attendance_from DATE NULL'));
   if (!(await has('students', 'deleted_at'))) await step('students.deleted_at', () => conn.query('ALTER TABLE students ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(4000) NULL'));
 

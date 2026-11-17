@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { Block } from '../context/UIConfigContext.jsx';
 
 import Avatar from '../components/Avatar.jsx';
 import FlameBadge from '../components/FlameBadge.jsx';
+import AchBadge, { MiniStack } from '../components/AchBadge.jsx';
+import ScrollBox from '../components/ScrollBox.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
@@ -55,7 +57,7 @@ function Heatmap({ activity }) {
 export default function Achievements() {
   const { user, patchUser } = useAuth();
   const { toast } = useUI();
-  const ach = useApi('/achievements'), act = useApi('/achievements/activity'), board = useApi('/achievements/leaderboard');
+  const ach = useApi('/achievements'), act = useApi('/achievements/activity');
   const [anon, setAnon] = useState(!!user.anonymous);
   useEffect(() => { setAnon(!!user.anonymous); }, [user.anonymous]);
 
@@ -65,6 +67,69 @@ export default function Achievements() {
   };
 
   const a = ach.data;
+  // unlocks the student has not seen yet: the pop plays, then the server is told so it does not play again
+  const fresh = (a?.badges || []).filter((b) => b.isNew);
+  const freshKey = fresh.map((b) => `${b.key}:${b.level}`).join(',');
+  useEffect(() => {
+    if (!freshKey) return undefined;
+    toast(`New badge: ${fresh.map((b) => (b.tierName ? `${b.name} · ${b.tierName} ${b.stepName}` : b.name)).join(', ')}`, 'success');
+    const t = setTimeout(() => { api.post('/achievements/badges/seen', {}).then(() => ach.reload(true)).catch(() => {}); }, 3500);
+    return () => clearTimeout(t);
+  }, [freshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // badges: a filter on top of a fixed-height scroll box
+  const [filter, setFilter] = useState('all');
+  const shownBadges = (a?.badges || []).filter((b) => filter === 'all' || (filter === 'earned' ? b.earned : !b.earned));
+
+  // leaderboard: everyone in the department, a page at a time as the box is scrolled; my own row stays pinned while it is out of view
+  const [lb, setLb] = useState({ rows: [], total: 0, me: null, loading: true });
+  const [pin, setPin] = useState('');            // '' (my row is on screen), 'top' (scrolled past it) or 'bot' (it is further down)
+  const lbRef = useRef(null), lbBusy = useRef(false), jumpNow = useRef(false);
+  const loadPage = useCallback(async (offset, limit = 50) => {
+    if (lbBusy.current) return null;
+    lbBusy.current = true;
+    try {
+      const d = await api.get(`/achievements/leaderboard?limit=${limit}&offset=${offset}`);
+      setLb((s) => ({ rows: [...s.rows.slice(0, offset), ...d.rows], total: d.total, me: d.me, loading: false }));
+      return d;
+    } catch { setLb((s) => ({ ...s, loading: false })); return null; } finally { lbBusy.current = false; }
+  }, []);
+  useEffect(() => { loadPage(0); }, [loadPage]);
+  const loadMore = () => { if (lb.rows.length < lb.total) loadPage(lb.rows.length); };
+  const myRow = () => (lbRef.current ? lbRef.current.querySelector('li.me') : null);
+  const calcPin = useCallback(() => {
+    const s = lbRef.current;
+    if (!s || !lb.me) { setPin(''); return; }
+    const el = s.querySelector('li.me');
+    if (!el) { setPin('bot'); return; }          // my row is further down than what has been loaded so far
+    const top = el.offsetTop, bot = top + el.offsetHeight, v0 = s.scrollTop, v1 = v0 + s.clientHeight;
+    setPin(bot <= v0 + 6 ? 'top' : top >= v1 - 6 ? 'bot' : '');
+  }, [lb.me]);
+  useEffect(() => { calcPin(); }, [lb.rows, calcPin]);
+  const jumpToMe = async () => {
+    const go = () => { const el = myRow(); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return !!el; };
+    if (go()) return;
+    let n = lb.rows.length;                      // not loaded yet: load down to my rank first
+    for (let tries = 0; tries < 30 && n < Math.min(lb.total, lb.me.rank + 5); tries++) {
+      const d = await loadPage(n, Math.min(100, lb.me.rank + 5 - n));
+      if (!d) { await new Promise((r) => setTimeout(r, 150)); continue; }
+      if (!d.rows.length) break;
+      n += d.rows.length;
+    }
+    jumpNow.current = true; setLb((s) => ({ ...s }));
+  };
+  useEffect(() => { if (jumpNow.current) { jumpNow.current = false; const el = myRow(); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } });
+  const lbRow = (r, key) => {
+    const hidden = r.me ? anon : r.hidden;
+    const name = hidden && r.me ? `Anonymous Scholar #${((r.rank * 37 + 11) % 90) + 10}` : r.name;
+    return (
+      <li key={key} className={`${r.me ? 'me' : ''} ${hidden ? 'anon' : ''}`}>
+        <span className={`rank r${r.rank}`}>{r.rank}</span>
+        <span className="lb-av">{r.me ? <Avatar kind={user.avatar} /> : hidden ? <Icon name="eyeOff" /> : r.name.split(' ').map((x) => x[0]).join('')}</span>
+        <span className="lb-who"><span className="lb-name" title={name}>{name}{r.me && <> <small>(you)</small></>}</span><MiniStack badges={r.badges} /></span>
+        <span className="lb-xp mono">{r.xp.toLocaleString()} XP</span>
+      </li>
+    );
+  };
   const today = new Date().getDay();
   const xp = a?.xp, streak = a?.streak;
   const pctXP = xp ? Math.min(100, Math.max(0, (xp.current / Math.max(1, xp.next)) * 100)) : 0; // never wider than its track, whatever the stored numbers are
@@ -100,28 +165,34 @@ export default function Achievements() {
 
       <div className="ach-grid">
         <Block id="ach.badges"><section className="clay pad">
-          <h3>Badges</h3>
-          <div className="badges">{(a?.badges || []).map((b) => (
-            <div key={b.name} className={`badge ${b.earned ? '' : 'locked'}`} data-tip={`<b>${esc(b.name)}</b><br>${esc(b.desc)}${b.earned ? '' : '<br><i>Locked</i>'}`}>
-              <span className="badge-orb" style={{ '--t': b.tone }}><Icon name={b.earned ? b.icon : 'lock'} /></span><b>{b.name}</b></div>
-          ))}</div>
+          <div className="row" style={{ alignItems: 'center' }}><h3 style={{ margin: 0 }}>Badges</h3><span className="ab-count">{(a?.badges || []).filter((b) => b.earned).length} of {(a?.badges || []).length} earned</span></div>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>Each badge climbs from Bronze to Legendary, three levels in every tier. A badge you have not earned yet fills up like a glass as you get closer. Choose up to 5 to show next to your name in Personal information.</p>
+          {fresh.length > 0 && <div className="ab-new" role="status"><span>New:</span>{fresh.map((b) => <b key={b.key}>{b.tierName ? `${b.name} · ${b.tierName} ${b.stepName}` : b.name}</b>)}</div>}
+          <div className="ab-filter" role="group" aria-label="Show badges">{[['all', 'All'], ['earned', 'Earned'], ['going', 'In progress']].map(([k, l]) => <button key={k} type="button" className={filter === k ? 'on' : ''} aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}</div>
+          <ScrollBox height={360} label="Badges">
+            <div className="ab-grid">{shownBadges.map((b) => (
+              <AchBadge key={b.key} b={b} tip={`<b>${esc(b.name)}</b><br>${esc(b.desc)}<br><i>${b.earned ? (b.tierName ? `${esc(b.tierName)} ${b.stepName}` : 'Earned') : 'Not earned yet'}</i>`} />
+            ))}</div>
+          </ScrollBox>
+          {shownBadges.length > 6 && <p className="sbox-note">Scroll for more badges</p>}
         </section></Block>
         <Block id="ach.leaderboard"><section className="clay pad">
           <div className="lb-head"><h3>Department leaderboard <small className="muted">{user.departmentCode}</small></h3>
             <label className="switch"><input type="checkbox" id="anon" checked={anon} onChange={(e) => toggleAnon(e.target.checked)} /><span></span><Icon name="eyeOff" /> Anonymous mode</label></div>
-          <ol className="leaderboard" id="lb">
-            {(board.data?.rows || []).map((r, i) => {
-              const hidden = r.me ? anon : r.hidden;
-              const name = hidden && r.me ? `Anonymous Scholar #${((i * 37 + 11) % 90) + 10}` : r.name;
-              return (
-                <li key={r.rank} className={`${r.me ? 'me' : ''} ${hidden ? 'anon' : ''}`}>
-                  <span className={`rank r${r.rank}`}>{r.rank}</span>
-                  <span className="lb-av">{r.me ? <Avatar kind={user.avatar} /> : hidden ? <Icon name="eyeOff" /> : r.name.split(' ').map((x) => x[0]).join('')}</span>
-                  <span className="lb-name">{name}{r.me && <> <small>(you)</small></>}</span><span className="lb-xp mono">{r.xp.toLocaleString()} XP</span>
-                </li>
-              );
-            })}
-          </ol>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>{lb.total ? `Everyone in your department: ${lb.total} student${lb.total === 1 ? '' : 's'}. ` : ''}The badges next to a name are the ones that student chose to show.</p>
+          <ScrollBox height={400} scrollerRef={lbRef} onScroll={calcPin} onNearEnd={loadMore} label="Department leaderboard"
+            overlay={lb.me && pin ? (
+              <div className={`lb-pin ${pin}`}>
+                {pin === 'bot' && <button type="button" className="jump" onClick={jumpToMe}>Jump to my row ↓</button>}
+                <ol className="leaderboard">{lbRow(lb.me, 'pin')}</ol>
+                {pin === 'top' && <button type="button" className="jump" onClick={jumpToMe}>Jump to my row ↑</button>}
+              </div>
+            ) : null}>
+            <ol className="leaderboard" id="lb">{lb.rows.map((r, i) => lbRow(r, `${r.rank}-${i}`))}</ol>
+            {lb.loading && <p className="sbox-note">Loading…</p>}
+            {!lb.loading && lb.rows.length < lb.total && <p className="sbox-note">Loading more…</p>}
+          </ScrollBox>
+          {lb.total > 8 && <p className="sbox-note">Scroll to see all {lb.total} students</p>}
         </section></Block>
       </div>
 

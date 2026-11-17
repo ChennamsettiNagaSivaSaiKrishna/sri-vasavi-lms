@@ -25,7 +25,8 @@ test('no password, access code, key or server address is written into the pages'
 });
 
 test('markup is put on the screen only in the reviewed places', () => {
-  const allowed = new Set(['components/Avatar.jsx', 'components/Icon.jsx', 'components/FlameBadge.jsx', 'components/widgets.jsx']);
+  // AchBadge.jsx draws the built-in icon paths (the same fixed table Icon.jsx uses, looked up by the badge's icon name; an unknown name draws nothing) inside the glass
+  const allowed = new Set(['components/Avatar.jsx', 'components/Icon.jsx', 'components/FlameBadge.jsx', 'components/widgets.jsx', 'components/AchBadge.jsx']);
   const found = hits(/dangerouslySetInnerHTML/).map((h) => h.split(':')[0]).filter((f) => !allowed.has(f));
   assert.deepEqual(found, [], 'a new dangerouslySetInnerHTML must be reviewed and added to this list');
   assert.deepEqual(hits(/\.innerHTML\s*=(?!=)/, (f) => f !== 'components/widgets.jsx'), [], 'only the rich-text editor writes innerHTML');

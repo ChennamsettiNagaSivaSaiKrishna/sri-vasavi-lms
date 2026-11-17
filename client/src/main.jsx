@@ -13,6 +13,7 @@ import './styles/motion.css';
 import './styles/tailwind.css';
 import './styles/mobile.css';
 import './styles/badges.css';
+import './styles/achbadges.css';
 import { loadAppFonts } from './utils/fonts.js';
 
 loadAppFonts();

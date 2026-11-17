@@ -4,6 +4,7 @@ import { Block } from '../context/UIConfigContext.jsx';
 
 import Avatar, { AVATARS } from '../components/Avatar.jsx';
 import AvatarStudio from '../components/AvatarStudio.jsx';
+import BadgePicker from '../components/BadgePicker.jsx';
 import { is3d } from '../utils/avatar3d.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
@@ -138,6 +139,8 @@ export default function Profile() {
         <p className="muted small" style={{ margin: '4px 0 12px' }}>Pick a look and move your mouse over the preview — the head follows it. Your avatar appears in the sidebar and on your profile.</p>
         <AvatarStudio saved={user.avatar} onSave={saveAvatar} />
       </section></Block>
+
+      {student && <Block id="profile.badges"><BadgePicker /></Block>}
 
       <Block id="profile.password"><section className="clay pad">
         <div className="sec-title"><h3><Icon name="lock" /> Change password</h3></div>

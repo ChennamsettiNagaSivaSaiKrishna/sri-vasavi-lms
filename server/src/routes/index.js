@@ -59,6 +59,8 @@ router.delete('/notes/:noteId', course.deleteNote);
 router.get('/achievements', ach.overview);
 router.get('/achievements/activity', ach.activity);
 router.get('/achievements/leaderboard', ach.leaderboard);
+router.post('/achievements/badges/seen', ach.badgesSeen);
+router.put('/achievements/showcase', requireRole('student'), ach.setShowcase); // which badges (at most 5) the student shows next to their name
 
 // --- personal information
 router.get('/profile', profile.get);

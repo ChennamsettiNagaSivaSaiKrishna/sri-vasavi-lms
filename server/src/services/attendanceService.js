@@ -2,6 +2,7 @@ const db = require('../config/db');
 const cache = require('../config/cache');
 const Setting = require('../models/Setting');
 const { bad } = require('../utils/errors');
+const badgeEngine = require('./badgeEngine');
 
 // Automatic attendance (students only). The signed-in student app sends a heartbeat every ~2 minutes while the tab is visible.
 // A student is PRESENT for a day once the counted online time reaches the admin-set minutes (default 10).
@@ -93,6 +94,7 @@ async function ping(user) {
   const row = await db.one('SELECT online_sec AS sec, present FROM activity_days WHERE student_id = ? AND day = CURDATE()', [user.id]);
   if (row.present) {
     presentCache.set(user.id, day);
+    badgeEngine.soon(user); // present today: counts towards Always Present, Video Marathon and the streak badges
     await recompute(user.tenantId, user.id);
     return { present: true };
   }

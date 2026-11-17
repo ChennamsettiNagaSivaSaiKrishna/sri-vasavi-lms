@@ -35,5 +35,8 @@ exports.avatar = wrap(async (req, res) => {
 exports.anonymous = wrap(async (req, res) => {
   if (typeof (req.body && req.body.anonymous) !== 'boolean') throw bad('anonymous must be a boolean', 'validation');
   await Student.setAnonymous(req.user.id, req.body.anonymous);
+  // classmates must stop seeing the real name (and chosen badges) at once, not when the 30-second copy of the leaderboard expires
+  const me = await Student.summary(req.user.id);
+  if (me && me.departmentId) await require('../models/Achievement').invalidateBoard(req.user.tenantId, me.departmentId);
   res.json({ anonymous: req.body.anonymous });
 });

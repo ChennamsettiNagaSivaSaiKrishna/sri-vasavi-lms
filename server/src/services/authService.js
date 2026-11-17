@@ -43,7 +43,7 @@ async function doLogin(tenantSlug, regId, pw) {
   if (!row.active) throw forbidden('This account is deactivated - contact the administrator', 'inactive');
   const user = await present(row.id);
   // Student logins count towards the activity heatmap and streak (recomputed only on the first login of the day).
-  if (user.roles.includes('student') && (await Achievement.recordLogin(row.id))) await Achievement.recomputeStreak(row.id);
+  if (user.roles.includes('student') && (await Achievement.recordLogin(row.id))) { await Achievement.recomputeStreak(row.id); require('./badgeEngine').soon({ id: row.id, tenantId: row.tenant_id }); }
   return { token: sign(row, user.roles, user.activeRole, !!row.must_change_password), user };
 }
 

@@ -222,6 +222,9 @@ CREATE TABLE IF NOT EXISTS student_badges (
   student_id  BIGINT UNSIGNED   NOT NULL,
   badge_id    SMALLINT UNSIGNED NOT NULL,
   earned_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  level       TINYINT UNSIGNED  NOT NULL DEFAULT 1,   -- the level reached: 1 for a one-time badge, 1-18 for a tiered one (Bronze I ... Legendary III); never goes down
+  seen_level  TINYINT UNSIGNED  NOT NULL DEFAULT 0,   -- the level whose unlock the student has already watched (the pop plays while level > seen_level)
+  showcase    TINYINT UNSIGNED  NULL,                 -- 1-5: the place of this badge among the (at most 5) the student shows next to their name on the leaderboard; NULL = not shown
   PRIMARY KEY (student_id, badge_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

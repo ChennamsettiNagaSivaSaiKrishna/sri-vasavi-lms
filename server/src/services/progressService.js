@@ -2,11 +2,13 @@ const Progress = require('../models/Progress');
 const Course = require('../models/Course');
 const { assertItemAccessible, dropList } = require('./courseService');
 const certificateService = require('./certificateService');
+const badgeEngine = require('./badgeEngine');
 const { bad } = require('../utils/errors');
 
 // After an item changes: finish the topic when all its items are done, and the course certificate when all its topics are.
 async function afterItemDone(student, item) {
   const topicDone = await Progress.rollupTopic(student.id, item);
+  badgeEngine.soon(student); // an item was finished: check the badges in a moment
   let courseComplete = false;
   if (topicDone) { await dropList(student.id); courseComplete = await certificateService.issueIfComplete(student, item.courseId); }
   return { topicDone, courseComplete };

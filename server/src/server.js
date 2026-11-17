@@ -9,6 +9,7 @@ const { startScheduler } = require('./services/attendanceService');
 const server = app.listen({ port: env.port, backlog: Number(process.env.LISTEN_BACKLOG) || 4096 }, () => console.log(`Sri Vasavi LMS API listening on :${env.port} (${env.nodeEnv}, pid ${process.pid})`));
 
 startScheduler();
+require('./services/badgeEngine').startBackfill(); // students who already qualify get their badge levels quietly, once
 require('./config/revocation').start();
 
 // Keep-alive above typical LB idle timeouts (ALB 60 s) so connections are not reset mid-request.

@@ -1,6 +1,7 @@
 const Student = require('../models/Student');
 const Achievement = require('../models/Achievement');
 const certificateService = require('./certificateService');
+const badgeEngine = require('./badgeEngine');
 
 const MULTIPLIER = 1.5;
 // Staff accounts have no XP row; every screen still gets a well-formed (zero) result instead of an error.
@@ -19,11 +20,12 @@ const xpOf = async (id) => settle(await Achievement.xp(id)) || EMPTY_XP;
 async function overview(user) {
   const me = { id: user.id, tenantId: user.tenantId };
   await certificateService.syncIssued(me);
-  const [xp, badges, certificates] = await Promise.all([xpOf(user.id), Achievement.badges(user.id), Achievement.certificates(user.id)]);
+  const snap = await badgeEngine.snapshot(me); // levels are brought up to date first (and their XP paid), so the figures below include them
+  const [xp, certificates] = await Promise.all([xpOf(user.id), Achievement.certificates(user.id)]);
   return {
     xp: { level: xp.level, tier: xp.tier, current: xp.current, next: xp.next, breakdown: { videos: xp.videos, tests: xp.tests, logins: xp.logins, badges: xp.badges } },
     streak: { days: xp.streakDays, best: xp.bestStreak, multiplier: MULTIPLIER },
-    badges: badges.map((b) => ({ name: b.name, desc: b.description, icon: b.icon, tone: b.tone, earned: !!b.earned })),
+    badges: snap ? snap.badges : [],
     certificates,
   };
 }
@@ -42,22 +44,29 @@ async function activity(user) {
   return { today: today.toISOString().slice(0, 10), days };
 }
 
-// Other students are masked server-side: anonymous names never leave the API. The requester own row keeps the real name
-// plus an `anon` flag so the toggle can apply instantly in the UI.
-async function leaderboard(user) {
+// The department leaderboard: everyone, a page at a time (the page asks for more as it is scrolled). Other students are masked server-side: anonymous names
+// and their chosen badges never leave the API. The requester's own row keeps the real name plus an `anon` flag so the toggle can apply instantly in the UI.
+// Ranks are fair: students with the same XP share a rank. `me` is always returned (with the requester's rank and badges), loaded page or not.
+async function leaderboard(user, q = {}) {
   const me = await Student.summary(user.id);
-  if (!me.departmentId) return { department: me.department, rows: [] };
-  const rows = await Achievement.board(user.tenantId, me.departmentId, 8);
-  const out = rows.map((r, i) => {
-    const mine = r.id === user.id;
-    const hidden = !mine && !!r.anon;
-    return { rank: i + 1, name: hidden ? `Anonymous Scholar #${((i * 37 + 11) % 90) + 10}` : r.name, xp: r.xp, me: mine, hidden, anon: mine ? !!me.anonymous : undefined };
+  if (!me.departmentId) return { department: me.department, total: 0, offset: 0, rows: [], me: null };
+  const limit = Math.max(1, Math.min(100, Number(q.limit) || 50)), offset = Math.max(0, Number(q.offset) || 0);
+  const page = await Achievement.board(user.tenantId, me.departmentId, limit, offset);
+  const [xp, shown] = await Promise.all([xpOf(user.id), badgeEngine.showcaseFor([...page.rows.map((r) => r.id), user.id])]);
+  let rank = page.rows.length ? (offset === 0 ? 1 : await Achievement.rankOf(user.tenantId, me.departmentId, page.rows[0].xp)) : 0;
+  const rows = page.rows.map((r, i) => {
+    if (i > 0 && r.xp !== page.rows[i - 1].xp) rank = offset + i + 1;
+    const mine = r.id === user.id, hidden = !mine && !!r.anon;
+    return {
+      rank, name: hidden ? `Anonymous Scholar #${(((offset + i) * 37 + 11) % 90) + 10}` : r.name, xp: r.xp, me: mine, hidden, anon: mine ? !!me.anonymous : undefined,
+      badges: hidden ? [] : shown.get(r.id) || [],
+    };
   });
-  if (!out.some((r) => r.me)) {
-    const xp = await xpOf(user.id);
-    out.push({ rank: await Achievement.rankOf(user.tenantId, me.departmentId, xp.current), name: me.name, xp: xp.current, me: true, hidden: false, anon: !!me.anonymous });
-  }
-  return { department: me.department, rows: out };
+  const mine = { rank: await Achievement.rankOf(user.tenantId, me.departmentId, xp.current), name: me.name, xp: xp.current, me: true, hidden: false, anon: !!me.anonymous, badges: shown.get(user.id) || [] };
+  return { department: me.department, total: page.total, offset, rows, me: mine };
 }
 
-module.exports = { overview, activity, leaderboard };
+const badgesSeen = (user) => badgeEngine.markSeen(user);
+const setShowcase = (user, keys) => badgeEngine.setShowcase(user, keys);
+
+module.exports = { overview, activity, leaderboard, badgesSeen, setShowcase };

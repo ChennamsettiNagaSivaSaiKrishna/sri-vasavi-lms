@@ -2,6 +2,7 @@ const Test = require('../models/Test');
 const Attempt = require('../models/Attempt');
 const Student = require('../models/Student');
 const Setting = require('../models/Setting');
+const badgeEngine = require('./badgeEngine');
 const Achievement = require('../models/Achievement');
 const progressService = require('./progressService');
 const { mulberry32, hashStr, shuffle } = require('../utils/prng');
@@ -67,6 +68,7 @@ async function finalize(user, attempt, test, reason, state) {
     const me = await Student.summary(user.id);
     await Promise.all([Achievement.addXp(user.id, gain * XP_PER_MARK, 'xp_tests'), Achievement.addTestActivity(user.id), Achievement.invalidateBoard(user.tenantId, me.departmentId)]);
     await progressService.onQuizSubmitted(user, test.id).catch(() => {}); // the quiz item inside a course topic is now done
+    badgeEngine.soon(user); // a quiz was submitted: check the badges in a moment
   }
   return Attempt.byId(attempt.id);
 }
