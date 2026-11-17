@@ -4,7 +4,7 @@ const BUILTIN_ROLES = ['management', 'principal', 'hod', 'faculty', 'student', '
 
 // Tabs (sidebar items). '' is the dashboard / home. Custom pages are addressed as page:<slug>.
 const NAV_ITEMS = {
-  '': 'Dashboard / Home', courses: 'Courses & Resources', achievements: 'Achievements & Rewards', profile: 'Personal Information', tests: 'Tests & Quizzes',
+  '': 'Dashboard / Home', courses: 'Courses & Resources', achievements: 'Achievements & Rewards', leaderboard: 'Leaderboard', profile: 'Personal Information', tests: 'Tests & Quizzes',
   students: 'My Students', analytics: 'Analytics', certificate: 'Certificate Template', paths: 'Learning Paths', studio: 'Course Studio', quizzes: 'Quizzes & Exams', reports: 'Reports', proctoring: 'Proctoring Review', users: 'Users & Roles', subjects: 'Subjects & Faculty',
   messages: 'Messages & Documents', notices: 'Notice Board', builder: 'UI Builder', settings: 'Global Parameters',
 };

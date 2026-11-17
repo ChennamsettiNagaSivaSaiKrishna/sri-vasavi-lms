@@ -122,3 +122,23 @@
 .bp-pk .ck { margin-left: auto; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 0.68rem; display: none; place-items: center; flex: none; }
 .bp-pk.sel .ck { display: grid; }
 .bp-note { background: var(--accent-soft); border-radius: 12px; padding: 9px 12px; font-size: 0.82rem; }
+
+/* staff leaderboard (Leaderboard.jsx): the filters, the student list, the department comparison and the quick combinations */
+.slb-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.slb-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .slb-grid { grid-template-columns: minmax(0, 1fr); } }
+.slb-list li { grid-template-columns: 30px 36px minmax(0, 1fr) minmax(88px, 140px); }
+.slb-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; }
+.slb-val { display: grid; gap: 3px; justify-items: end; font-size: 0.84rem; min-width: 0; }
+.slb-bar { display: block; width: 100%; height: 6px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+.slb-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #ff9a5a); }
+.slb-seg { margin-top: 10px; }
+.slb-deps { display: grid; gap: 7px; margin-top: 10px; }
+.slb-dep { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 9px 10px; border-radius: 14px; background: var(--surface-2); }
+.slb-dep .slb-bar { grid-column: 2 / 4; height: 8px; }
+.slb-dep .medal { font-weight: 800; text-align: center; }
+.slb-dsub { grid-column: 2 / 4; font-size: 0.7rem; }
+.slb-combos { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.slb-combo { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; transition: transform 0.15s, box-shadow 0.2s; }
+.slb-combo:hover { transform: translateY(-2px); box-shadow: var(--clay-shadow-sm); }
+.slb-combo b { font-size: 0.84rem; } .slb-combo span { font-size: 0.76rem; color: var(--muted); }

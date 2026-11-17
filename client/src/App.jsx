@@ -17,6 +17,7 @@ import useSlidingTabs from './hooks/useSlidingTabs.js';
 const Courses = lazy(() => import('./pages/Courses.jsx'));
 const CourseDetail = lazy(() => import('./pages/CourseDetail.jsx'));
 const Achievements = lazy(() => import('./pages/Achievements.jsx'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard.jsx'));
 const Profile = lazy(() => import('./pages/Profile.jsx'));
 const Tests = lazy(() => import('./pages/Tests.jsx'));
 const Users = lazy(() => import('./pages/Users.jsx'));
@@ -50,7 +51,7 @@ function Home() {
 
 // Route access follows the ACTIVE role; the API enforces the same rules independently.
 const ALLOW = {
-  courses: ['student'], course: ['student'], achievements: ['student'], exam: ['student'],
+  courses: ['student'], course: ['student'], achievements: ['student'], leaderboard: ['faculty', 'hod', 'principal', 'management', 'admin'], exam: ['student'],
   tests: ['student'], studio: ['faculty', 'admin'], students: ['faculty', 'admin'], analytics: ['hod', 'principal', 'management', 'admin'], certificate: ['admin'], paths: ['faculty', 'hod', 'principal', 'admin'], quizzes: ['faculty', 'hod', 'admin'], subjects: ['admin', 'principal', 'hod'], builder: ['admin'], reports: ['faculty', 'admin'], proctoring: ['faculty', 'admin'], profile: null, users: ['admin', 'principal', 'management', 'hod'], settings: ['admin'], badges: ['admin'],
 };
 // A signed-out visitor opening one of these is sent to sign in (and comes back after); any other address is a 404.
@@ -109,6 +110,7 @@ function Shell() {
             <Route path="/courses" element={<Courses />} />
             <Route path="/course/:id" element={<CourseDetail />} />
             <Route path="/achievements" element={<Achievements />} />
+            <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/tests" element={<Tests />} />
             <Route path="/exam/:id" element={<Exam />} />
