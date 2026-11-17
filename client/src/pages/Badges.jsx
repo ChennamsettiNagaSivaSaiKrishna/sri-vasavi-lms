@@ -141,7 +141,7 @@ export default function Badges() {
           <section className="clay pad" style={{ display: 'grid', gap: 10 }}>
             <div className="row gap" style={{ alignItems: 'center' }}>
               <h3 className="grow" style={{ margin: 0 }}>Icon</h3>
-              {kind !== 'unread' && <label className="row gap" style={{ alignItems: 'center', fontWeight: 700 }}><input type="checkbox" role="switch" checked={cur.showIcon} onChange={(e) => set({ showIcon: e.target.checked })} /> Show icon</label>}
+              {kind !== 'unread' && <label className="switch"><input type="checkbox" role="switch" checked={cur.showIcon} onChange={(e) => set({ showIcon: e.target.checked })} /><span></span> Show icon</label>}
             </div>
             {kind === 'unread'
               ? <small className="muted">The unread count shows only the number.</small>
