@@ -30,7 +30,7 @@ exports.current = wrap(async (req, res) => {
   if (!test) throw notFound('Test not found');
   const [attempt, bank] = await Promise.all([examService.current(req.user, req.params.testId), Test.bank(req.params.testId)]);
   const pol = await proctorPolicy.policy(req.user.tenantId);
-  res.json({ attempt, test: { ...test, proctor: { on: proctorPolicy.isProctored(pol, test), cameraRequired: pol.cameraRequired, maxCaptures: pol.maxCaptures, pingSec: pol.pingSec }, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
+  res.json({ attempt, test: { ...test, proctor: { on: proctorPolicy.isProctored(pol, test), cameraRequired: pol.cameraRequired, maxCaptures: pol.maxCaptures, pingSec: pol.pingSec, fullscreen: pol.fullscreen, blockCopy: pol.blockCopy }, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
 });
 
 exports.start = wrap(async (req, res) => res.status(201).json({ attempt: await examService.start(req.user, req.params.testId, !!(req.body && req.body.camOk)) }));
@@ -42,6 +42,7 @@ exports.save = wrap(async (req, res) => {
 
 exports.ping = wrap(async (req, res) => res.json(await examService.ping(req.user, Number(req.params.attemptId))));
 
+exports.event = wrap(async (req, res) => res.json(await examService.event(req.user, Number(req.params.attemptId), String((req.body && req.body.kind) || ''), String((req.body && req.body.detail) || ''))));
 exports.violation = wrap(async (req, res) => res.json(await examService.violation(req.user, Number(req.params.attemptId), String((req.body && req.body.why) || ''))));
 
 exports.submit = wrap(async (req, res) => res.json(await examService.submit(req.user, Number(req.params.attemptId), req.body && req.body.state)));

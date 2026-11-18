@@ -40,7 +40,7 @@ function Preflight({ test, questionCount, onBegin }) {
   const begin = async () => {
     setBusy(true);
     stop();
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    if (px.on && px.fullscreen > 0) document.documentElement.requestFullscreen?.().catch(() => {});
     await onBegin(px.on && !!camOk);
     setBusy(false);
   };
@@ -54,6 +54,7 @@ function Preflight({ test, questionCount, onBegin }) {
           <h1 className="display">{test.title}</h1>
           <p className="muted">{test.course} · {questionCount} questions · {fmt(test.durationSec)} · {test.marks} marks</p>
           <ul className="rules">
+            {px.on && px.fullscreen > 0 && <li><Icon name="lock" /> The exam opens in fullscreen. {px.fullscreen === 2 ? 'Leaving fullscreen counts as a violation.' : 'Leaving fullscreen is recorded.'}{px.blockCopy ? ` Copy, paste and the right-click menu are turned off${px.blockCopy === 2 ? ' and tries are recorded' : ''}.` : ''}</li>}
             {px.on ? <li><Icon name="shield" /> Your webcam stays on. A presence check runs every few seconds.{px.cameraRequired ? ' The camera is required to begin.' : ''}</li> : <li><Icon name="shield" /> This quiz does not use your camera.</li>}
             <li><Icon name="alert" /> Leaving this tab or window is a violation, and so is closing the exam and coming back later. <b>3 violations auto-submit</b> the exam, and the timer keeps running while you are away.</li>
             <li><Icon name="lock" /> Submit stays locked for the first <b>{fmt(test.minSubmitSec)}</b> (faculty threshold).</li>
@@ -75,7 +76,7 @@ function Preflight({ test, questionCount, onBegin }) {
 
 // ---- the exam itself --------------------------------------------------------------------------------------------------
 function Run({ attempt, test, onFinished }) {
-  const px = test.proctor || { on: true, maxCaptures: 3, pingSec: 5 };
+  const px = test.proctor || { on: true, maxCaptures: 3, pingSec: 5, fullscreen: 0, blockCopy: 0 };
   const { toast, modal, closeAllModals } = useUI();
   const { start: startCam, stop: stopCam } = useCamera();
   const { paper, bank, maxViolations } = attempt;
@@ -173,15 +174,41 @@ function Run({ attempt, test, onFinished }) {
         modal({
           title: <><Icon name="alert" /> Violation {r.violations}/{maxViolations} recorded</>, tone: 'danger',
           body: <><p>You left the exam window ({why}). This has been logged and reported to your invigilator.</p><p><b>{more}</b> more violation{more === 1 ? '' : 's'} will auto-submit your exam.</p></>,
-          actions: [{ label: 'Return to exam', cls: 'btn-primary', onClick: (c) => c() }],
+          actions: [{ label: 'Return to exam', cls: 'btn-primary', onClick: (c) => { if (px.on && px.fullscreen > 0 && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); c(); } }],
         });
       } catch { /* offline: the next blur is recorded once the connection returns */ }
     };
+    // fullscreen: only watched when the exam really started in fullscreen (some phones cannot); 1 = recorded and a reminder, 2 = a violation
+    let wasFs = !!document.fullscreenElement;
+    const onFs = () => {
+      if (document.fullscreenElement) { wasFs = true; return; }
+      if (!wasFs || finishing.current) return;
+      if (px.fullscreen === 2) { violation('left fullscreen'); return; }
+      api.post(`/attempts/${attempt.id}/events`, { kind: 'fullscreen_exit' }).catch(() => {});
+      modal({ title: <><Icon name="alert" /> Please stay in fullscreen</>, tone: 'danger', body: <p>You left fullscreen. This is recorded and your invigilator can see it. Return to fullscreen to continue.</p>, actions: [{ label: 'Return to fullscreen', cls: 'btn-primary', onClick: (c) => { document.documentElement.requestFullscreen?.().catch(() => {}); c(); } }] });
+    };
+    if (px.on && px.fullscreen > 0) document.addEventListener('fullscreenchange', onFs);
     const onVis = () => { if (document.hidden) violation('tab switched'); };
     const onBlur = () => violation('window lost focus');
     document.addEventListener('visibilitychange', onVis); window.addEventListener('blur', onBlur);
-    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('blur', onBlur); };
-  }, [attempt.id, closeAllModals, maxViolations, modal, onFinished, stopCam]);
+    return () => { document.removeEventListener('visibilitychange', onVis); window.removeEventListener('blur', onBlur); document.removeEventListener('fullscreenchange', onFs); };
+  }, [attempt.id, closeAllModals, maxViolations, modal, onFinished, stopCam, px.on, px.fullscreen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // copy, cut, paste and the right-click menu are blocked while the quiz is open; each try is recorded (at most one every 10 s from this page, 40 an attempt on the server)
+  useEffect(() => {
+    if (!px.on || !px.blockCopy) return undefined; // 1 = block and warn only (nothing is sent to the server), 2 = block, warn and record
+    let last = 0;
+    const stop = (e) => {
+      e.preventDefault();
+      if (Date.now() - last < 10000) return;
+      last = Date.now();
+      if (px.blockCopy === 2) api.post(`/attempts/${attempt.id}/events`, { kind: 'copy_attempt', detail: e.type }).catch(() => {});
+      toast('Copying, pasting and the right-click menu are turned off during this quiz.', 'warn');
+    };
+    const names = ['copy', 'cut', 'paste', 'contextmenu'];
+    names.forEach((n) => document.addEventListener(n, stop));
+    return () => names.forEach((n) => document.removeEventListener(n, stop));
+  }, [attempt.id, px.on, px.blockCopy, toast]);
 
   // ---- "still here": the open exam page tells the server every few seconds. Closing it, opening another page or shutting the browser, then coming back later,
   // is counted by the server as leaving the exam (a violation, the same as switching tabs). The ping also ends the exam on time if the page missed the clock. ----

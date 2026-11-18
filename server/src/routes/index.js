@@ -78,6 +78,7 @@ router.delete('/tests/:testId/attempt', tests.reset);
 router.put('/attempts/:attemptId', limits.autosave, tests.save);
 router.post('/attempts/:attemptId/ping', limits.autosave, tests.ping);
 router.post('/attempts/:attemptId/violations', tests.violation);
+router.post('/attempts/:attemptId/events', limits.autosave, tests.event);
 router.post('/attempts/:attemptId/submit', tests.submit);
 const quizMgr = requireRole('faculty', 'admin', 'hod'); // what each of them may do with a given quiz is decided in quizService.canManage
 router.put('/tests/:testId/bank', quizMgr, tests.uploadBank);

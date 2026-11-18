@@ -45,7 +45,7 @@ exports.putBadges = wrap(async (req, res) => res.json(await badgeSvc.put(req.use
 exports.resetBadges = wrap(async (req, res) => res.json(await badgeSvc.reset(req.user)));
 exports.getSettings = wrap(async (req, res) => {
   const s = await Setting.all(req.user.tenantId);
-  res.json({ settings: { videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change, examAwaySeconds: s.exam_away_seconds, examPingSeconds: s.exam_ping_seconds, proctorCaptures: s.proctor_captures_max, proctorPhotoDays: s.proctor_photo_days, proctorCameraRequired: !!s.proctor_camera_required, proctorPerQuiz: !!s.proctor_per_quiz, proctorDefault: !!s.proctor_default }, limits: Setting.LIMITS });
+  res.json({ settings: { videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change, examAwaySeconds: s.exam_away_seconds, examPingSeconds: s.exam_ping_seconds, proctorCaptures: s.proctor_captures_max, proctorPhotoDays: s.proctor_photo_days, proctorCameraRequired: !!s.proctor_camera_required, proctorPerQuiz: !!s.proctor_per_quiz, proctorDefault: !!s.proctor_default, proctorFullscreen: s.proctor_fullscreen, proctorBlockCopy: s.proctor_block_copy }, limits: Setting.LIMITS });
 });
 exports.putSettings = wrap(async (req, res) => {
   const b = req.body || {};
@@ -56,11 +56,12 @@ exports.putSettings = wrap(async (req, res) => {
   if (b.examPingSeconds === undefined) b.examPingSeconds = cur.exam_ping_seconds;
   if (b.proctorCaptures === undefined) b.proctorCaptures = cur.proctor_captures_max;
   if (b.proctorPhotoDays === undefined) b.proctorPhotoDays = cur.proctor_photo_days;
+  if (b.proctorFullscreen === undefined) b.proctorFullscreen = cur.proctor_fullscreen;
   const flag = (v, old) => (v === undefined ? old : v === true || v === 1 ? 1 : 0);
-  b.proctorCameraRequired = flag(b.proctorCameraRequired, cur.proctor_camera_required); b.proctorPerQuiz = flag(b.proctorPerQuiz, cur.proctor_per_quiz); b.proctorDefault = flag(b.proctorDefault, cur.proctor_default);
+  b.proctorCameraRequired = flag(b.proctorCameraRequired, cur.proctor_camera_required); b.proctorPerQuiz = flag(b.proctorPerQuiz, cur.proctor_per_quiz); b.proctorDefault = flag(b.proctorDefault, cur.proctor_default); if (b.proctorBlockCopy === undefined) b.proctorBlockCopy = cur.proctor_block_copy;
   // on = accounts created (or reset) from now on must replace the default password at first sign-in; accounts that exist are not touched
   b.forcePasswordChange = b.forcePasswordChange === undefined ? cur.force_password_change : (b.forcePasswordChange === true || b.forcePasswordChange === 1 ? 1 : 0);
-  const map = { video_threshold_pct: b.videoThresholdPct, unit_unlock_pct: b.unitUnlockPct, attendance_threshold_pct: b.attendanceThresholdPct, attendance_min_minutes: b.attendanceMinMinutes, working_days: b.workingDays, force_password_change: b.forcePasswordChange, exam_away_seconds: b.examAwaySeconds, exam_ping_seconds: b.examPingSeconds, proctor_captures_max: b.proctorCaptures, proctor_photo_days: b.proctorPhotoDays, proctor_camera_required: b.proctorCameraRequired, proctor_per_quiz: b.proctorPerQuiz, proctor_default: b.proctorDefault };
+  const map = { video_threshold_pct: b.videoThresholdPct, unit_unlock_pct: b.unitUnlockPct, attendance_threshold_pct: b.attendanceThresholdPct, attendance_min_minutes: b.attendanceMinMinutes, working_days: b.workingDays, force_password_change: b.forcePasswordChange, exam_away_seconds: b.examAwaySeconds, exam_ping_seconds: b.examPingSeconds, proctor_captures_max: b.proctorCaptures, proctor_photo_days: b.proctorPhotoDays, proctor_camera_required: b.proctorCameraRequired, proctor_per_quiz: b.proctorPerQuiz, proctor_default: b.proctorDefault, proctor_fullscreen: b.proctorFullscreen, proctor_block_copy: b.proctorBlockCopy };
   for (const [k, v] of Object.entries(map)) {
     const [lo, hi] = Setting.LIMITS[k];
     if (!Number.isInteger(v) || v < lo || v > hi) throw bad(`${k.replace(/_/g, ' ')} must be a whole number from ${lo} to ${hi}`, 'validation');

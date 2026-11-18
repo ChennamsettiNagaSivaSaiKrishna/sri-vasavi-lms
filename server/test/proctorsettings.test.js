@@ -89,3 +89,35 @@ test('proctoring: a faculty member can switch it off per quiz; with the admin sw
     assert.equal((await call('GET', `/tests/${on}/attempt`, null, stu.token)).body.test.proctor.maxCaptures, 0);
   } finally { await call('PUT', '/admin/settings', settings, adm.token); }
 });
+
+test('proctoring events: fullscreen exits and copy tries are recorded (proctored quizzes only, capped) and show in the integrity report', async () => {
+  const adm = await login('ADMIN01'), fac = await login('FAC1001');
+  const settings = (await call('GET', '/admin/settings', null, adm.token)).body.settings;
+  assert.equal(settings.proctorFullscreen, 1); assert.equal(settings.proctorBlockCopy, 1);
+  assert.equal((await call('PUT', '/admin/settings', { ...settings, proctorFullscreen: 3 }, adm.token)).status, 400, 'fullscreen is 0, 1 or 2');
+  const cse = (await call('GET', '/meta/departments', null, adm.token)).body.departments.find((d) => d.code === 'CSE');
+  const u = (await call('POST', '/users', { regId: `PE${stamp}`, name: 'Event Student', roles: ['student'], departmentIds: [cse.id], year: 1, password: 'Temp#12345' }, adm.token)).body.user;
+  const stu = { token: (await login(u.regId, 'Temp#12345')).token };
+  const course = (await call('GET', '/author/courses', null, fac.token)).body.courses[0];
+  const mk = async (tag, extra = {}) => {
+    const r = await call('POST', '/author/tests', { courseId: course.id, title: `Events ${stamp} ${tag}`, durationSec: 600, minSubmitSec: 0, visibility: 'all', status: 'live', ...extra }, fac.token);
+    await call('POST', `/author/tests/${r.body.id}/questions`, { q: 'Q?', options: ['no', 'yes'], answer: 1 }, fac.token);
+    return r.body.id;
+  };
+  const begin = async (id) => (await call('POST', `/tests/${id}/attempts`, { camOk: true }, stu.token)).body.attempt;
+  const ev = (a, kind) => call('POST', `/attempts/${a.id}/events`, { kind, detail: 'x' }, stu.token);
+  const proctored = await mk('p'), plain = await mk('plain', { proctored: false });
+  const ap = await begin(proctored), apl = await begin(plain);
+  assert.equal((await call('GET', `/tests/${proctored}/attempt`, null, stu.token)).body.test.proctor.fullscreen, 1);
+  assert.equal((await ev(ap, 'sneeze')).status, 400, 'only known kinds');
+  assert.equal((await ev(ap, 'fullscreen_exit')).body.logged, true);
+  assert.equal((await ev(apl, 'fullscreen_exit')).body.logged, false, 'a plain quiz records nothing');
+  for (let i = 0; i < 4; i++) await ev(ap, 'copy_attempt');
+  let last; for (let i = 0; i < 45; i++) last = (await ev(ap, 'copy_attempt')).body.logged;
+  assert.equal(last, false, 'capped at 40 events an attempt');
+  await call('POST', `/attempts/${ap.id}/submit`, { state: ap.state }, stu.token);
+  const rep = (await call('GET', `/proctor/integrity/${proctored}`, null, fac.token)).body;
+  const row = rep.rows.find((a) => a.roll === u.regId);
+  assert.ok(row.flags.some((f) => /left fullscreen 1 time/.test(f)), JSON.stringify(row.flags));
+  assert.ok(row.flags.some((f) => /copy, paste/.test(f)));
+});

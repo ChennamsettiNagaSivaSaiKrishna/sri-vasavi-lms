@@ -8,7 +8,7 @@ const Setting = require('../models/Setting');
 async function policy(tenantId) {
   const s = await Setting.all(tenantId);
   return {
-    perQuiz: !!s.proctor_per_quiz, default: !!s.proctor_default, cameraRequired: !!s.proctor_camera_required, maxCaptures: s.proctor_captures_max,
+    fullscreen: s.proctor_fullscreen, blockCopy: s.proctor_block_copy, perQuiz: !!s.proctor_per_quiz, default: !!s.proctor_default, cameraRequired: !!s.proctor_camera_required, maxCaptures: s.proctor_captures_max,
     pingSec: Math.max(2, Math.min(s.exam_ping_seconds, Math.floor(s.exam_away_seconds / 3))), // never slower than a third of the away limit, or a quiet page could be counted as away
   };
 }

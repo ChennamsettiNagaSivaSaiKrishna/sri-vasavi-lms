@@ -1,3 +1,4 @@
+const db = require('../config/db');
 const Test = require('../models/Test');
 const Attempt = require('../models/Attempt');
 const Student = require('../models/Student');
@@ -167,6 +168,21 @@ async function violation(user, attemptId, why) {
   return { violations: attempt.violations, submitted: false };
 }
 
+// Things the exam page noticed that are not violations: left fullscreen, tried to copy / paste / open the right-click menu. Only for a proctored quiz, and at most 40 a
+// attempt (a few small rows), so a student mashing Ctrl+C cannot fill the database.
+const EVENT_KINDS = new Set(['fullscreen_exit', 'copy_attempt']);
+const MAX_EVENTS = 40;
+async function event(user, attemptId, kind, detail) {
+  if (!EVENT_KINDS.has(kind)) throw bad('Unknown event', 'validation');
+  const { attempt, test } = await loadOwned(user, attemptId);
+  if (attempt.submittedAt) return { logged: false };
+  if (!proctorPolicy.isProctored(await proctorPolicy.policy(user.tenantId), test)) return { logged: false };
+  const { n } = await db.one("SELECT COUNT(*) AS n FROM proctor_events WHERE attempt_id = ? AND kind <> 'violation'", [attemptId]);
+  if (Number(n) >= MAX_EVENTS) return { logged: false };
+  await Attempt.logEvent(attemptId, kind, detail);
+  return { logged: true };
+}
+
 async function submit(user, attemptId, state) {
   let { attempt, test } = await loadOwned(user, attemptId);
   if (attempt.submittedAt) return { submitted: true, result: (await present(attempt, test, [])).result };
@@ -183,4 +199,4 @@ async function reset(user, testId) {
   await Attempt.remove(testId, user.id);
 }
 
-module.exports = { start, current, ping, save, violation, submit, reset, MAX_VIOLATIONS };
+module.exports = { start, current, ping, save, violation, event, submit, reset, MAX_VIOLATIONS };

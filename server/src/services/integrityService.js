@@ -20,7 +20,9 @@ async function report(user, testId) {
     `SELECT a.id, a.student_id AS studentId, s.reg_id AS roll, s.name, a.paper, a.state, a.violations, a.cam_ok AS camOk, a.reason, a.score, a.total,
             UNIX_TIMESTAMP(a.started_at) AS startedAt, UNIX_TIMESTAMP(a.submitted_at) AS submittedAt,
             (SELECT GROUP_CONCAT(d.code ORDER BY d.code) FROM user_departments ud JOIN departments d ON d.id = ud.department_id WHERE ud.user_id = s.id) AS dept,
-            (SELECT COUNT(*) FROM proctor_captures pc WHERE pc.attempt_id = a.id) AS captures
+            (SELECT COUNT(*) FROM proctor_captures pc WHERE pc.attempt_id = a.id) AS captures,
+            (SELECT COUNT(*) FROM proctor_events pe WHERE pe.attempt_id = a.id AND pe.kind = 'fullscreen_exit') AS fsExits,
+            (SELECT COUNT(*) FROM proctor_events pe WHERE pe.attempt_id = a.id AND pe.kind = 'copy_attempt') AS copyTries
        FROM test_attempts a JOIN students s ON s.id = a.student_id WHERE a.test_id = ? AND a.counted = 1 AND a.submitted_at IS NOT NULL ORDER BY s.reg_id LIMIT 3000`, [testId]);
   const attempts = rows.map((r) => ({ ...r, paper: typeof r.paper === 'string' ? JSON.parse(r.paper) : r.paper, state: typeof r.state === 'string' ? JSON.parse(r.state) : r.state }));
 
@@ -59,6 +61,8 @@ async function report(user, testId) {
     if (a.violations >= 3 || a.reason === 'violations') { points += 4; flags.push(`${a.violations} focus-loss violations (auto-submitted)`); }
     else if (a.violations >= 1) { points += a.violations >= 2 ? 3 : 2; flags.push(`${a.violations} focus-loss violation${a.violations > 1 ? 's' : ''}`); }
     if (proctored && !a.camOk) { points += 2; flags.push('camera was not confirmed'); }
+    if (Number(a.fsExits) > 0) { points += Math.min(2, Number(a.fsExits)); flags.push(`left fullscreen ${a.fsExits} time${a.fsExits > 1 ? 's' : ''}`); }
+    if (Number(a.copyTries) > 0) { points += Math.min(2, Math.ceil(Number(a.copyTries) / 3)); flags.push(`tried to copy, paste or use the right-click menu ${a.copyTries} time${a.copyTries > 1 ? 's' : ''}`); }
     if (Number(a.captures) > 0) { points += Math.min(3, Number(a.captures)); flags.push(`${a.captures} proctoring photo${a.captures > 1 ? 's' : ''} taken`); }
     if (seconds != null && pct >= 75 && total >= 4 && seconds / total < 6) { points += 3; flags.push(`finished in ${Math.max(1, Math.round(seconds / 60))} min with ${pct}% (under 6 s per question)`); }
     if (flagged.has(i)) { points += 3; flags.push(`same wrong answers as ${[...new Set(flagged.get(i))].join(', ')}`); }
