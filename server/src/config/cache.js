@@ -50,12 +50,14 @@ async function del(...keys) {
 }
 
 // Cache-aside with single-flight: concurrent misses for one key share a single loader call (prevents stampedes).
-async function wrap(key, ttlSec, loader) {
+// An answer of "nothing" (null / undefined) is never remembered, so one moment of "not found" cannot stay on screen for minutes; `keep(value)` can also
+// refuse an answer that looks incomplete (it is still returned to the caller that asked, just not stored for the next one).
+async function wrap(key, ttlSec, loader, keep) {
   const hit = await get(key);
   if (hit !== undefined) return hit;
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
-    try { const v = await loader(); await set(key, v, ttlSec); return v; } finally { inflight.delete(key); }
+    try { const v = await loader(); if (v != null && (!keep || keep(v))) await set(key, v, ttlSec); return v; } finally { inflight.delete(key); }
   })();
   inflight.set(key, p);
   return p;

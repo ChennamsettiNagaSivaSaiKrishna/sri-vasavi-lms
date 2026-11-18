@@ -74,12 +74,14 @@ async function healQuizzes(user, catalog, known = {}) {
 // student's own progress changes, so a finished video shows on the next visit. Enrolment changes appear within 10 s.
 const listKey = (userId) => `courses:${userId}`;
 const dropList = (userId) => cache.del(listKey(userId));
-const listCourses = (user) => cache.wrap(listKey(user.id), 10, () => buildList(user));
+// A list shorter than the student's enrolments (a course outline that could not be read at that moment) is shown but not remembered, so the next visit rebuilds it.
+const listCourses = (user) => cache.wrap(listKey(user.id), 10, () => buildList(user), (rows) => !rows.incomplete);
 
 async function buildList(user) {
   const [ids, th] = await Promise.all([Course.enrolledIds(user.id), thresholds(user.tenantId)]);
   // Catalogues are shared and cached; the student's own progress and submitted quizzes are read once for ALL their courses (3 queries, however many courses).
   const cats = (await Promise.all(ids.map((id) => Course.catalog(id)))).filter(Boolean);
+  const incomplete = cats.length < ids.length;
   const testIds = [...new Set(cats.flatMap((c) => c.units.flatMap((u) => u.topics.flatMap((t) => t.items.filter((it) => it.kind === 'quiz' && it.testId).map((it) => it.testId)))))];
   const [progs, submitted] = await Promise.all([Progress.forCourses(user.id, cats.map((c) => c.id)), Progress.submittedTests(user.id, testIds)]);
   const rows = await Promise.all(cats.map(async (cat) => {
@@ -87,10 +89,12 @@ async function buildList(user) {
     if (await healQuizzes(user, cat, { submitted, prog })) prog = await Progress.forCourse(user.id, cat.id); // a newly submitted quiz just finished an item
     return { cat, prog };
   }));
-  return rows.map(({ cat, prog }) => {
+  const list = rows.map(({ cat, prog }) => {
     const c = compose(cat, prog, { includeSrc: false, unlockAt: th.unlockAt });
     return { id: c.id, code: c.code, title: c.title, instructor: c.instructor, department: c.department, hue: c.hue, glyph: c.glyph, pct: c.pct, newItems: c.newItems, updatedItems: c.updatedItems, inProgress: c.inProgress, counts: c.counts };
   });
+  if (incomplete) Object.defineProperty(list, 'incomplete', { value: true }); // not enumerable: never sent to the browser
+  return list;
 }
 
 // The catalogue: every published subject of every department. Students enrol themselves; enrolments are kept even if the subject is unpublished later.

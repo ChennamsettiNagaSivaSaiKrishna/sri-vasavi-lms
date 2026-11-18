@@ -156,7 +156,7 @@ test('admin bulk provisioning reports per-row errors; settings drive unit unlock
   assert.equal((await call('GET', '/admin/settings', null, (await login('HOD001')).token)).status, 403);
   const s = (await call('GET', '/admin/settings', null, admin)).body.settings;
   assert.equal(s.videoThresholdPct, 90);
-  assert.equal((await call('PUT', '/admin/settings', { videoThresholdPct: 20, unitUnlockPct: 90, attendanceThresholdPct: 75 }, admin)).status, 400);
+  assert.equal((await call('PUT', '/admin/settings', { videoThresholdPct: 101, unitUnlockPct: 90, attendanceThresholdPct: 75 }, admin)).status, 400, 'a percentage is 0 to 100');
   // lowering the unlock threshold to 70% opens unit 3 of DSA (unit 2 stands at 75% for the seeded student)
   assert.equal((await call('PUT', '/admin/settings', { videoThresholdPct: 90, unitUnlockPct: 70, attendanceThresholdPct: 75 }, admin)).status, 200);
   const stu = (await login('VA22CSE1047')).token;

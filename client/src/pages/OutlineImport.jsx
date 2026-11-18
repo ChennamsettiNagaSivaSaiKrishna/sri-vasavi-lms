@@ -1,20 +1,22 @@
 import { useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import OutlineEditor from '../components/OutlineEditor.jsx';
 import { api } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { loadXLSX } from '../utils/xlsx.js';
 import { exportTable } from '../utils/exporter.js';
+import { fromCourse, fromRows, toRows, toLayoutUnits } from '../utils/outlineEditor.js';
 
 const COLS = ['Action', 'ID', 'Unit', 'Topic', 'Video URL', 'Duration (seconds)', 'Notes'];
-const STATUS = { create: ['New', 'chip-green'], update: ['Update', 'chip-amber'], skip: ['Skipped', ''], error: ['Error', 'chip-red'] };
 
-// Bulk course outline: download a template (or the course as it is now), fill it in, upload it, check the preview, confirm.
+// Bulk course outline. Download a template (or the course as it is now), fill it in, upload it, then FIX it in the editor (rename, reorder, move topics between
+// units, add, remove, correct a link) and confirm. "Edit order & units" opens the same editor on the course as it is, to reorder and move what is already there.
 export default function OutlineImport({ courseId, courseTitle, units, onDone }) {
   const { toast } = useUI();
   const file = useRef(null);
-  const [rows, setRows] = useState(null);   // rows read from the file
-  const [plan, setPlan] = useState(null);   // the server's preview
+  const [editor, setEditor] = useState(null);   // { mode: 'upload' | 'layout', model, id }
   const [busy, setBusy] = useState(false);
+  const path = `/author/courses/${courseId}/import`;
 
   const template = (format) => exportTable({ title: 'course-outline-template', columns: COLS, rows: [
     ['add', '', 'Unit 1: Basics', 'Introduction', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 750, 'Optional notes shown under the video'],
@@ -26,7 +28,7 @@ export default function OutlineImport({ courseId, courseTitle, units, onDone }) 
   })) }, format);
 
   const read = async (f) => {
-    setBusy(true); setPlan(null); setRows(null);
+    setBusy(true);
     try {
       const XLSX = await loadXLSX();
       const wb = XLSX.read(await f.arrayBuffer());
@@ -35,29 +37,42 @@ export default function OutlineImport({ courseId, courseTitle, units, onDone }) 
       const list = sheet.map((r) => ({ action: pick(r, 'action'), id: pick(r, 'id', 'topic id'), unit: pick(r, 'unit'), topic: pick(r, 'topic'), video: pick(r, 'video url', 'video', 'url', 'link'),
         duration: pick(r, 'duration (seconds)', 'duration', 'seconds'), notes: pick(r, 'notes', 'note') }));
       if (!list.length) throw new Error('The sheet has no rows');
-      setRows(list);
-      setPlan(await api.post(`/author/courses/${courseId}/import`, { rows: list, apply: false }));
+      const plan = await api.post(path, { rows: list, apply: false });   // what the server makes of the file as it is, shown next to each row
+      setEditor({ mode: 'upload', model: fromRows(list, plan), id: Date.now() });
     } catch (e) { toast(e.message || 'Could not read that file', 'warn'); } finally { setBusy(false); if (file.current) file.current.value = ''; }
   };
-  const apply = async () => {
-    setBusy(true);
-    try {
-      const out = await api.post(`/author/courses/${courseId}/import`, { rows, apply: true });
-      const s = out.summary;
-      toast(`${s.create} added, ${s.update} updated, ${s.skip} skipped, ${s.error} with errors`, s.error ? 'warn' : 'success');
-      setPlan(null); setRows(null); onDone();
-    } catch (e) { toast(e.message, 'warn'); } finally { setBusy(false); }
+
+  const body = (model, mode, apply) => {
+    const { rows } = toRows(model);
+    return mode === 'layout' ? { rows, units: toLayoutUnits(model), layout: true, apply } : { rows, apply };
   };
-  const s = plan && plan.summary;
-  const work = s ? s.create + s.update : 0;
+  const check = (model) => api.post(path, body(model, editor.mode, false));
+  const apply = async (model) => {
+    const out = await api.post(path, body(model, editor.mode, true));
+    if (out.blocked || !out.applied) throw new Error(`Nothing was saved: ${(out.rows.find((r) => r.status === 'error') || {}).message || 'the server refused the changes'}`);
+    const s = out.summary;
+    toast(editor.mode === 'layout' ? 'Course layout saved. Students keep their progress.' : `${s.create} added, ${s.update} updated, ${s.skip} skipped${s.error ? `, ${s.error} left out because of problems` : ''}`, s.error ? 'warn' : 'success');
+    setEditor(null); onDone();
+  };
+
+  if (editor) {
+    return (
+      <OutlineEditor key={editor.id} initial={editor.model} mode={editor.mode} onCheck={check} onApply={apply} onClose={() => setEditor(null)}
+        title={editor.mode === 'layout' ? `${courseTitle}: order & units` : 'Review your upload'}
+        intro={editor.mode === 'layout'
+          ? 'Drag the grip (or use the arrows) to reorder, use "Move to unit…" to change a topic\'s unit, rename units and topics, add new ones. Nothing is saved until you press Save changes, and every student keeps their progress.'
+          : 'This is how the file will land in the course. Fix names and links, reorder, move topics between units, add or remove rows, then confirm. Nothing is saved until you confirm.'} />
+    );
+  }
 
   return (
     <details className="clay pad">
-      <summary><Icon name="upload" /> <b>Bulk upload</b> — build or change this course from CSV / Excel</summary>
+      <summary><Icon name="upload" /> <b>Bulk upload</b> — build or change this course from CSV / Excel, or reorder it here</summary>
       <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
         <p className="muted small" style={{ margin: 0 }}>
           One row per topic. <b>Action</b>: <code>add</code> (default) creates new topics and skips ones that already exist; <code>update</code> changes an existing topic and keeps anything you leave blank;
           <code> replace</code> overwrites it (blank notes remove the notes). Topics are matched by Unit + Topic name, or by <b>ID</b>. Duration in seconds (750 = 12:30). Nothing is ever deleted, and students&apos; progress is kept.
+          After you choose the file you can edit, reorder and move the topics before confirming.
           New topics in a published course appear to students straight away; a draft course stays hidden until you publish it.
         </p>
         <div className="row gap" style={{ flexWrap: 'wrap' }}>
@@ -66,31 +81,9 @@ export default function OutlineImport({ courseId, courseTitle, units, onDone }) 
           <button type="button" className="btn btn-sm" disabled={!units.length} onClick={() => current('csv')}><Icon name="download" /> This course now (CSV)</button>
           <button type="button" className="btn btn-sm" disabled={!units.length} onClick={() => current('xlsx')}><Icon name="download" /> This course now (Excel)</button>
           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => file.current && file.current.click()}><Icon name="upload" /> {busy ? 'Working…' : 'Choose file'}</button>
+          <button type="button" className="btn btn-sm" disabled={!units.length || busy} onClick={() => setEditor({ mode: 'layout', model: fromCourse(units), id: Date.now() })}><Icon name="layers" /> Edit order &amp; units</button>
           <input ref={file} type="file" hidden accept=".csv,.xlsx,.xls" onChange={(e) => e.target.files[0] && read(e.target.files[0])} />
         </div>
-
-        {plan && (
-          <div style={{ display: 'grid', gap: 10 }} className="unfold">
-            <div className="row gap" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-              <b>Preview:</b>
-              <span className="chip chip-green">{s.create} new</span><span className="chip chip-amber">{s.update} updates</span><span className="chip">{s.skip} skipped</span>
-              {s.error > 0 && <span className="chip chip-red">{s.error} errors</span>}
-            </div>
-            <div className="tbl-wrap" style={{ maxHeight: 340, overflow: 'auto' }}>
-              <table className="tbl">
-                <thead><tr><th>Row</th><th>Result</th><th>Unit</th><th>Topic</th><th>Note</th></tr></thead>
-                <tbody>{plan.rows.map((r) => (
-                  <tr key={r.line}><td>{r.line}</td><td><span className={`chip ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span></td><td>{r.unit}</td><td>{r.topic}</td><td className="muted small">{r.message}</td></tr>
-                ))}</tbody>
-              </table>
-            </div>
-            {s.error > 0 && <p className="muted small" style={{ margin: 0 }}>Rows with errors are not applied; the others go through when you confirm. You can also fix the file and upload it again.</p>}
-            <div className="row gap end">
-              <button type="button" className="btn btn-sm" onClick={() => { setPlan(null); setRows(null); }}>Cancel</button>
-              <button type="button" className="btn btn-primary btn-sm" disabled={busy || !work} onClick={apply}><Icon name="check" /> Confirm: apply {work} row{work === 1 ? '' : 's'}</button>
-            </div>
-          </div>
-        )}
       </div>
     </details>
   );

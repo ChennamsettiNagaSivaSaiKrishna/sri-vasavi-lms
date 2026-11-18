@@ -39,4 +39,8 @@ exports.downloadFile = wrap(async (req, res) => {
 
 // Bulk outline upload: { rows, apply }. Without apply it only reports what would happen (the preview).
 const importer = require('../services/courseImportService');
-exports.importOutline = wrap(async (req, res) => res.json(await importer.run(req.user, req.params.courseId, req.body && req.body.rows, !!(req.body && req.body.apply))));
+exports.importOutline = wrap(async (req, res) => {
+  const b = req.body || {};
+  // layout: the editor's "Edit order & units" (see courseImportService); without it, the ordinary add / update / replace upload
+  res.json(b.layout ? await importer.runLayout(req.user, req.params.courseId, b.rows, b.units, !!b.apply) : await importer.run(req.user, req.params.courseId, b.rows, !!b.apply));
+});

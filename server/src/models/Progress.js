@@ -33,13 +33,13 @@ const Progress = {
   // sees the freshly clamped watched_sec. resume_sec is where the student stopped (not clamped to watched time, so it also follows a rewind).
   syncWatch: (studentId, item, watched, position, threshold) => db.query(
     `INSERT INTO item_progress (student_id, item_id, topic_id, course_id, watched_sec, resume_sec, done, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, 0, NOW(3))
+          VALUES (?, ?, ?, ?, ?, ?, ?, NOW(3))
      ON DUPLICATE KEY UPDATE
           watched_sec = LEAST(?, GREATEST(watched_sec, LEAST(?, watched_sec + TIMESTAMPDIFF(MICROSECOND, updated_at, NOW(3)) / 1000000 * 1.6 + 2))),
           resume_sec  = LEAST(?, GREATEST(?, 0)),
           done        = IF(done = 1 OR watched_sec >= ?, 1, 0),
           updated_at  = NOW(3)`,
-    [studentId, item.id, item.topicId, item.courseId, Math.min(watched, 3), Math.min(position, 3), item.duration, watched, item.duration, position, threshold],
+    [studentId, item.id, item.topicId, item.courseId, Math.min(watched, 3), Math.min(position, 3), threshold <= 0 ? 1 : 0, item.duration, watched, item.duration, position, threshold],
   ),
 
   // Verified video seconds feed the "active hours" report and the heatmap (whole minutes roll up into video_min).

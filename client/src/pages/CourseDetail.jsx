@@ -180,7 +180,7 @@ export default function CourseDetail() {
           <button className={`btn btn-cert light ${c.pct === 100 ? 'unlocked' : ''}`} disabled={c.pct !== 100} onClick={cert}><Icon name={c.pct === 100 ? 'download' : 'lock'} /> Certificate</button>
         </div>
       </header>
-      <p className="unlock-note"><Icon name="lock" /> Units unlock in sequence — finish at least <b>{UNLOCK_AT}%</b> of a unit to open the next. A topic is done when everything inside it is done; videos count only when watched to {user.settings.videoThresholdPct}% without skipping.</p>
+      <p className="unlock-note"><Icon name={UNLOCK_AT === 0 ? 'unlock' : 'lock'} /> {UNLOCK_AT === 0 ? <>All units are open: start any unit you like.</> : <>Units unlock in sequence — finish at least <b>{UNLOCK_AT}%</b> of a unit to open the next.</>} A topic is done when everything inside it is done; {user.settings.videoThresholdPct === 0 ? 'a video counts as soon as you play it.' : `videos count only when watched to ${user.settings.videoThresholdPct}% without skipping.`}</p>
       <div className="units" id="units">
         {c.units.map((u, ui) => {
           const isOpen = openUnit === ui && u.unlocked;

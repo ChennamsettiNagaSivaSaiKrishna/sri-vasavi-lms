@@ -1,5 +1,5 @@
 import Loader from '../components/Loader.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Badge from '../components/Badge.jsx';
@@ -109,6 +109,16 @@ export default function Courses() {
   const avg = courses.length ? Math.round(courses.reduce((s, c) => s + c.pct, 0) / courses.length) : 0;
 
   const shown = cat.data?.courses || [];
+  // The catalogue says "Enrolled" for a course that My courses does not list: the list was stale, so read it once more, quietly (once per course, never in a loop).
+  const retried = useRef(new Set());
+  useEffect(() => {
+    if (!data || !cat.data) return;
+    const have = new Set((data.courses || []).map((c) => c.id));
+    const gap = cat.data.courses.find((c) => c.enrolled && !have.has(c.id) && !retried.current.has(c.id));
+    if (!gap) return;
+    retried.current.add(gap.id);
+    setTimeout(() => reload(true), 1200); // a late answer after leaving the page is harmless: the hook ignores it
+  }, [data, cat.data, reload]);
   const depts = cat.data?.departments || [];
   const pages = cat.data?.pages || 1;
   const enrol = async (c) => {

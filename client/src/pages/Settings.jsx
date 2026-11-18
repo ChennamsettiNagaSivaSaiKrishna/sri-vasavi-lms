@@ -8,9 +8,9 @@ import { loadXLSX } from '../utils/xlsx.js';
 import { downloadText } from '../utils/certificate.js';
 
 const ROWS = [
-  ['videoThresholdPct', 'video_threshold_pct', 'Mandatory video watch', 'Share of each video a student must verifiably watch before it counts as complete.'],
-  ['unitUnlockPct', 'unit_unlock_pct', 'Unit unlock threshold', 'Completion of unit N required to open unit N+1.'],
-  ['attendanceThresholdPct', 'attendance_threshold_pct', 'Minimum attendance', 'Below this the student sees the At risk badge and attendance warnings.'],
+  ['videoThresholdPct', 'video_threshold_pct', 'Mandatory video watch', 'Share of each video a student must verifiably watch before it counts as complete. 0 counts a video as soon as it is played; 100 needs all of it.'],
+  ['unitUnlockPct', 'unit_unlock_pct', 'Unit unlock threshold', 'Completion of unit N required to open unit N+1. 0 opens every unit from the start; 100 needs the whole unit finished.'],
+  ['attendanceThresholdPct', 'attendance_threshold_pct', 'Minimum attendance', 'Below this the student sees the At risk badge and attendance warnings. 0 never warns; 100 warns anyone with a day missed.'],
   ['attendanceMinMinutes', 'attendance_min_minutes', 'Minutes online to count as present', 'A student who stays signed in (app open and visible) this long on a day is marked present automatically.', ' min'],
   ['workingDays', 'working_days', 'Working days per week', 'The college calendar behind attendance: 5 = Monday to Friday, 6 = Monday to Saturday, 7 = every day. A student is counted absent only on these days, and only from the day their account was created.', ' days'],
   ['examAwaySeconds', 'exam_away_seconds', 'Exam: seconds away that count as a violation', 'During a proctored quiz, a student who closes the exam page (or opens another page) and comes back after more than this many seconds gets a violation, like switching tabs. Three violations submit the exam. A quick reload under this limit costs nothing. Raise it where connections are poor.', ' s'],
