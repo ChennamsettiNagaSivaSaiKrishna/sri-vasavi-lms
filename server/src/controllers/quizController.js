@@ -1,7 +1,7 @@
 const svc = require('../services/quizService');
 const { wrap } = require('../utils/errors');
 
-exports.list = wrap(async (req, res) => res.json({ tests: await svc.list(req.user) }));
+exports.list = wrap(async (req, res) => { const p = await require('../services/proctorPolicy').policy(req.user.tenantId); res.json({ tests: await svc.list(req.user), proctor: { perQuiz: p.perQuiz, default: p.default } }); });
 exports.create = wrap(async (req, res) => res.status(201).json(await svc.create(req.user, req.body || {})));
 exports.update = wrap(async (req, res) => res.json(await svc.update(req.user, req.params.testId, req.body || {})));
 exports.publish = wrap(async (req, res) => res.json(await svc.publish(req.user, req.params.testId)));

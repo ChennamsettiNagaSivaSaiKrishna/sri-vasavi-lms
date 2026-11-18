@@ -1,8 +1,8 @@
 const db = require('../config/db');
 const cache = require('../config/cache');
 
-const DEFAULTS = { video_threshold_pct: 90, unit_unlock_pct: 90, attendance_threshold_pct: 75, attendance_min_minutes: 10, working_days: 6, force_password_change: 1, exam_away_seconds: 15 };
-const LIMITS = { video_threshold_pct: [50, 100], unit_unlock_pct: [50, 100], attendance_threshold_pct: [50, 95], attendance_min_minutes: [1, 120], working_days: [5, 7], force_password_change: [0, 1], exam_away_seconds: [5, 300] };
+const DEFAULTS = { video_threshold_pct: 90, unit_unlock_pct: 90, attendance_threshold_pct: 75, attendance_min_minutes: 10, working_days: 6, force_password_change: 1, exam_away_seconds: 15, exam_ping_seconds: 5, proctor_captures_max: 3, proctor_photo_days: 0, proctor_camera_required: 0, proctor_per_quiz: 1, proctor_default: 1 };
+const LIMITS = { video_threshold_pct: [50, 100], unit_unlock_pct: [50, 100], attendance_threshold_pct: [50, 95], attendance_min_minutes: [1, 120], working_days: [5, 7], force_password_change: [0, 1], exam_away_seconds: [5, 300], exam_ping_seconds: [5, 30], proctor_captures_max: [0, 10], proctor_photo_days: [0, 365], proctor_camera_required: [0, 1], proctor_per_quiz: [0, 1], proctor_default: [0, 1] };
 
 const Setting = {
   LIMITS,

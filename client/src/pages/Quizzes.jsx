@@ -98,9 +98,9 @@ function QuestionBank({ test, onChanged, onPublish }) {
 const toLocal = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
 const when = (ms) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-function QuizForm({ initial, courses, departments, onSave, onDirty }) {
+function QuizForm({ initial, courses, departments, proctor, onSave, onDirty }) {
   const { toast } = useUI();
-  const [f, setF] = useState({ ...initial, maxAttempts: String(initial.maxAttempts || 1), pickRandom: !!initial.questionsPerStudent, perStudent: initial.questionsPerStudent ? String(initial.questionsPerStudent) : '', closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled', targetDepartmentId: initial.targetDepartmentId || '', targetYear: initial.targetYear || '', allowReport: !!initial.allowReport });
+  const [f, setF] = useState({ ...initial, maxAttempts: String(initial.maxAttempts || 1), pickRandom: !!initial.questionsPerStudent, perStudent: initial.questionsPerStudent ? String(initial.questionsPerStudent) : '', closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled', targetDepartmentId: initial.targetDepartmentId || '', targetYear: initial.targetYear || '', allowReport: !!initial.allowReport, proctored: initial.proctored === undefined ? !proctor || proctor.default : !!initial.proctored });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
   // the students a quiz was made for: empty on a new quiz; loaded when an existing one is opened (null until then, and then nothing is sent for them)
   const [chosen, setChosen] = useState(initial.id ? null : []);
@@ -113,7 +113,7 @@ function QuizForm({ initial, courses, departments, onSave, onDirty }) {
   const first = useRef(JSON.stringify(f));
   useEffect(() => { if (onDirty) onDirty(JSON.stringify(f) !== first.current || (firstChosen.current !== null && chosenKey !== firstChosen.current)); }, [f, chosenKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <form id="quiz-form" className="qp-form" onSubmit={(e) => { e.preventDefault(); if (f.visibility === 'selected' && chosen && !chosen.length) { toast('Choose at least one student for this quiz.', 'warn'); return; } if (f.pickRandom && !(Number(f.perStudent) >= 1)) { toast('Enter how many questions each student gets.', 'warn'); return; } onSave({ ...f, questionsPerStudent: f.pickRandom ? Number(f.perStudent) : null, maxAttempts: Number(f.maxAttempts) || 1, studentIds: f.visibility === 'selected' && chosen ? chosen.map((s) => s.id) : undefined, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions }); }}>
+    <form id="quiz-form" className="qp-form" onSubmit={(e) => { e.preventDefault(); if (f.visibility === 'selected' && chosen && !chosen.length) { toast('Choose at least one student for this quiz.', 'warn'); return; } if (f.pickRandom && !(Number(f.perStudent) >= 1)) { toast('Enter how many questions each student gets.', 'warn'); return; } onSave({ ...f, questionsPerStudent: f.pickRandom ? Number(f.perStudent) : null, maxAttempts: Number(f.maxAttempts) || 1, studentIds: f.visibility === 'selected' && chosen ? chosen.map((s) => s.id) : undefined, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions, proctored: proctor && proctor.perQuiz ? !!f.proctored : undefined }); }}>
       <div className="form-grid">
         {!initial.id && <label className="field"><span>Course (students enrolled in it can take the quiz)</span><div className="input-wrap"><select style={sel} value={f.courseId} onChange={(e) => set('courseId', e.target.value)} required><option value="">Choose…</option>{courses.map((c) => <option key={c.id} value={c.id}>{c.code} — {c.title}</option>)}</select></div></label>}
         <label className="field"><span>Title</span><div className="input-wrap"><input value={f.title} onChange={(e) => set('title', e.target.value)} required /></div></label>
@@ -141,6 +141,12 @@ function QuizForm({ initial, courses, departments, onSave, onDirty }) {
           <label className="switch"><input type="checkbox" checked={f.shuffleQuestions} onChange={(e) => set('shuffleQuestions', e.target.checked)} /><span></span> Shuffle the order of the questions for each student</label>
           <label className="switch"><input type="checkbox" checked={f.shuffleOptions} onChange={(e) => set('shuffleOptions', e.target.checked)} /><span></span> Shuffle the answer options for each student</label>
           <small className="hint">{f.shuffleOptions ? 'Options appear in a different order for every student, so the letter a student sees (A, B, C…) is not the letter in your key. Marking is by the option itself, so it stays correct.' : 'Options appear in the order you typed them: the A you marked as correct is the A every student sees.'}</small></div>
+        {proctor && proctor.perQuiz && (
+          <div className="field span2"><span>Proctoring</span>
+            <label className="switch"><input type="checkbox" role="switch" checked={!!f.proctored} onChange={(e) => set('proctored', e.target.checked)} /><span></span> Proctoring required: <b>{f.proctored ? 'On' : 'Off'}</b></label>
+            <small className="hint">{f.proctored ? 'Students are checked with their camera before they start, photos can be taken when something looks wrong, and leaving the exam page counts as a violation.' : 'A plain quiz: no camera check and no photos. Leaving the exam page is still recorded.'}</small>
+          </div>
+        )}
         <label className="field span2"><span>Last date and time (optional)</span>
           <div className="input-wrap"><Icon name="clock" /><input type="datetime-local" value={f.closes} onChange={(e) => set('closes', e.target.value)} />{f.closes && <button type="button" className="btn btn-sm" style={{ margin: '4px 0' }} onClick={() => set('closes', '')}>No deadline</button>}</div>
           <small className={`hint ${f.closes && new Date(f.closes).getTime() <= Date.now() ? 'warn' : ''}`}>{f.closes && new Date(f.closes).getTime() <= Date.now() ? 'That moment has already passed, so students would not be able to open the quiz.' : 'After this date and time students can no longer open the quiz, and an attempt that is still running is submitted automatically. Leave empty for no deadline.'}</small></label>
@@ -158,12 +164,13 @@ export default function Quizzes() {
   const [departments, setDepartments] = useState([]);
   useEffect(() => { api.get('/meta/departments').then((d) => setDepartments(d.departments || [])).catch(() => {}); }, []);
   const [form, setForm] = useState(null);
+  const [proctor, setProctor] = useState(null); // what the admin allows (Global Parameters): { perQuiz, default }
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(null);
   const [attemptsFor, setAttemptsFor] = useState(null);
   const load = useCallback(async () => {
-    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
+    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setProctor(t.proctor || null); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
@@ -207,7 +214,7 @@ export default function Quizzes() {
       {form && (
         <SidePanel key={form.id || 'new'} title={form.id ? `Edit settings · ${form.title}` : 'New quiz'} dirty={dirty} onClose={() => setForm(null)}
           footer={<><button type="button" className="btn" onClick={() => setForm(null)}>Cancel</button><button type="submit" form="quiz-form" className="btn btn-primary" disabled={saving}><Icon name="save" /> {saving ? 'Saving…' : 'Save quiz'}</button></>}>
-          <QuizForm initial={form} courses={courses} departments={departments} onSave={save} onDirty={setDirty} />
+          <QuizForm initial={form} courses={courses} departments={departments} proctor={proctor} onSave={save} onDirty={setDirty} />
         </SidePanel>
       )}
       {attemptsFor && <AttemptsPanel key={attemptsFor.id} test={attemptsFor} onClose={() => setAttemptsFor(null)} />}

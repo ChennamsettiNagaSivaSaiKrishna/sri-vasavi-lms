@@ -14,6 +14,7 @@ async function report(user, testId) {
   if (!(await require('./quizService').canManage(user, t))) throw forbidden('This quiz belongs to another faculty member', 'not_owner');
   const test = await db.one('SELECT id, title, duration_sec AS durationSec FROM tests WHERE id = ?', [testId]);
   const bank = await Test.bank(testId);
+  const pp = require('./proctorPolicy'), proctored = pp.isProctored(await pp.policy(user.tenantId), await Test.findCached(testId));
 
   const rows = await db.query(
     `SELECT a.id, a.student_id AS studentId, s.reg_id AS roll, s.name, a.paper, a.state, a.violations, a.cam_ok AS camOk, a.reason, a.score, a.total,
@@ -57,7 +58,7 @@ async function report(user, testId) {
     const seconds = a.submittedAt && a.startedAt ? Math.max(0, a.submittedAt - a.startedAt) : null;
     if (a.violations >= 3 || a.reason === 'violations') { points += 4; flags.push(`${a.violations} focus-loss violations (auto-submitted)`); }
     else if (a.violations >= 1) { points += a.violations >= 2 ? 3 : 2; flags.push(`${a.violations} focus-loss violation${a.violations > 1 ? 's' : ''}`); }
-    if (!a.camOk) { points += 2; flags.push('camera was not confirmed'); }
+    if (proctored && !a.camOk) { points += 2; flags.push('camera was not confirmed'); }
     if (Number(a.captures) > 0) { points += Math.min(3, Number(a.captures)); flags.push(`${a.captures} proctoring photo${a.captures > 1 ? 's' : ''} taken`); }
     if (seconds != null && pct >= 75 && total >= 4 && seconds / total < 6) { points += 3; flags.push(`finished in ${Math.max(1, Math.round(seconds / 60))} min with ${pct}% (under 6 s per question)`); }
     if (flagged.has(i)) { points += 3; flags.push(`same wrong answers as ${[...new Set(flagged.get(i))].join(', ')}`); }

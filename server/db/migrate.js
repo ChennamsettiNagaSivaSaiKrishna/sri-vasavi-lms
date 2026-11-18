@@ -110,6 +110,7 @@ const env = require('../src/config/env');
     if (ex && /unsigned/i.test(String(ex.t))) await step('grants.extra signed', () => conn.query('ALTER TABLE test_attempt_grants MODIFY extra SMALLINT NOT NULL DEFAULT 0'));
   }
   if (!(await has('tests', 'questions_per_student'))) await step('tests.questions_per_student', () => conn.query('ALTER TABLE tests ADD COLUMN questions_per_student SMALLINT UNSIGNED NULL'));
+  if (!(await has('tests', 'proctored'))) await step('tests.proctored', () => conn.query('ALTER TABLE tests ADD COLUMN proctored TINYINT(1) NOT NULL DEFAULT 1'));
   if (!(await has('tests', 'max_attempts'))) await step('tests.max_attempts', () => conn.query('ALTER TABLE tests ADD COLUMN max_attempts TINYINT UNSIGNED NOT NULL DEFAULT 1'));
   if (!(await has('test_attempts', 'attempt_no'))) {
     await step('test_attempts.attempt_no', () => conn.query('ALTER TABLE test_attempts ADD COLUMN attempt_no TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER student_id, ADD COLUMN counted TINYINT(1) NOT NULL DEFAULT 1 AFTER attempt_no, DROP INDEX uq_attempt, ADD UNIQUE KEY uq_attempt (test_id, student_id, attempt_no)'));

@@ -1,5 +1,6 @@
 const Test = require('../models/Test');
 const examService = require('../services/examService');
+const proctorPolicy = require('../services/proctorPolicy');
 const env = require('../config/env');
 const { wrap, bad, forbidden, notFound } = require('../utils/errors');
 
@@ -28,7 +29,8 @@ exports.current = wrap(async (req, res) => {
   const test = await Test.findForStudent(req.user.id, req.params.testId);
   if (!test) throw notFound('Test not found');
   const [attempt, bank] = await Promise.all([examService.current(req.user, req.params.testId), Test.bank(req.params.testId)]);
-  res.json({ attempt, test: { ...test, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
+  const pol = await proctorPolicy.policy(req.user.tenantId);
+  res.json({ attempt, test: { ...test, proctor: { on: proctorPolicy.isProctored(pol, test), cameraRequired: pol.cameraRequired, maxCaptures: pol.maxCaptures, pingSec: pol.pingSec }, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
 });
 
 exports.start = wrap(async (req, res) => res.status(201).json({ attempt: await examService.start(req.user, req.params.testId, !!(req.body && req.body.camOk)) }));

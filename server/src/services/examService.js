@@ -13,6 +13,7 @@ const GRACE_MS = 5000;     // network slack on the server-authoritative deadline
 const XP_PER_MARK = 15;    // 10 base x 1.5 streak multiplier
 // The open exam page pings every few seconds. Coming back to an open attempt after no ping for the admin's "seconds away" limit (Global Parameters) means the
 // student left the exam page (closed it, opened another page, shut the browser) and counts as a violation, like leaving the tab. A quick reload is shorter and costs nothing.
+const proctorPolicy = require('./proctorPolicy');
 const awayMs = async (tenantId) => Number((await Setting.all(tenantId)).exam_away_seconds) * 1000;
 
 // An attempt ends when its time is up or when the quiz closes (the faculty's last date and time), whichever comes first.
@@ -115,6 +116,8 @@ async function start(user, testId, camOk) {
     if (test.status !== 'live') throw forbidden('This test is not open', 'test_closed');
     const bank = await Test.bank(testId);
     if (!bank.length) throw conflict('This test has no questions yet', 'empty_bank');
+    const pol = await proctorPolicy.policy(user.tenantId);
+    if (proctorPolicy.isProctored(pol, test) && pol.cameraRequired && !camOk) throw forbidden('This quiz needs your camera. Allow camera access and try again.', 'camera_required');
     const paper = buildPaper(user.id, testId, bank, test, used + 1);
     const state = paper.map((_, i) => ({ ans: null, flag: false, seen: i === 0 }));
     await Attempt.create(testId, user.id, paper, state, !!camOk, allowed);

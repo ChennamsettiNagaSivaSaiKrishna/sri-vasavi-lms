@@ -14,6 +14,9 @@ const ROWS = [
   ['attendanceMinMinutes', 'attendance_min_minutes', 'Minutes online to count as present', 'A student who stays signed in (app open and visible) this long on a day is marked present automatically.', ' min'],
   ['workingDays', 'working_days', 'Working days per week', 'The college calendar behind attendance: 5 = Monday to Friday, 6 = Monday to Saturday, 7 = every day. A student is counted absent only on these days, and only from the day their account was created.', ' days'],
   ['examAwaySeconds', 'exam_away_seconds', 'Exam: seconds away that count as a violation', 'During a proctored quiz, a student who closes the exam page (or opens another page) and comes back after more than this many seconds gets a violation, like switching tabs. Three violations submit the exam. A quick reload under this limit costs nothing. Raise it where connections are poor.', ' s'],
+  ['examPingSeconds', 'exam_ping_seconds', 'Exam: how often the open exam page checks in', 'The exam page tells the server every this many seconds that it is still open. Longer means less load on the server (and on your bill) with thousands of students at once. It is never longer than a third of the "seconds away" limit above.', ' s'],
+  ['proctorCaptures', 'proctor_captures_max', 'Proctoring: photos kept per attempt', 'The most photos taken of one student in one attempt, when something looks wrong. 0 takes no photos at all. Photos are the only part of proctoring that uses storage on the server, so fewer photos means a smaller bill.', ' photos'],
+  ['proctorPhotoDays', 'proctor_photo_days', 'Proctoring: delete photos after', 'Photos older than this many days are deleted automatically (the file and its record). 0 keeps them until you clear them yourself below.', ' days'],
 ];
 
 const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
@@ -148,6 +151,14 @@ export default function Settings() {
         <div className="field" style={{ gap: 6 }}>
           <label className="switch"><input type="checkbox" role="switch" checked={!!vals.forcePasswordChange} onChange={(e) => setVals((v) => ({ ...v, forcePasswordChange: e.target.checked }))} /><span></span> Force a new password at first sign-in: <b>{vals.forcePasswordChange ? 'On' : 'Off'}</b></label>
           <small className="muted">When on, every account you create or reset from now on must replace the default password before it can do anything else. Accounts that already exist are not affected, whichever way this is set.</small>
+        </div>
+        <div className="field" style={{ gap: 10 }}>
+          <b>Proctoring</b>
+          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorPerQuiz} onChange={(e) => setVals((v) => ({ ...v, proctorPerQuiz: e.target.checked }))} /><span></span> Faculty choose proctoring for each quiz: <b>{vals.proctorPerQuiz ? 'On' : 'Off'}</b></label>
+          <small className="muted">{vals.proctorPerQuiz ? 'The quiz form shows a Proctoring switch, so faculty can run a plain quiz without the camera check.' : 'The switch is hidden from faculty and every quiz follows the setting below.'}</small>
+          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorDefault} onChange={(e) => setVals((v) => ({ ...v, proctorDefault: e.target.checked }))} /><span></span> {vals.proctorPerQuiz ? 'New quizzes start proctored' : 'Every quiz is proctored'}: <b>{vals.proctorDefault ? 'Yes' : 'No'}</b></label>
+          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorCameraRequired} onChange={(e) => setVals((v) => ({ ...v, proctorCameraRequired: e.target.checked }))} /><span></span> Students must allow the camera to start a proctored quiz: <b>{vals.proctorCameraRequired ? 'Required' : 'Optional'}</b></label>
+          <small className="muted">{vals.proctorCameraRequired ? 'A student whose camera is blocked cannot begin a proctored quiz.' : 'A student can begin without the camera; the missing camera is recorded and shows in the integrity report.'}</small>
         </div>
         <div className="row gap end"><button className="btn btn-primary" disabled={busy}><Icon name="save" /> Save parameters</button></div>
       </form>

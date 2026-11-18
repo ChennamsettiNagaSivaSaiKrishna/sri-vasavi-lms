@@ -7,25 +7,29 @@ const env = require('../config/env');
 const storageGuard = require('./storageGuard');
 const { bad, forbidden, notFound, conflict } = require('../utils/errors');
 
-const MAX_CAPTURES = 3;
+const policy = require('./proctorPolicy');
+const Test = require('../models/Test');
+const MAX_CAPTURES = 3; // the usual cap; the admin's setting (Global Parameters) decides
 const MAX_BYTES = 250 * 1024;
 const root = () => path.join(env.storageDir, 'proctor');
 
 // Student side: the HUD sends a JPEG when it detects an anomaly. At most 3 per attempt; files stay on disk, only the path is stored.
 async function capture(user, attemptId, buf, reason) {
-  const a = await db.one('SELECT id, student_id AS studentId, submitted_at AS submittedAt FROM test_attempts WHERE id = ?', [attemptId]);
+  const a = await db.one('SELECT id, test_id AS testId, student_id AS studentId, submitted_at AS submittedAt FROM test_attempts WHERE id = ?', [attemptId]);
   if (!a || a.studentId !== user.id) throw notFound('Attempt not found');
   if (a.submittedAt) throw conflict('Attempt already submitted', 'already_submitted');
   if (!Buffer.isBuffer(buf) || buf.length < 500 || buf.length > MAX_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8) throw bad('Send a JPEG under 250 KB', 'validation');
+  const pol = await policy.policy(user.tenantId), max = pol.maxCaptures;
+  if (!max || !policy.isProctored(pol, await Test.findCached(a.testId))) return { stored: false, limit: max }; // photos are off, or this quiz is not proctored: nothing is kept
   const { n: have } = await db.one('SELECT COUNT(*) AS n FROM proctor_captures WHERE attempt_id = ?', [attemptId]);
-  if (Number(have) >= MAX_CAPTURES) return { stored: false, limit: MAX_CAPTURES };
+  if (Number(have) >= max) return { stored: false, limit: max };
   const n = Number(have) + 1;
   const rel = path.join('proctor', String(attemptId), `${n}.jpg`).replace(/\\/g, '/');
   await fsp.mkdir(path.join(env.storageDir, 'proctor', String(attemptId)), { recursive: true });
   await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   await db.query('INSERT INTO proctor_captures (attempt_id, n, file_path, bytes, reason) VALUES (?,?,?,?,?)', [attemptId, n, rel, buf.length, String(reason || 'anomaly').slice(0, 60)]);
-  return { stored: true, n, remaining: MAX_CAPTURES - n };
+  return { stored: true, n, remaining: max - n };
 }
 
 // Faculty review: attempts with captures on tests of their courses (admin: all).
@@ -98,4 +102,31 @@ async function clear(olderThanDays) {
   return { deleted: rows.length };
 }
 
-module.exports = { capture, review, image, stats, backup, clear, MAX_CAPTURES };
+// Automatic clean-up: photos older than the admin's "keep photos for N days" (0 = keep) are deleted, file and row, a few hundred at a time.
+async function purgeOld() {
+  const Setting = require('../models/Setting');
+  let deleted = 0;
+  for (const t of await db.query('SELECT id FROM tenants')) {
+    const days = Number((await Setting.all(t.id)).proctor_photo_days);
+    if (!days) continue;
+    for (;;) {
+      const rows = await db.query(
+        `SELECT pc.id, pc.file_path AS filePath FROM proctor_captures pc JOIN test_attempts a ON a.id = pc.attempt_id JOIN tests q ON q.id = a.test_id
+          WHERE q.tenant_id = ? AND pc.at < NOW() - INTERVAL ? DAY LIMIT 500`, [t.id, days]);
+      if (!rows.length) break;
+      await db.query(`DELETE FROM proctor_captures WHERE id IN (${rows.map(() => '?').join(',')})`, rows.map((r) => r.id));
+      await Promise.all(rows.map((r) => fsp.rm(path.join(env.storageDir, r.filePath), { force: true })));
+      deleted += rows.length;
+      if (rows.length < 500) break;
+    }
+  }
+  return { deleted };
+}
+// once shortly after start, then every 6 hours: one cheap query per college when nothing is due
+function startPurge() {
+  const run = () => purgeOld().catch((e) => console.error('[proctor] photo clean-up failed:', e.message));
+  setTimeout(run, 60 * 1000).unref();
+  setInterval(run, 6 * 3600 * 1000).unref();
+}
+
+module.exports = { capture, review, image, stats, backup, clear, purgeOld, startPurge, MAX_CAPTURES };

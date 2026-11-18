@@ -11,6 +11,7 @@ const server = app.listen({ port: env.port, backlog: Number(process.env.LISTEN_B
 startScheduler();
 require('./services/badgeEngine').startBackfill(); // students who already qualify get their badge levels quietly, once
 require('./config/revocation').start();
+require('./services/proctorService').startPurge(); // proctoring photos older than the admin's keep-for-N-days setting are deleted
 
 // Keep-alive above typical LB idle timeouts (ALB 60 s) so connections are not reset mid-request.
 server.keepAliveTimeout = 65_000;

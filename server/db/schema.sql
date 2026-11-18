@@ -265,6 +265,7 @@ CREATE TABLE IF NOT EXISTS tests (
   visibility        ENUM('enrolled','all','selected') NOT NULL DEFAULT 'enrolled', -- enrolled: only students enrolled in the course; all: every student of the college (or of one department / year); selected: only the students listed in test_audience
   questions_per_student SMALLINT UNSIGNED NULL,                           -- NULL: every student gets every question; N: each student gets N questions picked at random from the bank (a different set per student and attempt)
   max_attempts      TINYINT UNSIGNED NOT NULL DEFAULT 1,                -- how many times each student may take the quiz (the best score counts); staff can add extra attempts per student (test_attempt_grants)
+  proctored         TINYINT(1) NOT NULL DEFAULT 1,                       -- 1: the camera check, photos and focus rules apply to this quiz; 0: a plain quiz (only counts when the admin lets faculty choose per quiz)
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
   KEY ix_test_tenant (tenant_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

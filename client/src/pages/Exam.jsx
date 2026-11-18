@@ -28,19 +28,20 @@ function useCamera() {
 
 // ---- preflight --------------------------------------------------------------------------------------------------------
 function Preflight({ test, questionCount, onBegin }) {
+  const px = test.proctor || { on: true, cameraRequired: false }; // what the admin and the faculty decided for this quiz
   const { start, stop } = useCamera();
   const vid = useRef(null);
   const [camOk, setCamOk] = useState(null);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { document.body.classList.add('exam-mode'); start(vid.current).then(setCamOk); }, [start]);
+  useEffect(() => { document.body.classList.add('exam-mode'); if (px.on) start(vid.current).then(setCamOk); }, [start, px.on]);
 
   const begin = async () => {
     setBusy(true);
     stop();
     document.documentElement.requestFullscreen?.().catch(() => {});
-    await onBegin(!!camOk);
+    await onBegin(px.on && !!camOk);
     setBusy(false);
   };
 
@@ -49,24 +50,24 @@ function Preflight({ test, questionCount, onBegin }) {
       <Link className="back" to="/tests"><Icon name="arrowL" /> Back to tests</Link>
       <div className="pre-grid">
         <section className="clay pad">
-          <span className="eyebrow">Proctored examination</span>
+          <span className="eyebrow">{px.on ? 'Proctored examination' : 'Online quiz'}</span>
           <h1 className="display">{test.title}</h1>
           <p className="muted">{test.course} · {questionCount} questions · {fmt(test.durationSec)} · {test.marks} marks</p>
           <ul className="rules">
-            <li><Icon name="shield" /> Your webcam stays on. A presence check runs every few seconds.</li>
+            {px.on ? <li><Icon name="shield" /> Your webcam stays on. A presence check runs every few seconds.{px.cameraRequired ? ' The camera is required to begin.' : ''}</li> : <li><Icon name="shield" /> This quiz does not use your camera.</li>}
             <li><Icon name="alert" /> Leaving this tab or window is a violation, and so is closing the exam and coming back later. <b>3 violations auto-submit</b> the exam, and the timer keeps running while you are away.</li>
             <li><Icon name="lock" /> Submit stays locked for the first <b>{fmt(test.minSubmitSec)}</b> (faculty threshold).</li>
             <li><Icon name="sparkles" /> Questions and options are shuffled for you. Answers auto-save as you go.</li>
           </ul>
           <label className="check"><input type="checkbox" id="agree" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> I agree to the examination code of conduct.</label>
-          <div className="row gap"><button className="btn btn-primary btn-lg" id="begin" disabled={!agree || busy} title={camOk ? '' : 'Camera is blocked — proceeding will be logged'} onClick={begin}><Icon name="play" /> Begin exam</button></div>
+          <div className="row gap"><button className="btn btn-primary btn-lg" id="begin" disabled={!agree || busy || (px.on && px.cameraRequired && camOk !== true)} title={!px.on || camOk ? '' : px.cameraRequired ? 'Allow the camera to begin' : 'Camera is blocked — proceeding will be logged'} onClick={begin}><Icon name="play" /> Begin exam</button></div>
         </section>
-        <section className="clay pad cam-check">
+        {px.on && <section className="clay pad cam-check">
           <h3>System check</h3>
           <div className="cam-box"><video ref={vid} autoPlay muted playsInline /><span className="cam-msg">{camOk === null ? 'Requesting camera…' : camOk ? '' : 'Camera unavailable — allow camera access to continue'}</span></div>
           <ul className="checks"><li id="ck-cam"><Icon name="camera" /> Camera <b className={camOk ? 'ok' : camOk === false ? 'bad' : ''}>{camOk === null ? 'pending' : camOk ? 'connected' : 'blocked'}</b></li>
             <li><Icon name="zap" /> Connection <b className="ok">stable</b></li><li><Icon name="save" /> Auto-save <b className="ok">ready</b></li></ul>
-        </section>
+        </section>}
       </div>
     </div>
   );
@@ -74,6 +75,7 @@ function Preflight({ test, questionCount, onBegin }) {
 
 // ---- the exam itself --------------------------------------------------------------------------------------------------
 function Run({ attempt, test, onFinished }) {
+  const px = test.proctor || { on: true, maxCaptures: 3, pingSec: 5 };
   const { toast, modal, closeAllModals } = useUI();
   const { start: startCam, stop: stopCam } = useCamera();
   const { paper, bank, maxViolations } = attempt;
@@ -96,15 +98,15 @@ function Run({ attempt, test, onFinished }) {
   // Proctoring photo: on an anomaly, send a small JPEG of the camera to the server (max 3 per attempt, at least 8 s apart).
   const snap = useCallback((reason) => {
     const v = hudVid.current, s = snaps.current;
-    if (!v || !v.videoWidth || s.n >= 3 || Date.now() - s.at < 8000 || finishing.current) return;
+    if (!v || !v.videoWidth || s.n >= (px.maxCaptures ?? 3) || Date.now() - s.at < 8000 || finishing.current) return;
     s.at = Date.now();
     const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
     cv.getContext('2d').drawImage(v, 0, 0, 320, 240);
     cv.toBlob((blob) => {
       if (!blob) return;
-      uploadRaw('POST', `/attempts/${attempt.id}/captures`, blob, 'image/jpeg', { 'X-Reason': reason }).then((r) => { if (r.stored) s.n = r.n; else s.n = 3; }).catch(() => { s.at = 0; });
+      uploadRaw('POST', `/attempts/${attempt.id}/captures`, blob, 'image/jpeg', { 'X-Reason': reason }).then((r) => { if (r.stored) s.n = r.n; else s.n = 999; }).catch(() => { s.at = 0; });
     }, 'image/jpeg', 0.6);
-  }, [attempt.id]);
+  }, [attempt.id, px.maxCaptures]);
 
   const endsAt = test.closesAt ? Math.min(attempt.startedAt + test.durationSec * 1000, Number(test.closesAt)) : attempt.startedAt + test.durationSec * 1000;
   const left = Math.max(0, endsAt - now);
@@ -188,9 +190,9 @@ function Run({ attempt, test, onFinished }) {
       if (finishing.current) return;
       api.post(`/attempts/${attempt.id}/ping`, {}).then((r) => { if (r.submitted && !finishing.current) { finishing.current = true; closeAllModals(); stopCam(); onFinished(r.result); } }).catch(() => { /* offline: the next ping tells the server */ });
     };
-    const t = setInterval(ping, 5000);
+    const t = setInterval(ping, (px.pingSec || 5) * 1000);
     return () => clearInterval(t);
-  }, [attempt.id, closeAllModals, onFinished, stopCam]);
+  }, [attempt.id, closeAllModals, onFinished, stopCam, px.pingSec]);
 
   // coming back to an exam that had been left open: say so, and count it
   const shownAway = useRef(false);
@@ -207,6 +209,7 @@ function Run({ attempt, test, onFinished }) {
 
   // ---- proctoring HUD: camera + presence check ----
   useEffect(() => {
+    if (!px.on) return undefined; // a plain quiz: no camera, no presence check
     let fi = 0, t0 = 0, alive = true;
     startCam(hudVid.current).then((ok) => {
       if (!alive) return;
@@ -235,7 +238,7 @@ function Run({ attempt, test, onFinished }) {
       fi = setInterval(check, 2000); t0 = setTimeout(check, 800);
     });
     return () => { alive = false; clearInterval(fi); clearTimeout(t0); stopCam(); };
-  }, [startCam, stopCam]);
+  }, [startCam, stopCam, px.on]);
 
   // ---- navigation ----
   const counts = useMemo(() => {
@@ -342,9 +345,9 @@ function Run({ attempt, test, onFinished }) {
           </div>
         </article>
         <aside className="exam-side">
-          <div className={`hud clay ${camOff ? 'cam-off' : ''} ${S.violations > 0 ? 'has-viol' : ''}`} id="hud">
-            <div className="hud-cam"><video ref={hudVid} autoPlay muted playsInline /><span className="rec"><i />REC</span><span className="hud-off"><Icon name="camera" /> Camera off</span></div>
-            <div className={`hud-row ${face.kind}`} id="faceRow"><span className="led" /><span>Presence check</span><b>{face.text}</b></div>
+          <div className={`hud clay ${px.on && camOff ? 'cam-off' : ''} ${S.violations > 0 ? 'has-viol' : ''}`} id="hud">
+            {px.on && <div className="hud-cam"><video ref={hudVid} autoPlay muted playsInline /><span className="rec"><i />REC</span><span className="hud-off"><Icon name="camera" /> Camera off</span></div>}
+            {px.on && <div className={`hud-row ${face.kind}`} id="faceRow"><span className="led" /><span>Presence check</span><b>{face.text}</b></div>}
             <div className="hud-row viol"><span><Icon name="alert" /> Tab-switch violations</span><b id="violCount">{S.violations}/{maxViolations}</b></div>
             <div className="viol-bar"><i id="violBar" style={{ width: `${(S.violations / maxViolations) * 100}%` }} /></div>
           </div>
