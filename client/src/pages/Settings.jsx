@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 import { loadXLSX } from '../utils/xlsx.js';
 import { downloadText } from '../utils/certificate.js';
+import { ProctorModes, FaceChecks } from '../components/ProctorAdmin.jsx';
 
 const ROWS = [
   ['videoThresholdPct', 'video_threshold_pct', 'Mandatory video watch', 'Share of each video a student must verifiably watch before it counts as complete. 0 counts a video as soon as it is played; 100 needs all of it.'],
@@ -33,7 +34,7 @@ function ProctorStorage() {
     try {
       const blob = await fetchBlob('/admin/proctor/backup');
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `proctor-photos-${new Date().toISOString().slice(0, 10)}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast('Backup downloaded', 'success');
+      toast(st.missing ? `Backup downloaded: ${st.found} photos added, ${st.missing} records listed as missing` : `Backup downloaded: ${st.found} photos`, st.missing ? 'warn' : 'success');
     } catch (e) { toast(e.message, 'warn'); }
   };
   const clear = () => modal({
@@ -46,12 +47,17 @@ function ProctorStorage() {
     <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
       <h3><Icon name="camera" /> Proctoring photo storage</h3>
       <p className="muted small">Photos captured during exams are stored in a server folder (only the file name is kept in the database). Back up, then clear to free space.</p>
-      <div className="row gap"><span className="chip">{st ? st.photos : '…'} photos</span><span className="chip">{st ? mb(st.bytes) : '…'}</span>{st && st.oldest && <span className="chip">oldest {String(st.oldest).slice(0, 10)}</span>}</div>
+      {st && st.photos > 0 && st.found === 0 && <div className="note-box bad"><b>None of the {st.photos} photo files are on the server</b><span>The records are still in the database, but the pictures are gone: the server's disk is cleared whenever the app is redeployed. New photos are safe only until the next deploy, so back them up after each exam.</span></div>}
+      {st && st.photos > 0 && st.found > 0 && st.missing > 0 && <div className="note-box warn"><b>{st.missing} of the {st.photos} photo files {st.missing === 1 ? 'is' : 'are'} gone</b><span>The server's disk was cleared by a redeploy after they were taken. The other {st.found} can be backed up.</span></div>}
+      {st && st.photos > 0 && st.missing === 0 && <div className="note-box ok"><b>All {st.photos} photo files are on the server</b><span>A backup will contain every photo.</span></div>}
+      <div className="row gap"><span className="chip">{st ? st.photos : '…'} photo records</span>{st && st.photos > 0 && <span className={`chip ${st.missing === 0 ? 'chip-green' : st.found === 0 ? 'chip-red' : 'chip-amber'}`}>{st.found} files found</span>}{st && st.missing > 0 && <span className="chip chip-red">{st.missing} missing</span>}<span className="chip">{st ? mb(st.foundBytes ?? st.bytes) : '…'}</span>{st && st.oldest && <span className="chip">oldest {String(st.oldest).slice(0, 10)}</span>}</div>
+      {st && st.photos > 0 && <div className="pstore-bar" aria-hidden="true"><i style={{ width: `${(100 * st.found) / st.photos}%`, background: 'var(--green)' }} /><i style={{ width: `${(100 * st.missing) / st.photos}%`, background: 'var(--red)' }} /></div>}
       <div className="row gap">
-        <button className="btn" onClick={backup} disabled={!st || !st.photos}><Icon name="download" /> Download backup (.zip)</button>
+        <button className="btn" onClick={backup} disabled={!st || !st.found}><Icon name="download" /> Download backup (.zip)</button>
         <label className="field" style={{ minWidth: 190 }}><div className="input-wrap"><select value={age} onChange={(e) => setAge(e.target.value)} style={{ width: '100%', border: 0, background: 'transparent', font: 'inherit', color: 'inherit' }}><option value="0">Clear everything</option><option value="30">Older than 30 days</option><option value="90">Older than 90 days</option><option value="180">Older than 180 days</option></select></div></label>
         <button className="btn" onClick={clear} disabled={!st || !st.photos}>Clear…</button>
       </div>
+      <small className="muted">{!st ? '' : !st.photos ? 'No photos have been taken yet.' : st.found === 0 ? 'Nothing to put in a zip, so the backup is off. It would hold only a list.' : st.missing ? `The zip has the ${st.found} photos and lists all ${st.photos} records; the ${st.missing} that ${st.missing === 1 ? 'is' : 'are'} gone ${st.missing === 1 ? 'is' : 'are'} marked "missing".` : 'The zip has every photo, organised by quiz and student, with a manifest.csv and a README.txt.'}</small>
     </section>
   );
 }
@@ -154,14 +160,13 @@ export default function Settings() {
         </div>
         <div className="field" style={{ gap: 10 }}>
           <b>Proctoring</b>
-          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorPerQuiz} onChange={(e) => setVals((v) => ({ ...v, proctorPerQuiz: e.target.checked }))} /><span></span> Faculty choose proctoring for each quiz: <b>{vals.proctorPerQuiz ? 'On' : 'Off'}</b></label>
-          <small className="muted">{vals.proctorPerQuiz ? 'The quiz form shows a Proctoring switch, so faculty can run a plain quiz without the camera check.' : 'The switch is hidden from faculty and every quiz follows the setting below.'}</small>
-          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorDefault} onChange={(e) => setVals((v) => ({ ...v, proctorDefault: e.target.checked }))} /><span></span> {vals.proctorPerQuiz ? 'New quizzes start proctored' : 'Every quiz is proctored'}: <b>{vals.proctorDefault ? 'Yes' : 'No'}</b></label>
-          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorCameraRequired} onChange={(e) => setVals((v) => ({ ...v, proctorCameraRequired: e.target.checked }))} /><span></span> Students must allow the camera to start a proctored quiz: <b>{vals.proctorCameraRequired ? 'Required' : 'Optional'}</b></label>
+          <ProctorModes vals={vals} setVals={setVals} />
+          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorCameraRequired} onChange={(e) => setVals((v) => ({ ...v, proctorCameraRequired: e.target.checked }))} /><span></span> Students must allow the camera to start a quiz that uses it: <b>{vals.proctorCameraRequired ? 'Required' : 'Optional'}</b></label>
           <label className="field"><span>Fullscreen during a proctored quiz</span><div className="input-wrap"><select value={vals.proctorFullscreen} onChange={(e) => setVals((v) => ({ ...v, proctorFullscreen: Number(e.target.value) }))}><option value={0}>Off: not asked for</option><option value={1}>Record only: the exam opens in fullscreen, leaving it is logged</option><option value={2}>Strict: leaving fullscreen counts as a violation</option></select></div><small className="muted">Phones and browsers that cannot go fullscreen are never penalised: it only applies when the exam actually started in fullscreen.</small></label>
           <label className="field"><span>Copy, paste and right-click during a proctored quiz</span><div className="input-wrap"><select value={vals.proctorBlockCopy} onChange={(e) => setVals((v) => ({ ...v, proctorBlockCopy: Number(e.target.value) }))}><option value={0}>Off: allowed</option><option value={1}>Warn only: blocked with a warning, nothing is recorded</option><option value={2}>Warn and record: blocked, and each try shows in the integrity report</option></select></div><small className="muted">Warn only costs the server nothing. Recording keeps at most 40 small events per attempt.</small></label>
           <small className="muted">{vals.proctorCameraRequired ? 'A student whose camera is blocked cannot begin a proctored quiz.' : 'A student can begin without the camera; the missing camera is recorded and shows in the integrity report.'}</small>
         </div>
+        <FaceChecks vals={vals} setVals={setVals} />
         <div className="row gap end"><button className="btn btn-primary" disabled={busy}><Icon name="save" /> Save parameters</button></div>
       </form>
       <Holidays />

@@ -148,6 +148,7 @@ router.post('/attempts/:attemptId/captures', requireRole('student'), express.raw
 router.get('/proctor/review', studio, faculty.review);
 router.get('/proctor/integrity/:testId', studio, gov.integrity);
 router.get('/proctor/photos/:id', studio, faculty.image);
+router.get('/proctor/attempts/:attemptId', studio, faculty.attemptDetail);
 router.get('/admin/proctor', requireRole('admin'), faculty.stats);
 router.get('/admin/proctor/backup', requireRole('admin'), faculty.backup);
 router.post('/admin/proctor/clear', requireRole('admin'), faculty.clear);

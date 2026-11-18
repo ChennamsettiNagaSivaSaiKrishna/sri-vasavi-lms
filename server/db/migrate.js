@@ -111,6 +111,21 @@ const env = require('../src/config/env');
   }
   if (!(await has('tests', 'questions_per_student'))) await step('tests.questions_per_student', () => conn.query('ALTER TABLE tests ADD COLUMN questions_per_student SMALLINT UNSIGNED NULL'));
   if (!(await has('tests', 'proctored'))) await step('tests.proctored', () => conn.query('ALTER TABLE tests ADD COLUMN proctored TINYINT(1) NOT NULL DEFAULT 1'));
+  // proctoring choices: the old "faculty choose per quiz" and "new quizzes start proctored" settings become the three allowed choices and a default (each college once; a college that
+  // had faculty choosing offers all three, one that did not offers only what its default was). The old rows stay in the table, unused.
+  await step('proctor modes', async () => {
+    const [tenants] = await conn.query('SELECT id FROM tenants');
+    for (const t of tenants) {
+      const [[done]] = await conn.query("SELECT COUNT(*) AS n FROM settings WHERE tenant_id = ? AND skey = 'proctor_allow_full'", [t.id]);
+      if (done.n) continue;
+      const [old] = await conn.query("SELECT skey, svalue FROM settings WHERE tenant_id = ? AND skey IN ('proctor_per_quiz', 'proctor_default')", [t.id]);
+      const get = (k, d) => { const r = old.find((x) => x.skey === k); return r ? Number(r.svalue) : d; };
+      const perQuiz = get('proctor_per_quiz', 1), dflt = get('proctor_default', 1);
+      const rows = { proctor_allow_off: perQuiz || !dflt ? 1 : 0, proctor_allow_warn: perQuiz ? 1 : 0, proctor_allow_full: perQuiz || dflt ? 1 : 0, proctor_default_mode: dflt ? 1 : 0 };
+      if (!perQuiz) await conn.query('UPDATE tests SET proctored = ? WHERE tenant_id = ?', [dflt ? 1 : 0, t.id]); // every quiz followed the default then; now each keeps its own choice, so make it say so
+      for (const [k, v] of Object.entries(rows)) await conn.query('INSERT INTO settings (tenant_id, skey, svalue) VALUES (?,?,?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)', [t.id, k, String(v)]);
+    }
+  });
   if (!(await has('tests', 'max_attempts'))) await step('tests.max_attempts', () => conn.query('ALTER TABLE tests ADD COLUMN max_attempts TINYINT UNSIGNED NOT NULL DEFAULT 1'));
   if (!(await has('test_attempts', 'attempt_no'))) {
     await step('test_attempts.attempt_no', () => conn.query('ALTER TABLE test_attempts ADD COLUMN attempt_no TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER student_id, ADD COLUMN counted TINYINT(1) NOT NULL DEFAULT 1 AFTER attempt_no, DROP INDEX uq_attempt, ADD UNIQUE KEY uq_attempt (test_id, student_id, attempt_no)'));

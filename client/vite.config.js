@@ -1,8 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+// the face detector's WebAssembly runtime sits in the package's wasm folder, which the package does not export, so it is reached through this alias
+const mpWasm = path.join(path.dirname(createRequire(import.meta.url).resolve('@mediapipe/tasks-vision')), 'wasm');
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  resolve: { alias: { '@mp-wasm': mpWasm } },
   // the shipped code carries no console output, debugger statements or comments
   esbuild: mode === 'production' ? { drop: ['console', 'debugger'], legalComments: 'none' } : {},
   server: { port: 5173, proxy: { '/api': { target: process.env.VITE_API_TARGET || 'http://localhost:4000', changeOrigin: true } } },

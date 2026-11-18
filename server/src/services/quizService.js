@@ -63,12 +63,14 @@ function clean(raw) {
     if (!Number.isInteger(n) || n < 0 || n > 500) throw bad('Questions for each student must be a whole number from 1 to 500 (leave it empty to give every question)', 'validation');
     questionsPerStudent = n || null;
   }
-  // proctored: the camera check and photos; only the faculty's choice when the admin allows it (otherwise the college-wide default applies, see proctorPolicy); left out on an edit = unchanged
-  const proctored = raw.proctored === undefined ? undefined : !!raw.proctored;
+  // proctoring: one of off / warn / full (see proctorPolicy), stored as 0 / 2 / 1; `proctored` true / false is still understood (true = full); left out on an edit = unchanged
+  let proctored;
+  if (raw.proctorMode !== undefined) { if (!Object.prototype.hasOwnProperty.call(proctorPolicy.CODE, raw.proctorMode)) throw bad('Choose No proctoring, Warnings only or Full proctoring', 'validation'); proctored = proctorPolicy.CODE[raw.proctorMode]; }
+  else if (raw.proctored !== undefined) proctored = raw.proctored ? proctorPolicy.CODE.full : proctorPolicy.CODE.off;
   return { title, durationSec, minSubmitSec, status, windowLabel, closesAt, shuffleQuestions, shuffleOptions, visibility, targetDepartmentId, targetYear, allowReport, maxAttempts, questionsPerStudent, proctored };
 }
 
-const list = async (user) => (await Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id })).map((t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: !!Number(t.proctored), selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent) }));
+const list = async (user) => (await Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id })).map((t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: Number(t.proctored) !== 0, proctorMode: proctorPolicy.NAME[Number(t.proctored)] || 'full', selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent) }));
 
 // the department of a targeted quiz must be one of this college's
 async function checkDepartment(user, c) {
@@ -77,7 +79,9 @@ async function checkDepartment(user, c) {
 async function create(user, raw) {
   await ownCourse(user, String(raw.courseId || ''));
   const id = 'q' + crypto.randomBytes(5).toString('hex');
-  const c = clean({ ...raw, status: raw.status === undefined ? 'draft' : raw.status }); const pol = await proctorPolicy.policy(user.tenantId); if (!pol.perQuiz || c.proctored === undefined) c.proctored = pol.default; // a new quiz is a draft: students see nothing until it is published
+  const c = clean({ ...raw, status: raw.status === undefined ? 'draft' : raw.status }); const pol = await proctorPolicy.policy(user.tenantId);
+  if (c.proctored === undefined) c.proctored = proctorPolicy.CODE[pol.defaultMode];
+  else if (!pol.modes[proctorPolicy.NAME[c.proctored]]) throw bad('That proctoring choice is not available. Pick one from the list.', 'validation'); // a new quiz is a draft: students see nothing until it is published
   await checkDepartment(user, c);
   if (c.visibility === 'selected' && !(Array.isArray(raw.studentIds) && raw.studentIds.length)) throw bad('Choose at least one student for this quiz', 'validation');
   await Test.create(user.tenantId, { id, courseId: raw.courseId, createdBy: user.id, ...c });
@@ -111,7 +115,10 @@ async function unpublish(user, id) {
 }
 async function update(user, id, raw) {
   await assertOwn(user, id); const c = clean(raw); await checkDepartment(user, c);
-  if (!(await proctorPolicy.policy(user.tenantId)).perQuiz) c.proctored = undefined; // faculty cannot choose: the college-wide setting applies
+  if (c.proctored !== undefined) { // a quiz keeps the choice it has even when the admin stops offering it; only a CHANGE has to be to something that is offered
+    const pol = await proctorPolicy.policy(user.tenantId), was = Number((await db.one('SELECT proctored FROM tests WHERE id = ?', [id])).proctored);
+    if (c.proctored !== was && !pol.modes[proctorPolicy.NAME[c.proctored]]) throw bad('That proctoring choice is not available. Pick one from the list.', 'validation');
+  }
   if (c.status !== 'draft' && (await db.one('SELECT status FROM tests WHERE id = ?', [id])).status === 'draft') await assertPublishable(id); // Make live / Upcoming from a draft is a publish
   if (c.visibility === 'selected') { // the chosen students are replaced when a list is sent; a quiz made for chosen students always keeps at least one
     if (Array.isArray(raw.studentIds)) await audience.setAudience(user, id, raw.studentIds);

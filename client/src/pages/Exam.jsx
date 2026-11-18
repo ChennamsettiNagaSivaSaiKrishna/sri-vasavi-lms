@@ -6,6 +6,8 @@ import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
 import ReportDownload from '../components/ReportDownload.jsx';
+import { createTracker, statusOf as faceStatus, planFor, PHOTO_REASON, WARNING } from '../utils/faceRules.js';
+import { loadFaceDetector, loadFaceDetectorWithin, readFaces } from '../utils/faceEngine.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const statusOf = (s) => (s.flag ? 'flagged' : s.ans != null ? 'answered' : s.seen ? 'visited' : 'unvisited');
@@ -26,6 +28,9 @@ function useCamera() {
   return { start, stop };
 }
 
+// the on-device face checks run when the camera is on and the admin has at least one of them switched on
+const faceChecksOn = (px) => !!(px && px.on && px.face && Object.values(px.face).some((f) => f.on));
+
 // ---- preflight --------------------------------------------------------------------------------------------------------
 function Preflight({ test, questionCount, onBegin }) {
   const px = test.proctor || { on: true, cameraRequired: false }; // what the admin and the faculty decided for this quiz
@@ -36,6 +41,7 @@ function Preflight({ test, questionCount, onBegin }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { document.body.classList.add('exam-mode'); if (px.on) start(vid.current).then(setCamOk); }, [start, px.on]);
+  useEffect(() => { if (faceChecksOn(px)) loadFaceDetector().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- download the small face model now, while the rules are being read
 
   const begin = async () => {
     setBusy(true);
@@ -55,7 +61,7 @@ function Preflight({ test, questionCount, onBegin }) {
           <p className="muted">{test.course} · {questionCount} questions · {fmt(test.durationSec)} · {test.marks} marks</p>
           <ul className="rules">
             {px.on && px.fullscreen > 0 && <li><Icon name="lock" /> The exam opens in fullscreen. {px.fullscreen === 2 ? 'Leaving fullscreen counts as a violation.' : 'Leaving fullscreen is recorded.'}{px.blockCopy ? ` Copy, paste and the right-click menu are turned off${px.blockCopy === 2 ? ' and tries are recorded' : ''}.` : ''}</li>}
-            {px.on ? <li><Icon name="shield" /> Your webcam stays on. A presence check runs every few seconds.{px.cameraRequired ? ' The camera is required to begin.' : ''}</li> : <li><Icon name="shield" /> This quiz does not use your camera.</li>}
+            {px.on ? <li><Icon name="shield" /> Your webcam stays on. {faceChecksOn(px) ? 'Keep your face in view and stay alone in front of the camera. If you turn away or leave the view, you will be told.' : 'A presence check runs every few seconds.'}{px.cameraRequired ? ' The camera is required to begin.' : ''}</li> : <li><Icon name="shield" /> This quiz does not use your camera.</li>}
             <li><Icon name="alert" /> Leaving this tab or window is a violation, and so is closing the exam and coming back later. <b>3 violations auto-submit</b> the exam, and the timer keeps running while you are away.</li>
             <li><Icon name="lock" /> Submit stays locked for the first <b>{fmt(test.minSubmitSec)}</b> (faculty threshold).</li>
             <li><Icon name="sparkles" /> Questions and options are shuffled for you. Answers auto-save as you go.</li>
@@ -88,6 +94,9 @@ function Run({ attempt, test, onFinished }) {
   const [save, setSave] = useState({ phase: 'saved', at: null });
   const [face, setFace] = useState({ kind: '', text: 'starting…' });
   const [camOff, setCamOff] = useState(false);
+  const [banner, setBanner] = useState(null);   // 'none' | 'multi' | 'away': a face problem that has lasted long enough and the student is to be told about
+  const faceFlush = useRef(null);               // closes an open face episode (sends it) when the exam ends
+  const mode = px.mode || (px.on ? 'full' : 'off');
   const clock = useRef({ offset: attempt.serverNow - Date.now() });
   const finishing = useRef(false);
   const saveT = useRef(0);
@@ -142,6 +151,7 @@ function Run({ attempt, test, onFinished }) {
     if (finishing.current) return;
     finishing.current = true;
     clearTimeout(saveT.current);
+    try { await Promise.race([faceFlush.current?.(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* the exam still ends */ }
     try {
       const r = await api.post(`/attempts/${attempt.id}/submit`, { state: latest.current.state });
       closeAllModals(); stopCam();
@@ -234,23 +244,54 @@ function Run({ attempt, test, onFinished }) {
     });
   }, [attempt.away, attempt.violations, maxViolations, modal]);
 
-  // ---- proctoring HUD: camera + presence check ----
+  // ---- proctoring HUD: camera + face checks ----
+  // With the face model: one look a second. How many faces and how far the head is turned feed a tracker that turns them into episodes (no face, a second face, looking away)
+  // once they last as long as the admin set. Warnings only: the student is warned and nothing is kept. Full: the episode is recorded with its length and a photo is taken.
+  // Without the model (an old phone, a slow connection) the simple presence check below runs as before, and a fully proctored quiz notes that the face check was weaker.
   useEffect(() => {
-    if (!px.on) return undefined; // a plain quiz: no camera, no presence check
-    let fi = 0, t0 = 0, alive = true;
-    startCam(hudVid.current).then((ok) => {
+    if (!px.on) return undefined; // a quiz with no proctoring: no camera, no presence check
+    let fi = 0, t0 = 0, alive = true, tracker = null, detector = null;
+    const cfg = px.face;
+    const sendFace = (kind, sec) => api.post(`/attempts/${attempt.id}/events`, { kind: `face_${kind}`, detail: `${sec}s` }).catch(() => {});
+    const apply = (events) => {
+      for (const e of events) {
+        const plan = planFor(mode, cfg[e.kind].tell);
+        if (e.type === 'start' && plan.photo) snap(PHOTO_REASON[e.kind]);
+        if (e.type === 'end' && plan.record) sendFace(e.kind, e.sec);
+      }
+      const act = tracker.active();
+      setBanner(act && planFor(mode, cfg[act].tell).warn ? act : null);
+    };
+    startCam(hudVid.current).then(async (ok) => {
       if (!alive) return;
       setCamOff(!ok);
       if (!ok) { setFace({ kind: 'bad', text: 'Camera blocked' }); return; }
-      const detector = 'FaceDetector' in window ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }) : null;
+      if (faceChecksOn(px)) {
+        try { detector = await loadFaceDetectorWithin(); } catch { detector = null; if (px.save) api.post(`/attempts/${attempt.id}/events`, { kind: 'face_weak', detail: '' }).catch(() => {}); }
+        if (!alive) return;
+      }
+      if (detector) {
+        tracker = createTracker(cfg);
+        faceFlush.current = async () => { if (tracker) await Promise.all(tracker.flush().filter((e) => planFor(mode, cfg[e.kind].tell).record).map((e) => sendFace(e.kind, e.sec))); };
+        const look = () => {
+          const v = hudVid.current;
+          if (!v || !v.videoWidth || document.hidden || finishing.current) return; // not while the page is hidden: the student is away, and that is counted as a tab switch
+          let r; try { r = readFaces(detector, v); } catch { return; }
+          setFace(faceStatus(r, cfg));
+          apply(tracker.push({ t: Date.now(), faces: r.faces, yaw: r.yaw }));
+        };
+        fi = setInterval(look, 1000); t0 = setTimeout(look, 600);
+        return;
+      }
+      const native = 'FaceDetector' in window ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }) : null;
       const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const cx = cv.getContext('2d', { willReadFrequently: true });
-      const verdict = (kind, text) => { setFace({ kind, text }); if (kind === 'bad') snap(text); };
+      const verdict = (kind, text) => { setFace({ kind, text }); if (kind === 'bad' && px.save) snap(text); };
       const check = async () => {
         const v = hudVid.current;
         if (!v || !v.videoWidth) return;
         try {
-          if (detector) {
-            const faces = await detector.detect(v);
+          if (native) {
+            const faces = await native.detect(v);
             if (faces.length === 1) verdict('ok', 'Face verified'); else if (faces.length > 1) verdict('bad', 'Multiple faces'); else verdict('bad', 'No face detected');
             return;
           }
@@ -264,8 +305,8 @@ function Run({ attempt, test, onFinished }) {
       };
       fi = setInterval(check, 2000); t0 = setTimeout(check, 800);
     });
-    return () => { alive = false; clearInterval(fi); clearTimeout(t0); stopCam(); };
-  }, [startCam, stopCam, px.on]);
+    return () => { alive = false; clearInterval(fi); clearTimeout(t0); faceFlush.current = null; stopCam(); };
+  }, [startCam, stopCam, px.on]); // eslint-disable-line react-hooks/exhaustive-deps -- the rules of a quiz do not change during an exam
 
   // ---- navigation ----
   const counts = useMemo(() => {
@@ -326,6 +367,7 @@ function Run({ attempt, test, onFinished }) {
 
   return (
     <div className="exam">
+      {banner && <div className="face-banner" role="alert"><Icon name="alert" /><span>{WARNING[banner]}</span></div>}
       <header className="exam-head clay">
         <div className="eh-title"><span className="eyebrow">{test.course}</span><b>{test.title}</b></div>
         <div className={`autosave ${save.phase === 'saving' ? 'saving' : ''}`} id="autosave">

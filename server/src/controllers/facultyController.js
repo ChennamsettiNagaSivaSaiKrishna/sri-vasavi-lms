@@ -10,9 +10,10 @@ exports.attendance = wrap(async (req, res) => res.json(await reports.attendanceR
 // proctoring photos
 exports.capture = wrap(async (req, res) => res.status(201).json(await proctor.capture(req.user, Number(req.params.attemptId), req.body, req.headers['x-reason'])));
 exports.review = wrap(async (req, res) => res.json(await proctor.review(req.user, req.query.testId)));
+exports.attemptDetail = wrap(async (req, res) => res.json(await proctor.attemptDetail(req.user, Number(req.params.attemptId))));
 exports.image = wrap(async (req, res) => res.sendFile(await proctor.image(req.user, Number(req.params.id))));
-exports.stats = wrap(async (_req, res) => res.json(await proctor.stats()));
-exports.backup = wrap(async (_req, res) => { await proctor.backup(res); });
+exports.stats = wrap(async (req, res) => res.json(await proctor.stats(req.user.tenantId)));
+exports.backup = wrap(async (req, res) => { await proctor.backup(res, req.user.tenantId); });
 exports.clear = wrap(async (req, res) => {
   const d = req.body && req.body.olderThanDays;
   if (d !== 0 && !(Number.isInteger(d) && d > 0)) throw bad('olderThanDays must be 0 (everything) or a positive whole number', 'validation');

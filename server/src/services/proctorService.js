@@ -20,7 +20,7 @@ async function capture(user, attemptId, buf, reason) {
   if (a.submittedAt) throw conflict('Attempt already submitted', 'already_submitted');
   if (!Buffer.isBuffer(buf) || buf.length < 500 || buf.length > MAX_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8) throw bad('Send a JPEG under 250 KB', 'validation');
   const pol = await policy.policy(user.tenantId), max = pol.maxCaptures;
-  if (!max || !policy.isProctored(pol, await Test.findCached(a.testId))) return { stored: false, limit: max }; // photos are off, or this quiz is not proctored: nothing is kept
+  if (!max || !policy.isFull(pol, await Test.findCached(a.testId))) return { stored: false, limit: max }; // photos are off, or this quiz is not fully proctored: nothing is kept
   const { n: have } = await db.one('SELECT COUNT(*) AS n FROM proctor_captures WHERE attempt_id = ?', [attemptId]);
   if (Number(have) >= max) return { stored: false, limit: max };
   const n = Number(have) + 1;
@@ -50,6 +50,20 @@ async function review(user, testId) {
   return { attempts: [...byAttempt.values()] };
 }
 
+// One attempt for the timeline in the integrity report: what the checks recorded (seconds from the start of the attempt) and the photos. Owner of the course or admin.
+async function attemptDetail(user, attemptId) {
+  const a = await db.one(
+    `SELECT a.id, a.violations, UNIX_TIMESTAMP(a.started_at) AS startedAt, t.tenant_id AS tenantId, c.owner_id AS ownerId, s.reg_id AS roll, s.name
+       FROM test_attempts a JOIN tests t ON t.id = a.test_id JOIN courses c ON c.id = t.course_id JOIN students s ON s.id = a.student_id WHERE a.id = ?`, [attemptId]);
+  if (!a || a.tenantId !== user.tenantId) throw notFound('Attempt not found');
+  if (user.role !== 'admin' && a.ownerId !== user.id) throw forbidden('Not your quiz', 'not_owner');
+  const [events, captures] = await Promise.all([
+    db.query('SELECT kind, detail, TIMESTAMPDIFF(SECOND, ?, at) AS sec FROM proctor_events WHERE attempt_id = ? ORDER BY at, id', [new Date(Number(a.startedAt) * 1000), attemptId]),
+    db.query('SELECT id, n, reason, TIMESTAMPDIFF(SECOND, ?, at) AS sec FROM proctor_captures WHERE attempt_id = ? ORDER BY n', [new Date(Number(a.startedAt) * 1000), attemptId]),
+  ]);
+  return { attempt: { id: a.id, roll: a.roll, name: a.name, violations: a.violations }, events: events.map((e) => ({ kind: e.kind, detail: e.detail, sec: Math.max(0, Number(e.sec)) })), captures: captures.map((c) => ({ id: c.id, n: c.n, reason: c.reason, sec: Math.max(0, Number(c.sec)) })) };
+}
+
 async function image(user, id) {
   const r = await db.one(
     `SELECT pc.file_path AS filePath, t.tenant_id AS tenantId, c.owner_id AS ownerId FROM proctor_captures pc JOIN test_attempts a ON a.id = pc.attempt_id JOIN tests t ON t.id = a.test_id JOIN courses c ON c.id = t.course_id WHERE pc.id = ?`, [id]);
@@ -61,29 +75,61 @@ async function image(user, id) {
 }
 
 // ---- admin: storage stats, backup (zip) and clear ----
-async function stats() {
-  const r = await db.one('SELECT COUNT(*) AS photos, COALESCE(SUM(bytes), 0) AS bytes, MIN(at) AS oldest FROM proctor_captures');
-  return { photos: Number(r.photos), bytes: Number(r.bytes), oldest: r.oldest };
+// Photos are files in a folder on the server and only their path is in the database. A record whose file is not there (the server's disk is cleared when the app is redeployed
+// and no persistent volume is attached) is counted as missing, so the admin sees the truth instead of a record count that looks fine.
+const slug = (v, max = 40) => String(v ?? '').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max) || 'x';
+async function filesThere(rows) { // the ids of the records whose file exists, checked a few hundred at a time
+  const have = new Set();
+  for (let i = 0; i < rows.length; i += 300) {
+    await Promise.all(rows.slice(i, i + 300).map((r) => fsp.access(path.join(env.storageDir, r.filePath)).then(() => have.add(r.id), () => {})));
+  }
+  return have;
+}
+const OF_TENANT = 'FROM proctor_captures pc JOIN test_attempts a ON a.id = pc.attempt_id JOIN tests t ON t.id = a.test_id WHERE t.tenant_id = ?';
+
+async function stats(tenantId) {
+  const rows = await db.query(`SELECT pc.id, pc.file_path AS filePath, pc.bytes, pc.at ${OF_TENANT}`, [tenantId]);
+  const have = await filesThere(rows);
+  const oldest = rows.reduce((m, r) => (m == null || r.at < m ? r.at : m), null);
+  return { photos: rows.length, bytes: rows.reduce((s, r) => s + Number(r.bytes), 0), oldest, found: have.size, missing: rows.length - have.size, foundBytes: rows.filter((r) => have.has(r.id)).reduce((s, r) => s + Number(r.bytes), 0) };
 }
 
-async function backup(res) {
+// The backup: photos organised as photos/<quiz>/<roll>_<name>/<NN>_<reason>.jpg, a manifest.csv with ONE LINE FOR EVERY RECORD (found or missing, so who, which quiz, why and when
+// survive even when a file does not), and a README.txt. With no file on the server there is nothing to back up: it says so instead of sending a zip that holds only a csv.
+async function backup(res, tenantId) {
   const rows = await db.query(
-    `SELECT pc.id, pc.file_path AS filePath, pc.reason, pc.at, a.id AS attemptId, s.reg_id AS roll, s.name, t.title AS quiz
-       FROM proctor_captures pc JOIN test_attempts a ON a.id = pc.attempt_id JOIN students s ON s.id = a.student_id JOIN tests t ON t.id = a.test_id ORDER BY pc.at`);
+    `SELECT pc.id, pc.n, pc.file_path AS filePath, pc.reason, pc.at, a.id AS attemptId, s.reg_id AS roll, s.name, t.title AS quiz ${OF_TENANT.replace('WHERE', 'JOIN students s ON s.id = a.student_id WHERE')} ORDER BY t.title, s.reg_id, a.id, pc.n`, [tenantId]);
+  const have = await filesThere(rows);
+  if (!have.size) throw conflict(rows.length ? `None of the ${rows.length} photo files are on the server, so there is nothing to put in a backup. The records are still in the database. Files are lost when the app is redeployed without a persistent volume.` : 'There are no proctoring photos to back up.', 'no_photo_files');
+  const day = new Date().toISOString().slice(0, 10);
   const zip = new ZipArchive({ zlib: { level: 1 } }); // JPEGs are already compressed
   zip.on('error', () => res.destroy());
   res.setHeader('Content-Type', 'application/zip');
-  res.setHeader('Content-Disposition', `attachment; filename="proctor-photos-${new Date().toISOString().slice(0, 10)}.zip"`);
+  res.setHeader('Content-Disposition', `attachment; filename="proctor-photos-${day}.zip"`);
   zip.pipe(res);
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  let manifest = 'photo,roll,name,quiz,attempt,reason,captured_at\n';
+  let manifest = 'file,status,roll,name,quiz,attempt,reason,captured_at\n';
+  const used = new Set();
   for (const r of rows) {
-    const abs = path.join(env.storageDir, r.filePath);
-    if (!fs.existsSync(abs)) continue;
-    zip.file(abs, { name: r.filePath });
-    manifest += [r.filePath, r.roll, r.name, r.quiz, r.attemptId, r.reason, new Date(r.at).toISOString()].map(q).join(',') + '\n';
+    let name = '';
+    if (have.has(r.id)) {
+      const base = `photos/${slug(r.quiz)}/${slug(r.roll)}_${slug(r.name)}/${String(r.n).padStart(2, '0')}_${slug(r.reason, 30).toLowerCase()}`;
+      name = `${base}.jpg`;
+      for (let k = 2; used.has(name); k++) name = `${base}_${r.attemptId}_${k}.jpg`; // a second attempt of the same quiz by the same student
+      used.add(name);
+      zip.file(path.join(env.storageDir, r.filePath), { name });
+    }
+    manifest += [name, have.has(r.id) ? 'ok' : 'missing', r.roll, r.name, r.quiz, r.attemptId, r.reason, new Date(r.at).toISOString()].map(q).join(',') + '\n';
   }
+  const missing = rows.length - have.size;
   zip.append(manifest, { name: 'manifest.csv' });
+  zip.append(`Proctoring photos, backup of ${day}.
+${rows.length} photo records: ${have.size} photos included${missing ? `, ${missing} missing` : ''}.
+${missing ? `Missing photos have no file on the server (the server disk is cleared by a redeploy
+when no persistent volume is attached). Their records are kept in manifest.csv, so you
+still know who, which quiz, why and when.
+` : ''}A photo is a reason to look closer, not proof.
+`, { name: 'README.txt' });
   await zip.finalize();
 }
 
@@ -129,4 +175,4 @@ function startPurge() {
   setInterval(run, 6 * 3600 * 1000).unref();
 }
 
-module.exports = { capture, review, image, stats, backup, clear, purgeOld, startPurge, MAX_CAPTURES };
+module.exports = { capture, review, attemptDetail, image, stats, backup, clear, purgeOld, startPurge, MAX_CAPTURES };

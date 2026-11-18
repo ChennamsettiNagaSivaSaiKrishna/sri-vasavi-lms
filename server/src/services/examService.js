@@ -168,17 +168,24 @@ async function violation(user, attemptId, why) {
   return { violations: attempt.violations, submitted: false };
 }
 
-// Things the exam page noticed that are not violations: left fullscreen, tried to copy / paste / open the right-click menu. Only for a proctored quiz, and at most 40 a
-// attempt (a few small rows), so a student mashing Ctrl+C cannot fill the database.
-const EVENT_KINDS = new Set(['fullscreen_exit', 'copy_attempt']);
-const MAX_EVENTS = 40;
+// Things the exam page noticed that are not violations: left fullscreen, tried to copy / paste / open the right-click menu, and the on-device face checks (no face, another
+// face, looking away: one event per episode with how long it lasted, e.g. "12s"; face_weak = the face model could not run on this device). Recorded ONLY for a quiz with
+// full proctoring (warnings-only and plain quizzes keep nothing), at most 40 a attempt (and 60 face episodes), so nobody can fill the database.
+const FACE_KINDS = { face_none: 'none', face_multi: 'multi', face_away: 'away' };
+const EVENT_KINDS = new Set(['fullscreen_exit', 'copy_attempt', 'face_weak', ...Object.keys(FACE_KINDS)]);
+const MAX_EVENTS = 40, MAX_FACE_EVENTS = 60;
 async function event(user, attemptId, kind, detail) {
   if (!EVENT_KINDS.has(kind)) throw bad('Unknown event', 'validation');
   const { attempt, test } = await loadOwned(user, attemptId);
   if (attempt.submittedAt) return { logged: false };
-  if (!proctorPolicy.isProctored(await proctorPolicy.policy(user.tenantId), test)) return { logged: false };
-  const { n } = await db.one("SELECT COUNT(*) AS n FROM proctor_events WHERE attempt_id = ? AND kind <> 'violation'", [attemptId]);
-  if (Number(n) >= MAX_EVENTS) return { logged: false };
+  const pol = await proctorPolicy.policy(user.tenantId);
+  if (!proctorPolicy.isFull(pol, test)) return { logged: false };
+  const face = kind.startsWith('face_');
+  if (FACE_KINDS[kind] && !pol.face[FACE_KINDS[kind]].on) return { logged: false }; // that check is switched off
+  if (kind === 'face_weak' && !Object.values(pol.face).some((f) => f.on)) return { logged: false };
+  const { n } = await db.one(`SELECT COUNT(*) AS n FROM proctor_events WHERE attempt_id = ? AND kind ${face ? 'LIKE' : 'NOT LIKE'} 'face\\_%' AND kind <> 'violation'`, [attemptId]);
+  if (Number(n) >= (face ? MAX_FACE_EVENTS : MAX_EVENTS)) return { logged: false };
+  if (kind === 'face_weak' && Number((await db.one("SELECT COUNT(*) AS n FROM proctor_events WHERE attempt_id = ? AND kind = 'face_weak'", [attemptId])).n)) return { logged: false }; // said once
   await Attempt.logEvent(attemptId, kind, detail);
   return { logged: true };
 }

@@ -30,7 +30,7 @@ exports.current = wrap(async (req, res) => {
   if (!test) throw notFound('Test not found');
   const [attempt, bank] = await Promise.all([examService.current(req.user, req.params.testId), Test.bank(req.params.testId)]);
   const pol = await proctorPolicy.policy(req.user.tenantId);
-  res.json({ attempt, test: { ...test, proctor: { on: proctorPolicy.isProctored(pol, test), cameraRequired: pol.cameraRequired, maxCaptures: pol.maxCaptures, pingSec: pol.pingSec, fullscreen: pol.fullscreen, blockCopy: pol.blockCopy }, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
+  res.json({ attempt, test: { ...test, proctor: { on: proctorPolicy.isProctored(pol, test), mode: proctorPolicy.modeOf(pol, test), save: proctorPolicy.isFull(pol, test), cameraRequired: pol.cameraRequired, maxCaptures: pol.maxCaptures, pingSec: pol.pingSec, fullscreen: pol.fullscreen, blockCopy: pol.blockCopy, face: pol.face }, questionCount: test.questionsPerStudent && test.questionsPerStudent < bank.length ? Number(test.questionsPerStudent) : bank.length, attemptsUsed: Number(test.attemptsUsed), attemptsOpen: Number(test.attemptsOpen), attemptsAllowed: Number(test.attemptsAllowed), maxAttempts: Number(test.maxAttempts) } });
 });
 
 exports.start = wrap(async (req, res) => res.status(201).json({ attempt: await examService.start(req.user, req.params.testId, !!(req.body && req.body.camOk)) }));

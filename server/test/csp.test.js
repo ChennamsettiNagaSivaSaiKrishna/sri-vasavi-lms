@@ -38,7 +38,9 @@ test('CSP lets the YouTube player iframe load, and nothing else may be framed', 
 
 test('CSP still allows https video files and blocks inline scripts', () => {
   assert.match(directive('media-src'), /https:/);
-  assert.doesNotMatch(directive('script-src'), /unsafe-inline|unsafe-eval/);
+  assert.doesNotMatch(directive('script-src'), /'unsafe-inline'|'unsafe-eval'/);
+  // the on-device face model is WebAssembly that ships with the app: it may compile, but text still cannot be run as code
+  assert.match(directive('script-src'), /'wasm-unsafe-eval'/);
 });
 
 test('the referrer policy sends the origin to YouTube (it refuses embeds without one)', () => {

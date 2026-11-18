@@ -19,7 +19,7 @@ app.use(helmet({
       'default-src': ["'self'"],
       // YouTube lessons: the IFrame API script, its iframe, and (below) a referrer, which YouTube requires before it will play an embed.
       // Every other script (spreadsheet and PDF export included) ships inside the app itself, so no public CDN is trusted to run code here.
-      'script-src': ["'self'", 'https://www.youtube.com', 'https://s.ytimg.com'],
+      'script-src': ["'self'", "'wasm-unsafe-eval'", 'https://www.youtube.com', 'https://s.ytimg.com'], // wasm-unsafe-eval: only lets the on-device face model (WebAssembly shipped with the app) compile; it does not allow eval() of text
       'frame-src': ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
       'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       'font-src': ["'self'", 'https://fonts.gstatic.com'],

@@ -577,6 +577,19 @@ body.exam-mode main { margin-left: 0; }
 .hud-row.ok .led { background: var(--green); box-shadow: 0 0 0 3px rgba(47, 179, 109, .2); } .hud-row.ok b { color: var(--green); }
 .hud-row.bad .led { background: var(--red); box-shadow: 0 0 0 3px rgba(229, 72, 77, .2); } .hud-row.bad b { color: var(--red); }
 .hud.has-viol .viol b { color: var(--red); }
+/* the face-check warning: pinned across the top of the exam page, so it is seen wherever the student has scrolled */
+.face-banner { position: sticky; top: 8px; z-index: 40; display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; margin-bottom: 12px; border-radius: 14px; background: #b7791f; color: #fff; font-weight: 600; font-size: 0.9rem; line-height: 1.35; box-shadow: 0 6px 18px rgba(183, 121, 31, .38); animation: fbIn .25s ease both; }
+.face-banner .ic { flex: none; margin-top: 1px; }
+@keyframes fbIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .face-banner { animation: none; } }
+/* a short notice box with a headline and one line under it (storage warnings): red, amber or green */
+.note-box { display: grid; gap: 3px; padding: 12px 14px; border-radius: 14px; font-size: 0.84rem; line-height: 1.4; border: 1px solid transparent; }
+.note-box > b { font-size: 0.9rem; }
+.note-box.bad { background: color-mix(in srgb, var(--red) 13%, var(--surface)); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.note-box.warn { background: color-mix(in srgb, #e0a02a 16%, var(--surface)); border-color: color-mix(in srgb, #e0a02a 40%, transparent); }
+.note-box.ok { background: color-mix(in srgb, var(--green) 13%, var(--surface)); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.pstore-bar { display: flex; height: 10px; border-radius: 10px; overflow: hidden; background: var(--track); }
+.pstore-bar i { display: block; height: 100%; }
 .viol-bar { height: 6px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
 .viol-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--amber), var(--red)); transition: width 0.4s; }
 .summary { padding: 16px; display: grid; gap: 10px; }
