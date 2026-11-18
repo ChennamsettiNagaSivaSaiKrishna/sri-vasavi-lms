@@ -1,0 +1,81 @@
+/* Faculty "Course scholars" (pages/Scholars.jsx): class overview, topic-by-topic counts, and one student unit by unit */
+.sc { display: grid; gap: 14px; }
+.sc-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.sc-stat { padding: 12px 16px; display: grid; gap: 2px; align-content: start; }
+.sc-stat b { font-size: 1.45rem; line-height: 1.2; overflow-wrap: anywhere; }
+.sc-h { margin: 0; font-size: 1rem; }
+.sc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.sc-two > * { min-width: 0; }
+.sc-mini { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sc-mini > div { display: grid; }
+.sc-mini b { font-size: 1.3rem; }
+.sc-bar { min-width: 110px; }
+.sc-bar > b { min-width: 38px; text-align: right; font-size: 0.82rem; }
+/* coloured parts of one whole (finished / part-way / not started) */
+.sc-seg { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; min-width: 80px; background: var(--track); }
+.sc-seg span { display: block; height: 100%; min-width: 3px; }
+.sc-leg { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); }
+.sc-leg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; }
+.sc-leg b { color: var(--ink); }
+/* the funnel: one hue, length is the count */
+.sc-fun { display: grid; gap: 8px; }
+.sc-fr { display: grid; grid-template-columns: 150px minmax(0, 1fr) 76px; gap: 10px; align-items: center; font-size: 0.84rem; }
+.sc-fb { height: 20px; min-width: 3px; border-radius: 0 6px 6px 0; background: var(--accent); }
+.sc-fr > b { text-align: right; }
+/* topic by topic, whole class */
+.sc-cu { border-top: 1px solid var(--line); }
+.sc-cu > summary { list-style: none; cursor: pointer; padding: 10px 4px 10px 18px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 240px) auto; gap: 12px; align-items: center; position: relative; }
+.sc-cu > summary::-webkit-details-marker { display: none; }
+.sc-cu > summary::before { content: '▸'; position: absolute; left: 2px; color: var(--muted); }
+.sc-cu[open] > summary::before { content: '▾'; }
+.sc-ctopics { display: grid; gap: 4px; padding: 0 0 12px; }
+.sc-ct { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(140px, 300px) 190px; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; }
+.sc-ct:hover { background: var(--surface-2); }
+.sc-ct.drop { background: #fde2e2; }
+:root[data-theme='dark'] .sc-ct.drop { background: #471a1d; }
+.sc-ctn { display: grid; gap: 2px; min-width: 0; }
+.sc-ctn b { overflow-wrap: anywhere; }
+.sc-ctn .chip { justify-self: start; }
+.sc-n { text-align: right; }
+.sc-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.sc-chips small { opacity: 0.75; margin-left: 2px; }
+.sc-sort { width: 240px; max-width: 100%; }
+.sc-drow > td { padding: 8px 10px 14px; background: var(--surface-2); }
+/* one student in one course */
+.sc-sd { display: grid; gap: 12px; padding: 4px 0; min-width: 0; }
+.sc-sd-head { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: baseline; }
+.sc-sd .sc-stat { box-shadow: var(--clay-shadow-sm); border-radius: 16px; background: var(--surface); }
+.sc-unit { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.sc-unit > summary { list-style: none; cursor: pointer; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 220px) auto; gap: 12px; align-items: center; background: var(--accent-soft); }
+.sc-unit > summary::-webkit-details-marker { display: none; }
+.sc-un { display: grid; gap: 2px; min-width: 0; }
+.sc-un b { overflow-wrap: anywhere; }
+.sc-topics { display: grid; }
+.sc-topic { padding: 10px 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.sc-th { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+.sc-th b { overflow-wrap: anywhere; }
+.sc-items { display: grid; gap: 6px; padding-left: 2px; }
+.sc-item { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) auto; gap: 10px; align-items: center; font-size: 0.86rem; }
+.sc-ik { display: flex; gap: 8px; align-items: center; min-width: 0; color: var(--ink-2); }
+.sc-ik span { overflow-wrap: anywhere; }
+.sc-ik .ic { flex: none; color: var(--muted); }
+.sc-is { min-width: 0; }
+.sc-vid { display: grid; gap: 2px; }
+.sc-ia { white-space: nowrap; text-align: right; }
+@media (max-width: 900px) {
+  .sc-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .sc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sc-stat { padding: 10px 12px; }
+  .sc-stat b { font-size: 1.2rem; }
+  .sc-fr { grid-template-columns: 112px minmax(0, 1fr) 62px; }
+  .sc-cu > summary, .sc-unit > summary { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sc-ct { grid-template-columns: 24px minmax(0, 1fr); row-gap: 6px; }
+  .sc-ct .sc-seg, .sc-ct .sc-ctc { grid-column: 2; }
+  .sc-item { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .sc-ia { text-align: left; }
+  .sc-sort { width: 100%; }
+  /* inside a student's accordion card the detail uses the whole card width */
+  .tbl.acc tr.open td.sc-dcell { padding: 10px 10px 14px; }
+}

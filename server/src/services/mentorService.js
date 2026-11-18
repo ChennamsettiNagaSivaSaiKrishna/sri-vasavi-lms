@@ -139,7 +139,7 @@ async function myStudents(user, q = {}) {
   const rows = await db.query(
     `SELECT s.id, s.reg_id AS regId, s.name, s.year, s.attendance, s.active, ${DEPTS} AS depts, ${MARKS} AS marks,
             (SELECT COUNT(*) FROM enrollments e WHERE e.student_id = s.id) AS courses,
-            (SELECT COUNT(*) FROM enrollments e JOIN topics t ON t.course_id = e.course_id WHERE e.student_id = s.id) AS topicsTotal,
+            (SELECT COUNT(*) FROM enrollments e JOIN topics t ON t.course_id = e.course_id WHERE e.student_id = s.id AND EXISTS (SELECT 1 FROM topic_items i WHERE i.topic_id = t.id)) AS topicsTotal,
             (SELECT COUNT(*) FROM topic_progress tp JOIN enrollments e ON e.course_id = tp.course_id AND e.student_id = tp.student_id WHERE tp.student_id = s.id AND tp.done = 1) AS topicsDone,
             (SELECT MAX(d.day) FROM activity_days d WHERE d.student_id = s.id AND d.logins > 0) AS lastActive
        FROM faculty_students fs JOIN students s ON s.id = fs.student_id WHERE fs.faculty_id = ? ORDER BY s.reg_id LIMIT 2000`, [facultyId]);
@@ -160,37 +160,23 @@ async function studentProgress(user, studentId) {
   const assigned = admin || !!(await db.one('SELECT 1 AS x FROM faculty_students WHERE faculty_id = ? AND student_id = ?', [user.id, studentId]));
   const rows = await db.query(
     `SELECT c.id, c.code, c.title, c.department, c.owner_id AS ownerId,
-            (SELECT COUNT(*) FROM topics t WHERE t.course_id = c.id) AS total,
+            (SELECT COUNT(*) FROM topics t WHERE t.course_id = c.id AND EXISTS (SELECT 1 FROM topic_items i WHERE i.topic_id = t.id)) AS total,
             (SELECT COUNT(*) FROM topic_progress tp WHERE tp.student_id = ? AND tp.course_id = c.id AND tp.done = 1) AS done,
+            (SELECT COALESCE(SUM(LEAST(ip.watched_sec, COALESCE(ti.duration_sec, 0))), 0) FROM item_progress ip JOIN topic_items ti ON ti.id = ip.item_id WHERE ip.student_id = ? AND ip.course_id = c.id AND ti.kind = 'video') AS wsec,
+            (SELECT COALESCE(SUM(ti.duration_sec), 0) FROM topic_items ti WHERE ti.course_id = c.id AND ti.kind = 'video') AS vsec,
             (SELECT ROUND(AVG(100 * a.score / NULLIF(a.total, 0)), 1) FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.student_id = ? AND t.course_id = c.id AND a.submitted_at IS NOT NULL AND a.counted = 1 AND a.total > 0) AS quizAvg,
-            (SELECT MAX(tp.updated_at) FROM topic_progress tp WHERE tp.student_id = ? AND tp.course_id = c.id) AS last
-       FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? AND c.deleted_at IS NULL ORDER BY c.title`, [studentId, studentId, studentId, studentId]);
+            (SELECT MAX(ip.updated_at) FROM item_progress ip WHERE ip.student_id = ? AND ip.course_id = c.id) AS last
+       FROM enrollments e JOIN courses c ON c.id = e.course_id WHERE e.student_id = ? AND c.deleted_at IS NULL ORDER BY c.title`, [studentId, studentId, studentId, studentId, studentId]);
   const visible = assigned ? rows : rows.filter((r) => r.ownerId === user.id);
   if (!assigned && !visible.length) throw forbidden('That student is neither assigned to you nor enrolled in one of your courses', 'not_yours');
   return {
     student: { id: s.id, regId: s.regId, name: s.name, year: s.year, depts: split(s.depts), attendance: s.attendance == null ? null : Number(s.attendance), marks: s.marks == null ? null : Number(s.marks), assigned },
-    courses: visible.map((r) => ({ id: r.id, code: r.code, title: r.title, department: r.department, mine: r.ownerId === user.id, done: Number(r.done), total: Number(r.total), progress: pct(r.done, r.total), quizAvg: r.quizAvg == null ? null : Number(r.quizAvg), last: r.last ? new Date(r.last).toISOString() : null })),
+    courses: visible.map((r) => ({ id: r.id, code: r.code, title: r.title, department: r.department, mine: r.ownerId === user.id, done: Number(r.done), total: Number(r.total), progress: pct(r.done, r.total), watched: Number(r.vsec) ? Math.min(100, pct(r.wsec, r.vsec)) : 0, quizAvg: r.quizAvg == null ? null : Number(r.quizAvg), last: r.last ? new Date(r.last).toISOString() : null })),
   };
 }
 
-// Everyone enrolled in one of the faculty member's courses, with their progress in that course.
-async function scholars(user, courseId) {
-  if (!isFacultyView(user)) throw forbidden('Your current role cannot open this screen', 'role_not_allowed');
-  const c = await db.one('SELECT id, tenant_id AS tenantId, owner_id AS ownerId, code, title, published, (SELECT COUNT(*) FROM topics t WHERE t.course_id = courses.id) AS total FROM courses WHERE id = ? AND deleted_at IS NULL', [courseId]);
-  if (!c || c.tenantId !== user.tenantId) throw notFound('Course not found');
-  if (user.role !== 'admin' && c.ownerId !== user.id) throw forbidden('This subject is not assigned to you', 'not_owner');
-  const rows = await db.query(
-    `SELECT s.id, s.reg_id AS regId, s.name, s.year, ${DEPTS} AS depts,
-            (SELECT COUNT(*) FROM topic_progress tp WHERE tp.student_id = s.id AND tp.course_id = ? AND tp.done = 1) AS done,
-            (SELECT ROUND(AVG(100 * a.score / NULLIF(a.total, 0)), 1) FROM test_attempts a JOIN tests t ON t.id = a.test_id WHERE a.student_id = s.id AND t.course_id = ? AND a.submitted_at IS NOT NULL AND a.counted = 1 AND a.total > 0) AS quizAvg,
-            (SELECT MAX(tp.updated_at) FROM topic_progress tp WHERE tp.student_id = s.id AND tp.course_id = ?) AS last
-       FROM enrollments e JOIN students s ON s.id = e.student_id WHERE e.course_id = ? ORDER BY s.reg_id LIMIT 5000`, [courseId, courseId, courseId, courseId]);
-  const list = rows.map((r) => ({ id: r.id, regId: r.regId, name: r.name, year: r.year, depts: split(r.depts), done: Number(r.done), progress: pct(r.done, c.total), quizAvg: r.quizAvg == null ? null : Number(r.quizAvg), last: r.last ? new Date(r.last).toISOString() : null }));
-  return {
-    course: { id: c.id, code: c.code, title: c.title, published: !!c.published, topics: Number(c.total) },
-    summary: { enrolled: list.length, avgProgress: list.length ? Math.round(list.reduce((a, r) => a + r.progress, 0) / list.length) : 0, completed: list.filter((r) => c.total && r.done >= c.total).length, notStarted: list.filter((r) => !r.done).length },
-    scholars: list,
-  };
-}
+// Everyone enrolled in one of the faculty member's courses, with their progress, and one student's topic-by-topic progress: see scholarService.
+const scholarSvc = require('./scholarService');
+const scholars = scholarSvc.scholars, studentCourse = scholarSvc.studentCourse;
 
-module.exports = { facultyList, studentsOf, searchStudents, assign, unassign, myStudents, studentProgress, scholars };
+module.exports = { facultyList, studentsOf, searchStudents, assign, unassign, myStudents, studentProgress, scholars, studentCourse };

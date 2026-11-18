@@ -223,6 +223,7 @@ router.delete('/mentoring/faculty/:facultyId/students/:studentId', assigner, men
 router.get('/mentoring/students', studio, mentor.myStudents);
 router.get('/mentoring/students/:studentId', studio, mentor.studentProgress);
 router.get('/mentoring/courses/:courseId/scholars', studio, mentor.scholars);
+router.get('/mentoring/courses/:courseId/scholars/:studentId', studio, mentor.studentCourse);
 router.get('/mentoring/courses/:courseId/feedback', studio, gov.courseFeedback);
 router.post('/topics/:topicId/feedback', requireRole('student'), gov.submitFeedback);
 

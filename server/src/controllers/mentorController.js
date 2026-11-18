@@ -12,3 +12,4 @@ exports.unassign = wrap(async (req, res) => res.json(await svc.unassign(req.user
 exports.myStudents = wrap(async (req, res) => res.json(await svc.myStudents(req.user, req.query)));
 exports.studentProgress = wrap(async (req, res) => res.json(await svc.studentProgress(req.user, Number(req.params.studentId))));
 exports.scholars = wrap(async (req, res) => res.json(await svc.scholars(req.user, req.params.courseId)));
+exports.studentCourse = wrap(async (req, res) => res.json(await svc.studentCourse(req.user, req.params.courseId, req.params.studentId)));

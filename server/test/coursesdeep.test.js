@@ -723,3 +723,70 @@ test('percentage parameters: 0 to 100 are accepted, outside is refused; 0% opens
     assert.equal((await sync(nxt, 1, 1, s3.token)).status, 200);
   } finally { await put({}); }
 });
+
+// ------------------------------------------------------------------ what faculty see
+test('faculty progress: partial watching, a finished video with its note left, the class funnel, per-topic counts, and one student topic by topic', async () => {
+  const c = await setup();
+  const k = await course([
+    { unit: 'Unit A', topics: [{ title: 'Topic one', video: 100, note: 'Read this' }, { title: 'Topic two', video: 100 }] },
+    { unit: 'Unit B', topics: [{ title: 'Topic three', video: 100 }] },
+  ]);
+  const st = await struct(k.id);
+  const v1 = st.units[0].topics[0].items.find((i) => i.kind === 'video').id, n1 = st.units[0].topics[0].items.find((i) => i.kind === 'note').id, v2 = st.units[0].topics[1].items[0].id;
+  const none = await student('sc0', [k.id]), part = await student('sc1', [k.id]), vidOnly = await student('sc2', [k.id]), ahead = await student('sc3', [k.id]);
+
+  await sync(v1, 1, 1, part.token); await age(part.id, v1, 40); assert.equal((await sync(v1, 50, 50, part.token)).body.done, false); // half-way through one video
+  await watchAll(vidOnly, v1, 100);                                                                                              // video done, note not opened
+  await watchAll(ahead, v1, 100); assert.equal((await call('POST', `/items/${n1}/complete`, {}, ahead.token)).status, 200);
+  await watchAll(ahead, v2, 100);
+
+  const sc = (await call('GET', `/mentoring/courses/${k.id}/scholars`, null, c.fac)).body;
+  const by = (s) => sc.scholars.find((x) => x.id === s.id);
+  assert.equal(sc.summary.enrolled, 4); assert.equal(sc.summary.started, 3); assert.equal(sc.summary.notStarted, 1); assert.equal(sc.course.topics, 3);
+  // never opened: nothing at all
+  assert.equal(by(none).last, null); assert.equal(by(none).now, null); assert.equal(by(none).watched, 0); assert.equal(by(none).done, 0);
+  // half-way through a video: shows real progress and recent activity, although no topic is finished
+  assert.equal(by(part).done, 0); assert.equal(by(part).watched, 17); assert.equal(by(part).days, 0); assert.ok(by(part).last); assert.equal(by(part).now.topic, 'Topic one'); assert.equal(by(part).waiting, 1);
+  // video done, note left: a third of the video time, no topic finished, one topic waiting
+  assert.equal(by(vidOnly).done, 0); assert.equal(by(vidOnly).watched, 33); assert.equal(by(vidOnly).waiting, 1);
+  // two topics finished
+  assert.equal(by(ahead).done, 2); assert.equal(by(ahead).progress, 67); assert.equal(by(ahead).watched, 67); assert.equal(by(ahead).waiting, 0);
+  assert.equal(sc.summary.completed, 0); assert.equal(sc.summary.avgTopics, 0.5);
+  // the class funnel and recency
+  assert.deepEqual(sc.funnel.map((f) => f.n), [4, 3, 1, 1, 1, 0]);
+  assert.deepEqual(sc.activity, { today: 3, week: 0, older: 0, never: 1 });
+  // per topic: finished, part-way, not started
+  const t1 = sc.units[0].topics[0];
+  assert.deepEqual([t1.finished, t1.inProgress, t1.notStarted], [1, 2, 1]);
+  assert.equal(t1.classWatched, 63);                                  // (50 + 100 + 100) of 4 x 100 seconds
+  assert.deepEqual([sc.units[0].topics[1].finished, sc.units[1].topics[0].reach], [1, 0]);
+  assert.equal(sc.drop.fewer >= 1, true);
+
+  // one student, topic by topic
+  const d = (await call('GET', `/mentoring/courses/${k.id}/scholars/${vidOnly.id}`, null, c.fac)).body;
+  assert.equal(d.summary.finished, 0); assert.equal(d.summary.waiting, 1); assert.equal(d.summary.watched, 33); assert.equal(d.summary.total, 3); assert.equal(d.summary.now.topic, 'Topic one');
+  const row = d.units[0].topics[0];
+  assert.equal(row.state, 'progress');
+  assert.deepEqual(row.items.map((i) => [i.kind, i.done]), [['video', true], ['note', false]]);
+  assert.equal(row.items[0].watched, 100); assert.ok(row.items[0].needSec > 0);
+  assert.equal(d.units[0].topics[1].state, 'none'); assert.equal(d.units[1].unlocked, false);
+  const e = (await call('GET', `/mentoring/courses/${k.id}/scholars/${ahead.id}`, null, c.fac)).body;
+  assert.equal(e.summary.finished, 2); assert.equal(e.units[0].finished, 2); assert.equal(e.units[1].unlocked, true); assert.equal(e.units[0].topics[0].state, 'finished');
+  // the same numbers on the older per-student screen
+  const old = (await call('GET', `/mentoring/students/${vidOnly.id}`, null, c.fac)).body.courses.find((x) => x.id === k.id);
+  assert.equal(old.watched, 33); assert.equal(old.total, 3); assert.ok(old.last);
+
+  // who may look: the owner and an admin; not another faculty member, not a student, not for people outside the course
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars`, null, c.fac2)).status, 403);
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars/${vidOnly.id}`, null, c.fac2)).status, 403);
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars/${vidOnly.id}`, null, part.token)).status, 403);
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars/${vidOnly.id}`, null, c.adm)).status, 200);
+  const outsider = await student('sc4', []);
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars/${outsider.id}`, null, c.fac)).status, 404, 'not enrolled');
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars/999999999`, null, c.fac)).status, 404);
+  assert.equal((await call('GET', '/mentoring/courses/nosuchcourse/scholars/1', null, c.fac)).status, 404);
+
+  // a student who has been deleted is no longer part of the class
+  assert.equal((await call('DELETE', `/users/${none.id}`, null, c.adm)).status, 200);
+  assert.equal((await call('GET', `/mentoring/courses/${k.id}/scholars`, null, c.fac)).body.summary.enrolled, 3);
+});
