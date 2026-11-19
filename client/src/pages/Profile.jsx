@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import ThemeSwitcher from '../components/ThemeSwitcher.jsx';
 import { Block } from '../context/UIConfigContext.jsx';
 
 import Avatar, { AVATARS } from '../components/Avatar.jsx';
@@ -96,6 +97,8 @@ export default function Profile() {
   return (
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Section 3</span><h1 className="display">Personal Information</h1></div><button type="button" className="btn btn-sm signout-m" onClick={logout}>Sign out</button></header>
+      {/* phones: colour and light / dark live here (the top bar keeps only the role, Notices and Messages) */}
+      <section className="clay pad phone-only pn-appear-card"><b>Appearance</b><ThemeSwitcher /></section>
       <Block id="profile.hero"><section className="clay profile-hero">
         <span className="ph-av" id="phAv"><Avatar kind={user.avatar} /></span>
         <div><h2 className="display">{user.name}</h2><p className="muted">{user.regId} · {user.department}</p></div>

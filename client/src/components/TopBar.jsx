@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../api/client.js';
 import Icon from './Icon.jsx';
 import Badge from './Badge.jsx';
 import ThemeSwitcher from './ThemeSwitcher.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useUI } from '../context/UIContext.jsx';
 
-import { ROLE_LABEL } from '../utils/roles.js';
+import { ROLE_LABEL, roleShort } from '../utils/roles.js';
+import useMedia from '../hooks/useMedia.js';
 import { Block } from '../context/UIConfigContext.jsx';
 export { ROLE_LABEL };
 
@@ -18,20 +18,17 @@ export default function TopBar() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const [unread, setUnread] = useState(0);
-
-  // Unread message badge: refreshed every two minutes while the tab is visible (hidden tabs do not poll; the badge catches up when the
-  // student returns) and right after a message is opened. Idle background tabs were the largest source of avoidable API traffic.
+  // Unread Messages and Notice Board counts: the side menu already fetches them (every two minutes while the tab is visible, and right after either is
+  // opened) and shares them, so the header does not ask the server a second time.
+  const [unread, setUnread] = useState(() => window.__svUnread || {});
   useEffect(() => {
-    let alive = true;
-    const load = () => api.get('/messages/unread').then((d) => alive && setUnread(d.unread)).catch(() => {});
-    const tick = () => { if (!document.hidden) load(); };
-    load();
-    const t = setInterval(tick, 120_000);
-    window.addEventListener('sv:messages-read', load);
-    document.addEventListener('visibilitychange', tick);
-    return () => { alive = false; clearInterval(t); window.removeEventListener('sv:messages-read', load); document.removeEventListener('visibilitychange', tick); };
-  }, [user.activeRole]);
+    const on = (e) => setUnread(e.detail || {});
+    window.addEventListener('sv:unread', on);
+    if (window.__svUnread) setUnread(window.__svUnread);
+    return () => window.removeEventListener('sv:unread', on);
+  }, []);
+  const phone = useMedia('(max-width: 760px)');
+  const roleName = (r) => (phone ? roleShort(r) : ROLE_LABEL[r]);
 
   useEffect(() => {
     const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
@@ -54,7 +51,7 @@ export default function TopBar() {
           {multi ? (
             <>
               <button type="button" className="btn btn-sm role-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-                <Icon name="users" /> <span>{ROLE_LABEL[user.activeRole]}</span> <Icon name="chevD" />
+                <Icon name="users" /> <span>{roleName(user.activeRole)}</span> <Icon name="chevD" />
               </button>
               {open && (
                 <ul className="role-menu clay" role="listbox" aria-label="Switch role">
@@ -65,11 +62,11 @@ export default function TopBar() {
                 </ul>
               )}
             </>
-          ) : <span className="chip">{ROLE_LABEL[user.activeRole]}</span>}
+          ) : <span className="chip" title={ROLE_LABEL[user.activeRole]}>{roleName(user.activeRole)}</span>}
         </div></Block>
-        <Block id="topbar.notices"><Link to="/notices" className="grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label="Notice board" title="Notice board"><Icon name="megaphone" /></Link></Block>
-        <Block id="topbar.messages"><Link to="/messages" className="bell grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label={`Messages${unread ? `, ${unread} unread` : ''}`} title="Messages"><Icon name="bell" />{unread > 0 && <Badge kind="unread" count={unread} className="bell-count" />}</Link></Block>
-        <Block id="topbar.theme"><ThemeSwitcher compact /></Block>
+        <Block id="topbar.notices"><Link to="/notices" className="tb-link bell grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label={`Notice board${phone && unread.notices ? `, ${unread.notices} new` : ''}`} title="Notice board"><Icon name="megaphone" /><span className="tb-lbl">Notices</span>{phone && unread.notices > 0 && <Badge kind="unread" count={unread.notices} className="bell-count" />}</Link></Block>
+        <Block id="topbar.messages"><Link to="/messages" className="tb-link bell grid h-11 w-11 place-items-center rounded-full bg-surface text-ink shadow-clay-sm" aria-label={`Messages${unread.messages ? `, ${unread.messages} unread` : ''}`} title="Messages"><Icon name="bell" /><span className="tb-lbl">Messages</span>{unread.messages > 0 && <Badge kind="unread" count={unread.messages} className="bell-count" />}</Link></Block>
+        {!phone && <Block id="topbar.theme"><ThemeSwitcher compact /></Block>}
       </div>
     </div>
   );

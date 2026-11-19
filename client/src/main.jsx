@@ -16,6 +16,7 @@ import './styles/badges.css';
 import './styles/achbadges.css';
 import './styles/outlineeditor.css';
 import './styles/scholars.css';
+import './styles/phonenav.css';
 import { loadAppFonts } from './utils/fonts.js';
 
 loadAppFonts();

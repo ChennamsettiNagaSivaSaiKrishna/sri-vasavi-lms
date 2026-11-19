@@ -684,7 +684,7 @@ b.g { color: var(--q-green) !important; } b.y { color: #c99a00 !important; } b.p
 .gp-nav button, .gp-tabs button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; border: 0; font: inherit; font-weight: 600; color: var(--ink-2); background: transparent; padding: 10px 12px; border-radius: 14px; cursor: pointer; }
 .gp-nav button.on { background: var(--bg-2); color: var(--ink); box-shadow: var(--press); }
 .gp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--saffron); flex: none; }
-.gp-tabs { display: none; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; position: sticky; top: 62px; z-index: 5; background: var(--bg); }
+.gp-tabs { display: none; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scrollbar-width: none; position: sticky; top: 64px; z-index: 5; background: var(--bg); }
 .gp-tabs button { white-space: nowrap; background: var(--bg-2); font-size: 0.84rem; padding: 8px 12px; }
 .gp-tabs button.on { background: linear-gradient(160deg, var(--accent-from), var(--accent-to)); color: #fff; }
 .gp-pane { display: grid; gap: 14px; min-width: 0; padding-bottom: 90px; }
