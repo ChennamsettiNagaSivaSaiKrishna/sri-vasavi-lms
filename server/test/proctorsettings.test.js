@@ -19,7 +19,8 @@ test('proctoring settings: the admin sets them, limits are enforced, faculty see
   const adm = await login('ADMIN01');
   const before = (await call('GET', '/admin/settings', null, adm.token)).body.settings;
   for (const k of ['examPingSeconds', 'proctorCaptures', 'proctorPhotoDays', 'proctorCameraRequired', 'proctorAllowOff', 'proctorAllowWarn', 'proctorAllowFull', 'proctorDefaultMode',
-    'proctorFaceNone', 'proctorFaceNoneSec', 'proctorFaceNoneTell', 'proctorFaceMulti', 'proctorFaceMultiSec', 'proctorFaceMultiTell', 'proctorFaceAway', 'proctorFaceAwayDeg', 'proctorFaceAwaySec', 'proctorFaceAwayTell']) assert.notEqual(before[k], undefined, k);
+    'proctorFaceNone', 'proctorFaceNoneSec', 'proctorFaceNoneTell', 'proctorFaceMulti', 'proctorFaceMultiSec', 'proctorFaceMultiTell', 'proctorFaceAway', 'proctorFaceAwayDeg', 'proctorFaceAwaySec', 'proctorFaceAwayTell', 'proctorFacePhone', 'proctorFacePhoneConf', 'proctorFacePhoneSec', 'proctorFacePhoneTell']) assert.notEqual(before[k], undefined, k);
+  assert.deepEqual([before.proctorFacePhone, before.proctorFacePhoneConf, before.proctorFacePhoneSec, before.proctorFacePhoneTell], [true, 45, 4, true]);
   assert.equal(before.proctorCaptures, 3); assert.equal(before.proctorCameraRequired, false);
   assert.deepEqual([before.proctorAllowOff, before.proctorAllowWarn, before.proctorAllowFull, before.proctorDefaultMode], [true, true, true, 'full']);
   assert.deepEqual([before.proctorFaceNoneSec, before.proctorFaceMultiSec, before.proctorFaceAwayDeg, before.proctorFaceAwaySec, before.proctorFaceAwayTell], [6, 3, 40, 6, false]);
@@ -27,7 +28,7 @@ test('proctoring settings: the admin sets them, limits are enforced, faculty see
   assert.equal((await call('PUT', '/admin/settings', { ...before, examPingSeconds: 2 }, adm.token)).status, 400, 'check-in no faster than 5 s');
   assert.equal((await call('PUT', '/admin/settings', { ...before, proctorPhotoDays: 400 }, adm.token)).status, 400);
   // the face checks keep to their limits
-  for (const bad of [{ proctorFaceNoneSec: 2 }, { proctorFaceNoneSec: 31 }, { proctorFaceMultiSec: 1 }, { proctorFaceAwayDeg: 19 }, { proctorFaceAwayDeg: 71 }, { proctorFaceAwaySec: 2 }, { proctorFaceNoneSec: 6.5 }]) {
+  for (const bad of [{ proctorFaceNoneSec: 2 }, { proctorFaceNoneSec: 31 }, { proctorFaceMultiSec: 1 }, { proctorFaceAwayDeg: 19 }, { proctorFaceAwayDeg: 71 }, { proctorFaceAwaySec: 2 }, { proctorFaceNoneSec: 6.5 }, { proctorFacePhoneConf: 24 }, { proctorFacePhoneConf: 81 }, { proctorFacePhoneSec: 2 }]) {
     assert.equal((await call('PUT', '/admin/settings', { ...before, ...bad }, adm.token)).status, 400, JSON.stringify(bad));
   }
   // at least one choice stays on, and the default must be one of the choices that are on
@@ -67,7 +68,7 @@ test('proctoring modes per quiz: the admin decides which choices faculty get; a 
     assert.deepEqual([(await info(full)).proctor.mode, (await info(warn)).proctor.mode, (await info(off)).proctor.mode], ['full', 'warn', 'off']);
     assert.deepEqual([(await info(full)).proctor.on, (await info(warn)).proctor.on, (await info(off)).proctor.on], [true, true, false]);
     assert.deepEqual([(await info(full)).proctor.save, (await info(warn)).proctor.save, (await info(off)).proctor.save], [true, false, false], 'only full proctoring saves anything');
-    assert.deepEqual((await info(warn)).proctor.face, { none: { on: true, sec: 6, tell: true }, multi: { on: true, sec: 3, tell: true }, away: { on: true, deg: 40, sec: 6, tell: false } });
+    assert.deepEqual((await info(warn)).proctor.face, { none: { on: true, sec: 6, tell: true }, multi: { on: true, sec: 3, tell: true }, away: { on: true, deg: 40, sec: 6, tell: false }, phone: { on: true, conf: 45, sec: 4, tell: true } });
     assert.equal((await call('POST', '/author/tests', { courseId: course.id, title: `Proctor ${stamp} bad`, durationSec: 600, proctorMode: 'sometimes' }, fac.token)).status, 400, 'an unknown choice');
     assert.equal((await call('PUT', `/author/tests/${off}`, { title: `Proctor ${stamp} off`, durationSec: 600, proctorMode: 'full' }, fac.token)).status, 200);
     assert.equal((await listed(off)).proctorMode, 'full', 'faculty can change it');
@@ -149,6 +150,11 @@ test('proctoring events: fullscreen exits, copy tries and face episodes are kept
   assert.equal((await ev(ap, 'face_multi', '11s')).body.logged, true); assert.equal((await ev(ap, 'face_multi', '11s')).body.logged, true);
   assert.equal((await ev(ap, 'face_none', '9s')).body.logged, true); assert.equal((await ev(ap, 'face_away', '7s')).body.logged, true); assert.equal((await ev(ap, 'face_away', '4s')).body.logged, true);
   assert.equal((await ev(ap, 'face_weak', '')).body.logged, true); assert.equal((await ev(ap, 'face_weak', '')).body.logged, false, 'said once');
+  assert.equal((await ev(ap, 'face_phone', '8s')).body.logged, true, 'a phone in view');
+  assert.equal((await ev(ap, 'face_weak', 'phone')).body.logged, true, 'the phone check is a separate note'); assert.equal((await ev(ap, 'face_weak', 'phone')).body.logged, false);
+  assert.equal((await call('PUT', '/admin/settings', { ...settings, proctorFacePhone: false }, adm.token)).status, 200);
+  assert.equal((await ev(ap, 'face_phone', '5s')).body.logged, false, 'the phone check is switched off');
+  assert.equal((await call('PUT', '/admin/settings', settings, adm.token)).status, 200);
   assert.equal((await call('PUT', '/admin/settings', { ...settings, proctorFaceAway: false }, adm.token)).status, 200);
   assert.equal((await ev(ap, 'face_away', '8s')).body.logged, false, 'looking away is switched off');
   assert.equal((await call('PUT', '/admin/settings', settings, adm.token)).status, 200);
@@ -172,7 +178,9 @@ test('proctoring events: fullscreen exits, copy tries and face episodes are kept
   assert.ok(row.flags.some((f) => /face out of view once \(9 s in total\)/.test(f)));
   assert.ok(row.flags.some((f) => /looked away from the screen 2 times \(11 s in total\)/.test(f)));
   assert.ok(row.flags.some((f) => /face check could not run/.test(f)));
-  assert.deepEqual(row.face, { none: { n: 1, sec: 9 }, multi: { n: 2, sec: 22 }, away: { n: 2, sec: 11 }, weak: true });
+  assert.ok(row.flags.some((f) => /a phone was in view once \(8 s in total\)/.test(f)), JSON.stringify(row.flags));
+  assert.ok(row.flags.some((f) => /phone check could not run/.test(f)));
+  assert.deepEqual(row.face, { none: { n: 1, sec: 9 }, multi: { n: 2, sec: 22 }, away: { n: 2, sec: 11 }, phone: { n: 1, sec: 8 }, weak: true, weakPhone: true });
   assert.equal(row.risk, 'High');
 
   // the timeline of one attempt: owner and admin may open it, another faculty member and students may not

@@ -13,7 +13,12 @@ const rel = (f) => path.relative(SRC, f).split(path.sep).join('/');
 const hits = (re, only = () => true) => files.filter((f) => only(rel(f))).flatMap((f) => fs.readFileSync(f, 'utf8').split(/\r?\n/).map((line, i) => (re.test(line) ? `${rel(f)}:${i + 1}` : null)).filter(Boolean));
 
 test('no code is fetched from a public CDN: libraries are bundled with the app', () => {
-  assert.deepEqual(hits(/cdn\.jsdelivr|cdnjs\.cloudflare|unpkg\.com|cdn\.sheetjs|esm\.sh|skypack/i), []);
+  assert.deepEqual(hits(/cdn\.jsdelivr|cdnjs\.cloudflare|unpkg\.com|cdn\.sheetjs|esm\.sh|skypack/i, (f) => f !== 'utils/faceEngine.js'), []);
+  // the one exception: the camera checks' WebAssembly runtime and models are FETCHED (never added as a script) from a pinned public copy, and every such line carries
+  // the SHA-384 hash the browser checks before using it; the JavaScript loader itself always comes from the app
+  const engine = fs.readFileSync(path.join(SRC, 'utils/faceEngine.js'), 'utf8').split(/\r?\n/).filter((l) => /https:\/\//.test(l) && !/^\s*\/\//.test(l));
+  assert.ok(engine.length >= 3 && engine.every((l) => /sri: 'sha384-[A-Za-z0-9+/]{64}'/.test(l)), engine.join('\n'));
+  assert.ok(engine.every((l) => !/\.js['`]/.test(l)), 'no script is fetched from a public host');
   // the YouTube player API is the one remote script, and only utils/youtube.js may add it
   assert.deepEqual(hits(/createElement\(['"]script['"]\)/, (f) => f !== 'utils/youtube.js'), []);
 });

@@ -45,9 +45,11 @@ exports.putBadges = wrap(async (req, res) => res.json(await badgeSvc.put(req.use
 exports.resetBadges = wrap(async (req, res) => res.json(await badgeSvc.reset(req.user)));
 // the proctoring-mode and face-check settings as the admin screen reads them: switches as true / false, the rest as numbers
 const proctorValues = (s) => Object.fromEntries(Setting.PROCTOR_KEYS.map(([api, db]) => [api, api === 'proctorDefaultMode' ? ['off', 'full', 'warn'][s[db]] : Setting.LIMITS[db][1] === 1 ? !!s[db] : s[db]]));
+// every setting as the admin screen reads it; the same shape is used for the saved values and for the built-in defaults
+const settingValues = (s) => ({ videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change, examAwaySeconds: s.exam_away_seconds, examPingSeconds: s.exam_ping_seconds, proctorCaptures: s.proctor_captures_max, proctorPhotoDays: s.proctor_photo_days, proctorCameraRequired: !!s.proctor_camera_required, proctorFullscreen: s.proctor_fullscreen, proctorBlockCopy: s.proctor_block_copy, ...proctorValues(s) });
 exports.getSettings = wrap(async (req, res) => {
   const s = await Setting.all(req.user.tenantId);
-  res.json({ settings: { videoThresholdPct: s.video_threshold_pct, unitUnlockPct: s.unit_unlock_pct, attendanceThresholdPct: s.attendance_threshold_pct, attendanceMinMinutes: s.attendance_min_minutes, workingDays: s.working_days, forcePasswordChange: !!s.force_password_change, examAwaySeconds: s.exam_away_seconds, examPingSeconds: s.exam_ping_seconds, proctorCaptures: s.proctor_captures_max, proctorPhotoDays: s.proctor_photo_days, proctorCameraRequired: !!s.proctor_camera_required, proctorFullscreen: s.proctor_fullscreen, proctorBlockCopy: s.proctor_block_copy, ...proctorValues(s) }, limits: Setting.LIMITS });
+  res.json({ settings: settingValues(s), defaults: settingValues(Setting.DEFAULTS), limits: Setting.LIMITS });
 });
 exports.putSettings = wrap(async (req, res) => {
   const b = req.body || {};

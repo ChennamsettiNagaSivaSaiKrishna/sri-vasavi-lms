@@ -46,8 +46,8 @@ function Photos() {
 const RISK = { High: 'chip-red', Medium: 'chip-amber', Low: '', Clear: 'chip-green' };
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const EVENT = {
-  violation: (d) => ['Left the exam page', d, 'chip-red'], face_none: (d) => ['Face out of view', d, 'chip-amber'], face_multi: (d) => ['Another face in view', d, 'chip-red'], face_away: (d) => ['Looked away from the screen', d, 'chip-amber'],
-  face_weak: () => ['The face check could not run on this device', 'only the basic presence check was used', ''], fullscreen_exit: () => ['Left fullscreen', '', 'chip-amber'], copy_attempt: () => ['Tried to copy, paste or open the right-click menu', '', ''],
+  violation: (d) => ['Left the exam page', d, 'chip-red'], face_none: (d) => ['Face out of view', d, 'chip-amber'], face_multi: (d) => ['Another face in view', d, 'chip-red'], face_away: (d) => ['Looked away from the screen', d, 'chip-amber'], face_phone: (d) => ['Phone in view', d, 'chip-red'],
+  face_weak: (d) => (d === 'phone' ? ['The phone check could not run on this device', '', ''] : ['The face check could not run on this device', 'only the basic presence check was used', '']), fullscreen_exit: () => ['Left fullscreen', '', 'chip-amber'], copy_attempt: () => ['Tried to copy, paste or open the right-click menu', '', ''],
 };
 
 // What the checks recorded for one attempt, in order (time from the start of the attempt), with the photos taken. Loaded when it is opened.

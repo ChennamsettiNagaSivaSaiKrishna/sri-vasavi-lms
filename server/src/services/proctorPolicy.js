@@ -9,7 +9,7 @@ const Setting = require('../models/Setting');
 //   modes       : which of the three the admin lets faculty choose from;  defaultMode : the one a new quiz starts with
 //   cameraRequired : a quiz with the camera on cannot be started without it (otherwise it can, and the missing camera is recorded)
 //   maxCaptures    : photos kept per attempt (0 = none); pingSec : how often the open exam page says it is still there
-//   face           : the three on-device face checks (no face, more than one face, looking away): switch, seconds, angle, and whether the student is told
+//   face           : the on-device camera checks (no face, more than one face, looking away, a phone in view): switch, seconds, angle / sureness, and whether the student is told
 const CODE = { off: 0, full: 1, warn: 2 };
 const NAME = ['off', 'full', 'warn'];
 const ORDER = ['off', 'warn', 'full']; // the order faculty see them in
@@ -26,6 +26,7 @@ async function policy(tenantId) {
       none: { on: !!s.proctor_face_none, sec: s.proctor_face_none_sec, tell: !!s.proctor_face_none_tell },
       multi: { on: !!s.proctor_face_multi, sec: s.proctor_face_multi_sec, tell: !!s.proctor_face_multi_tell },
       away: { on: !!s.proctor_face_away, deg: s.proctor_face_away_deg, sec: s.proctor_face_away_sec, tell: !!s.proctor_face_away_tell },
+      phone: { on: !!s.proctor_face_phone, conf: s.proctor_face_phone_conf, sec: s.proctor_face_phone_sec, tell: !!s.proctor_face_phone_tell },
     },
     pingSec: Math.max(2, Math.min(s.exam_ping_seconds, Math.floor(s.exam_away_seconds / 3))), // never slower than a third of the away limit, or a quiet page could be counted as away
   };

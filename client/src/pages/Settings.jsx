@@ -7,18 +7,7 @@ import { useUI } from '../context/UIContext.jsx';
 import { loadXLSX } from '../utils/xlsx.js';
 import { downloadText } from '../utils/certificate.js';
 import { ProctorModes, FaceChecks } from '../components/ProctorAdmin.jsx';
-
-const ROWS = [
-  ['videoThresholdPct', 'video_threshold_pct', 'Mandatory video watch', 'Share of each video a student must verifiably watch before it counts as complete. 0 counts a video as soon as it is played; 100 needs all of it.'],
-  ['unitUnlockPct', 'unit_unlock_pct', 'Unit unlock threshold', 'Completion of unit N required to open unit N+1. 0 opens every unit from the start; 100 needs the whole unit finished.'],
-  ['attendanceThresholdPct', 'attendance_threshold_pct', 'Minimum attendance', 'Below this the student sees the At risk badge and attendance warnings. 0 never warns; 100 warns anyone with a day missed.'],
-  ['attendanceMinMinutes', 'attendance_min_minutes', 'Minutes online to count as present', 'A student who stays signed in (app open and visible) this long on a day is marked present automatically.', ' min'],
-  ['workingDays', 'working_days', 'Working days per week', 'The college calendar behind attendance: 5 = Monday to Friday, 6 = Monday to Saturday, 7 = every day. A student is counted absent only on these days, and only from the day their account was created.', ' days'],
-  ['examAwaySeconds', 'exam_away_seconds', 'Exam: seconds away that count as a violation', 'During a proctored quiz, a student who closes the exam page (or opens another page) and comes back after more than this many seconds gets a violation, like switching tabs. Three violations submit the exam. A quick reload under this limit costs nothing. Raise it where connections are poor.', ' s'],
-  ['examPingSeconds', 'exam_ping_seconds', 'Exam: how often the open exam page checks in', 'The exam page tells the server every this many seconds that it is still open. Longer means less load on the server (and on your bill) with thousands of students at once. It is never longer than a third of the "seconds away" limit above.', ' s'],
-  ['proctorCaptures', 'proctor_captures_max', 'Proctoring: photos kept per attempt', 'The most photos taken of one student in one attempt, when something looks wrong. 0 takes no photos at all. Photos are the only part of proctoring that uses storage on the server, so fewer photos means a smaller bill.', ' photos'],
-  ['proctorPhotoDays', 'proctor_photo_days', 'Proctoring: delete photos after', 'Photos older than this many days are deleted automatically (the file and its record). 0 keeps them until you clear them yourself below.', ' days'],
-];
+import { Card, SliderRow, SwitchRow, ChoiceRow } from '../components/SettingRows.jsx';
 
 const mb = (b) => `${(b / 1048576).toFixed(1)} MB`;
 
@@ -44,9 +33,9 @@ function ProctorStorage() {
   });
 
   return (
-    <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
-      <h3><Icon name="camera" /> Proctoring photo storage</h3>
-      <p className="muted small">Photos captured during exams are stored in a server folder (only the file name is kept in the database). Back up, then clear to free space.</p>
+    <div style={{ display: 'grid', gap: 14, borderTop: '1px solid var(--line)', paddingTop: 14 }}>
+      <b>Stored photos</b>
+      <small className="muted">Photos are kept in a server folder (only the file name is in the database). Back up, then clear to free space. Storage acts at once: it is not part of Save.</small>
       {st && st.photos > 0 && st.found === 0 && <div className="note-box bad"><b>None of the {st.photos} photo files are on the server</b><span>The records are still in the database, but the pictures are gone: the server's disk is cleared whenever the app is redeployed. New photos are safe only until the next deploy, so back them up after each exam.</span></div>}
       {st && st.photos > 0 && st.found > 0 && st.missing > 0 && <div className="note-box warn"><b>{st.missing} of the {st.photos} photo files {st.missing === 1 ? 'is' : 'are'} gone</b><span>The server's disk was cleared by a redeploy after they were taken. The other {st.found} can be backed up.</span></div>}
       {st && st.photos > 0 && st.missing === 0 && <div className="note-box ok"><b>All {st.photos} photo files are on the server</b><span>A backup will contain every photo.</span></div>}
@@ -58,7 +47,7 @@ function ProctorStorage() {
         <button className="btn" onClick={clear} disabled={!st || !st.photos}>Clear…</button>
       </div>
       <small className="muted">{!st ? '' : !st.photos ? 'No photos have been taken yet.' : st.found === 0 ? 'Nothing to put in a zip, so the backup is off. It would hold only a list.' : st.missing ? `The zip has the ${st.found} photos and lists all ${st.photos} records; the ${st.missing} that ${st.missing === 1 ? 'is' : 'are'} gone ${st.missing === 1 ? 'is' : 'are'} marked "missing".` : 'The zip has every photo, organised by quiz and student, with a manifest.csv and a README.txt.'}</small>
-    </section>
+    </div>
   );
 }
 
@@ -124,53 +113,101 @@ function Holidays() {
   );
 }
 
-// Admin: institution-wide parameters. Services read these from the database (cached 60 s), not from code.
+// Admin: institution-wide parameters, in four sections. Services read these from the database (cached 60 s), not from code.
+// Holidays and photo storage act on their own at once; everything else is saved together with the save bar.
+const SECTIONS = [
+  ['learning', 'Learning', '📘', ['videoThresholdPct', 'unitUnlockPct']],
+  ['attendance', 'Attendance', '🗓', ['attendanceThresholdPct', 'attendanceMinMinutes', 'workingDays']],
+  ['accounts', 'Accounts', '🔐', ['forcePasswordChange']],
+  ['exams', 'Exams & proctoring', '🛡', ['proctorAllowOff', 'proctorAllowWarn', 'proctorAllowFull', 'proctorDefaultMode', 'examAwaySeconds', 'examPingSeconds', 'proctorCameraRequired', 'proctorFullscreen', 'proctorBlockCopy',
+    'proctorFaceNone', 'proctorFaceNoneSec', 'proctorFaceNoneTell', 'proctorFaceMulti', 'proctorFaceMultiSec', 'proctorFaceMultiTell', 'proctorFaceAway', 'proctorFaceAwayDeg', 'proctorFaceAwaySec', 'proctorFaceAwayTell',
+    'proctorFacePhone', 'proctorFacePhoneConf', 'proctorFacePhoneSec', 'proctorFacePhoneTell', 'proctorCaptures', 'proctorPhotoDays']],
+];
+const remembered = () => { try { return localStorage.getItem('gp.sec'); } catch { return null; } };
+const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
 export default function Settings() {
   const { refresh } = useAuth();
   const { toast } = useUI();
   const [data, setData] = useState(null);
   const [vals, setVals] = useState(null);
+  const [saved, setSaved] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [sec, setSec] = useState(() => (SECTIONS.some((s) => s[0] === remembered()) ? remembered() : 'learning'));
 
-  useEffect(() => { api.get('/admin/settings').then((d) => { setData(d); setVals(d.settings); }).catch((e) => toast(e.message, 'warn')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api.get('/admin/settings').then((d) => { setData(d); setVals(d.settings); setSaved(d.settings); }).catch((e) => toast(e.message, 'warn')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!vals) return <div className="page"><Loader label="Loading…" /></div>;
 
-  const save = async (e) => {
-    e.preventDefault(); setBusy(true);
-    try { await api.put('/admin/settings', vals); await refresh(); toast('Parameters saved — applied to every student immediately', 'success'); } catch (err) { toast(err.message, 'warn'); } finally { setBusy(false); }
+  const p = { vals, setVals, saved, defs: data.defaults || data.settings, limits: data.limits };
+  const dirtyIn = (keys) => keys.filter((k) => vals[k] !== saved[k]).length;
+  const total = SECTIONS.reduce((n, s) => n + dirtyIn(s[3]), 0);
+  const pick = (k) => { setSec(k); try { localStorage.setItem('gp.sec', k); } catch { /* the choice is just not remembered */ } window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+  const save = async () => {
+    setBusy(true);
+    try { await api.put('/admin/settings', vals); setSaved(vals); await refresh(); toast('Parameters saved: applied to every student immediately', 'success'); } catch (err) { toast(err.message, 'warn'); } finally { setBusy(false); }
+  };
+
+  const panes = {
+    learning: (
+      <Card title="Videos and units" sub="How students move through a course.">
+        <SliderRow p={p} k="videoThresholdPct" lk="video_threshold_pct" label="Mandatory video watch" help="Share of each video a student must verifiably watch before it counts as complete. 0 counts a video as soon as it is played; 100 needs all of it." />
+        <SliderRow p={p} k="unitUnlockPct" lk="unit_unlock_pct" label="Unit unlock threshold" help="Completion of unit N required to open unit N+1. 0 opens every unit from the start; 100 needs the whole unit finished." />
+      </Card>
+    ),
+    attendance: (
+      <>
+        <Card title="Attendance rules" sub="Attendance is counted automatically from signed-in time.">
+          <SliderRow p={p} k="attendanceThresholdPct" lk="attendance_threshold_pct" label="Minimum attendance" help="Below this the student sees the At risk badge and attendance warnings. 0 never warns; 100 warns anyone with a day missed." />
+          <SliderRow p={p} k="attendanceMinMinutes" lk="attendance_min_minutes" label="Minutes online to count as present" help="A student who stays signed in (app open and visible) this long on a day is marked present automatically." unit=" min" />
+          <SliderRow p={p} k="workingDays" lk="working_days" label="Working days per week" help="The college calendar behind attendance: 5 = Monday to Friday, 6 = Monday to Saturday, 7 = every day. A student is counted absent only on these days, and only from the day their account was created." unit=" days" />
+        </Card>
+        <Holidays />
+      </>
+    ),
+    accounts: (
+      <Card title="Sign-in" sub="">
+        <SwitchRow p={p} k="forcePasswordChange" label="Force a new password at first sign-in" help="When on, every account you create or reset from now on must replace the default password before it can do anything else. Accounts that already exist are not affected." />
+      </Card>
+    ),
+    exams: (
+      <>
+        <p className="muted small gp-jump">Five parts, in the order a quiz meets them. Jump to: <button type="button" className="gp-link" onClick={() => go('ex1')}>Who chooses</button> · <button type="button" className="gp-link" onClick={() => go('ex2')}>Every exam</button> · <button type="button" className="gp-link" onClick={() => go('ex3')}>Camera &amp; screen</button> · <button type="button" className="gp-link" onClick={() => go('ex4')}>Camera checks</button> · <button type="button" className="gp-link" onClick={() => go('ex5')}>Photos</button></p>
+        <Card id="ex1" title="1. Proctoring choices for faculty" sub="Which choices faculty see in the Proctoring list of a quiz, and the one a new quiz starts with."><ProctorModes p={p} /></Card>
+        <Card id="ex2" title="2. Rules for every exam" sub="These apply to every quiz, whatever its proctoring choice. Three violations submit the exam.">
+          <SliderRow p={p} k="examAwaySeconds" lk="exam_away_seconds" label="Seconds away that count as a violation" help="Closing the exam page (or opening another one) and coming back after more than this counts like a tab switch. A quick reload under this limit costs nothing. Raise it where connections are poor." unit=" s" />
+          <SliderRow p={p} k="examPingSeconds" lk="exam_ping_seconds" label="How often the open exam page checks in" help="Longer means less work for the server (and a smaller bill) with many students at once. Never longer than a third of the limit above." unit=" s" />
+        </Card>
+        <Card id="ex3" title="3. Camera and screen" sub="For quizzes that use the camera or the screen rules (Warnings only and Full proctoring).">
+          <SwitchRow p={p} k="proctorCameraRequired" label="Students must allow the camera to begin" help={vals.proctorCameraRequired ? 'A student whose camera is blocked cannot begin a proctored quiz.' : 'A student can begin without the camera; the missing camera is recorded and shows in the integrity report.'} onText="Required" offText="Optional" />
+          <ChoiceRow p={p} k="proctorFullscreen" label="Fullscreen" help="Phones and browsers that cannot go fullscreen are never penalised: it only applies when the exam actually started in fullscreen." options={[[0, 'Off: not asked for'], [1, 'Record only: opens in fullscreen, leaving it is logged'], [2, 'Strict: leaving fullscreen is a violation']]} />
+          <ChoiceRow p={p} k="proctorBlockCopy" label="Copy, paste and right-click" help="Warn only costs the server nothing. Recording keeps at most 40 small events per attempt." options={[[0, 'Off: allowed'], [1, 'Warn only: blocked with a warning, nothing recorded'], [2, 'Warn and record: blocked, each try in the integrity report']]} />
+        </Card>
+        <Card id="ex4" title="4. Camera checks" sub="They run on the student's own phone or laptop, once a second. No video is sent anywhere: only a flagged moment is kept, and only on quizzes with Full proctoring. Open a check to tune it."><FaceChecks p={p} /></Card>
+        <Card id="ex5" title="5. Photos" sub="Taken only on Full proctoring quizzes, when a check counts something.">
+          <SliderRow p={p} k="proctorCaptures" lk="proctor_captures_max" label="Photos kept per attempt" help="The most photos taken of one student in one attempt. 0 takes no photos at all. Photos are the only part of proctoring that uses server storage, so fewer photos means a smaller bill." unit="" />
+          <SliderRow p={p} k="proctorPhotoDays" lk="proctor_photo_days" label="Delete photos after" help="Photos older than this many days are deleted automatically. 0 keeps them until you clear them below." unit=" days" />
+          <div style={{ marginTop: 10 }}><ProctorStorage /></div>
+        </Card>
+      </>
+    ),
   };
 
   return (
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Admin</span><h1 className="display">Global Parameters</h1><p className="muted">Institution-wide rules enforced by the server for every student.</p></div></header>
-      <form className="clay pad" onSubmit={save} style={{ display: 'grid', gap: 22 }}>
-        {ROWS.map(([k, lk, label, help, unit = '%']) => {
-          const [lo, hi] = data.limits[lk];
-          return (
-            <label className="field" key={k}>
-              <span>{label}: <b>{vals[k]}{unit}</b></span>
-              <input type="range" min={lo} max={hi} step="1" value={vals[k]} onChange={(e) => setVals((v) => ({ ...v, [k]: Number(e.target.value) }))} />
-              <small className="muted">{help} (allowed {lo}–{hi}{unit})</small>
-            </label>
-          );
-        })}
-        <div className="field" style={{ gap: 6 }}>
-          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.forcePasswordChange} onChange={(e) => setVals((v) => ({ ...v, forcePasswordChange: e.target.checked }))} /><span></span> Force a new password at first sign-in: <b>{vals.forcePasswordChange ? 'On' : 'Off'}</b></label>
-          <small className="muted">When on, every account you create or reset from now on must replace the default password before it can do anything else. Accounts that already exist are not affected, whichever way this is set.</small>
+      <div className="gp-tabs" role="tablist">{SECTIONS.map(([k, l, , keys]) => <button key={k} type="button" role="tab" aria-selected={sec === k} className={sec === k ? 'on' : ''} onClick={() => pick(k)}>{l}{dirtyIn(keys) ? ' •' : ''}</button>)}</div>
+      <div className="gp-layout">
+        <nav className="clay gp-nav" aria-label="Sections">{SECTIONS.map(([k, l, ic, keys]) => <button key={k} type="button" className={sec === k ? 'on' : ''} aria-current={sec === k ? 'page' : undefined} onClick={() => pick(k)}><span><span aria-hidden="true">{ic}</span> {l}</span>{dirtyIn(keys) > 0 && <span className="gp-dot" title="Unsaved changes" />}</button>)}</nav>
+        <div className="gp-pane">{panes[sec]}</div>
+      </div>
+      {total > 0 && (
+        <div className="gp-savebar" role="status">
+          <span>{total} unsaved change{total === 1 ? '' : 's'}</span>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setVals(saved)}>Discard</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={save}><Icon name="save" /> Save changes</button>
         </div>
-        <div className="field" style={{ gap: 10 }}>
-          <b>Proctoring</b>
-          <ProctorModes vals={vals} setVals={setVals} />
-          <label className="switch"><input type="checkbox" role="switch" checked={!!vals.proctorCameraRequired} onChange={(e) => setVals((v) => ({ ...v, proctorCameraRequired: e.target.checked }))} /><span></span> Students must allow the camera to start a quiz that uses it: <b>{vals.proctorCameraRequired ? 'Required' : 'Optional'}</b></label>
-          <label className="field"><span>Fullscreen during a proctored quiz</span><div className="input-wrap"><select value={vals.proctorFullscreen} onChange={(e) => setVals((v) => ({ ...v, proctorFullscreen: Number(e.target.value) }))}><option value={0}>Off: not asked for</option><option value={1}>Record only: the exam opens in fullscreen, leaving it is logged</option><option value={2}>Strict: leaving fullscreen counts as a violation</option></select></div><small className="muted">Phones and browsers that cannot go fullscreen are never penalised: it only applies when the exam actually started in fullscreen.</small></label>
-          <label className="field"><span>Copy, paste and right-click during a proctored quiz</span><div className="input-wrap"><select value={vals.proctorBlockCopy} onChange={(e) => setVals((v) => ({ ...v, proctorBlockCopy: Number(e.target.value) }))}><option value={0}>Off: allowed</option><option value={1}>Warn only: blocked with a warning, nothing is recorded</option><option value={2}>Warn and record: blocked, and each try shows in the integrity report</option></select></div><small className="muted">Warn only costs the server nothing. Recording keeps at most 40 small events per attempt.</small></label>
-          <small className="muted">{vals.proctorCameraRequired ? 'A student whose camera is blocked cannot begin a proctored quiz.' : 'A student can begin without the camera; the missing camera is recorded and shows in the integrity report.'}</small>
-        </div>
-        <FaceChecks vals={vals} setVals={setVals} />
-        <div className="row gap end"><button className="btn btn-primary" disabled={busy}><Icon name="save" /> Save parameters</button></div>
-      </form>
-      <Holidays />
-      <ProctorStorage />
+      )}
     </div>
   );
 }

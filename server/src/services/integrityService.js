@@ -29,8 +29,8 @@ async function report(user, testId) {
   if (rows.length) {
     const ev = await db.query(`SELECT attempt_id AS id, kind, detail FROM proctor_events WHERE attempt_id IN (${rows.map(() => '?').join(',')}) AND kind LIKE 'face\_%'`, rows.map((r) => r.id));
     for (const e of ev) {
-      const f = faceBy.get(e.id) || { none: { n: 0, sec: 0 }, multi: { n: 0, sec: 0 }, away: { n: 0, sec: 0 }, weak: false };
-      if (e.kind === 'face_weak') f.weak = true;
+      const f = faceBy.get(e.id) || { none: { n: 0, sec: 0 }, multi: { n: 0, sec: 0 }, away: { n: 0, sec: 0 }, phone: { n: 0, sec: 0 }, weak: false, weakPhone: false };
+      if (e.kind === 'face_weak') { if (e.detail === 'phone') f.weakPhone = true; else f.weak = true; }
       else { const k = e.kind.slice(5); if (f[k]) { f[k].n++; f[k].sec += parseInt(e.detail, 10) || 0; } }
       faceBy.set(e.id, f);
     }
@@ -74,12 +74,14 @@ async function report(user, testId) {
     if (proctored && !a.camOk) { points += 2; flags.push('camera was not confirmed'); }
     if (Number(a.fsExits) > 0) { points += Math.min(2, Number(a.fsExits)); flags.push(`left fullscreen ${a.fsExits} time${a.fsExits > 1 ? 's' : ''}`); }
     if (Number(a.copyTries) > 0) { points += Math.min(2, Math.ceil(Number(a.copyTries) / 3)); flags.push(`tried to copy, paste or use the right-click menu ${a.copyTries} time${a.copyTries > 1 ? 's' : ''}`); }
-    const fc = faceBy.get(a.id) || { none: { n: 0, sec: 0 }, multi: { n: 0, sec: 0 }, away: { n: 0, sec: 0 }, weak: false };
+    const fc = faceBy.get(a.id) || { none: { n: 0, sec: 0 }, multi: { n: 0, sec: 0 }, away: { n: 0, sec: 0 }, phone: { n: 0, sec: 0 }, weak: false, weakPhone: false };
     const times = (n) => (n === 1 ? 'once' : `${n} times`);
+    if (fc.phone.n) { points += Math.min(4, fc.phone.n * 2); flags.push(`a phone was in view ${times(fc.phone.n)} (${fc.phone.sec} s in total)`); }
     if (fc.multi.n) { points += Math.min(4, fc.multi.n * 2); flags.push(`a second face was in view ${times(fc.multi.n)} (${fc.multi.sec} s in total)`); }
     if (fc.none.n) { points += Math.min(3, fc.none.n); flags.push(`face out of view ${times(fc.none.n)} (${fc.none.sec} s in total)`); }
     if (fc.away.n) { points += Math.min(2, Math.ceil(fc.away.n / 2)); flags.push(`looked away from the screen ${times(fc.away.n)} (${fc.away.sec} s in total)`); }
     if (fc.weak) flags.push('the face check could not run on this device, so only the basic presence check was used');
+    if (fc.weakPhone) flags.push('the phone check could not run on this device');
     if (Number(a.captures) > 0) { points += Math.min(3, Number(a.captures)); flags.push(`${a.captures} proctoring photo${a.captures > 1 ? 's' : ''} taken`); }
     if (seconds != null && pct >= 75 && total >= 4 && seconds / total < 6) { points += 3; flags.push(`finished in ${Math.max(1, Math.round(seconds / 60))} min with ${pct}% (under 6 s per question)`); }
     if (flagged.has(i)) { points += 3; flags.push(`same wrong answers as ${[...new Set(flagged.get(i))].join(', ')}`); }

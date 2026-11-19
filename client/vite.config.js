@@ -9,6 +9,7 @@ const mpWasm = path.join(path.dirname(createRequire(import.meta.url).resolve('@m
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   resolve: { alias: { '@mp-wasm': mpWasm } },
+  optimizeDeps: { exclude: ['@mediapipe/tasks-vision'] }, // the face model ships its own WebAssembly files; let the browser load them as they are
   // the shipped code carries no console output, debugger statements or comments
   esbuild: mode === 'production' ? { drop: ['console', 'debugger'], legalComments: 'none' } : {},
   server: { port: 5173, proxy: { '/api': { target: process.env.VITE_API_TARGET || 'http://localhost:4000', changeOrigin: true } } },

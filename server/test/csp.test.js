@@ -48,13 +48,13 @@ test('the referrer policy sends the origin to YouTube (it refuses embeds without
 });
 
 test('CSP trusts no public script host (the spreadsheet and PDF libraries ship inside the app) and locks plugins, base URL, forms and framing', () => {
-  const policy = headers.get('content-security-policy') || '';
-  assert.doesNotMatch(policy, /jsdelivr|cdnjs|unpkg/i);
+  assert.doesNotMatch(directive('script-src'), /jsdelivr|cdnjs|unpkg|googleapis/i);
   assert.match(directive('object-src'), /'none'/);
   assert.match(directive('base-uri'), /'self'/);
   assert.match(directive('form-action'), /'self'/);
   assert.match(directive('frame-ancestors'), /'self'/);
-  assert.match(directive('connect-src'), /^connect-src 'self'$/);
+  // the camera checks may FETCH (not run) their pinned, hash-checked runtime and models from these two free hosts; nothing else
+  assert.match(directive('connect-src'), /^connect-src 'self' blob: https:\/\/cdn\.jsdelivr\.net https:\/\/storage\.googleapis\.com$/);
 });
 
 test('the other security headers are on: HSTS for a year, nosniff, no framing, camera only, nothing cached, no server banner', () => {

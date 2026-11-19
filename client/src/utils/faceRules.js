@@ -19,9 +19,10 @@ export function yawDegrees(kps) {
 }
 
 // config: { none: { on, sec }, multi: { on, sec }, away: { on, sec, deg } }   (the admin's Global Parameters)
-export function createTracker(config) {
+// classify: optional; turns a reading into a kind (or null) for a different check, e.g. createTracker({ phone: { on, sec } }, (s) => (s.phone ? 'phone' : null))
+export function createTracker(config, classify) {
   let cur = null; // { kind, since, last, fired, strays }
-  const kindOf = (s) => {
+  const kindOf = classify ? (s) => { const k = classify(s); return k && config[k] && config[k].on ? k : null; } : (s) => {
     if (s.faces === 0) return config.none.on ? 'none' : null;
     if (s.faces >= 2) return config.multi.on ? 'multi' : null;
     if (config.away.on && s.yaw != null && Math.abs(s.yaw) > config.away.deg) return 'away';
@@ -54,6 +55,7 @@ export const WARNING = {
   none: 'We cannot see your face. Move into view so the camera can see you.',
   multi: 'More than one person is in the camera view. Only you should be in view.',
   away: 'Please face the screen. Your face should stay in view during the exam.',
+  phone: 'A phone or another device is in view. Please put it away and keep your hands and desk clear.',
 };
 // the status line in the camera card for a reading right now
 export function statusOf(sample, config) {
@@ -69,4 +71,4 @@ export function planFor(mode, tell) {
   if (mode === 'full') return { warn: !!tell, record: true, photo: true };
   return { warn: false, record: false, photo: false };
 }
-export const PHOTO_REASON = { none: 'No face detected', multi: 'Multiple faces', away: 'Looking away' };
+export const PHOTO_REASON = { none: 'No face detected', multi: 'Multiple faces', away: 'Looking away', phone: 'Phone in view' };

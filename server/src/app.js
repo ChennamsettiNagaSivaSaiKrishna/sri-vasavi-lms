@@ -25,7 +25,10 @@ app.use(helmet({
       'font-src': ["'self'", 'https://fonts.gstatic.com'],
       'img-src': ["'self'", 'data:', 'blob:'],
       'media-src': ["'self'", 'blob:', 'https:'],
-      'connect-src': ["'self'"],
+      // The exam page's camera checks fetch their WebAssembly runtime and models from free public copies first (jsDelivr's npm mirror, Google's MediaPipe model bucket),
+      // each pinned to an exact file and checked against a hash, so Railway does not pay for the download; blob: hands the checked runtime to the loader.
+      // These are data (fetch), never scripts: script-src stays as it is. If they are blocked the page falls back to the app's own copies.
+      'connect-src': ["'self'", 'blob:', 'https://cdn.jsdelivr.net', 'https://storage.googleapis.com'],
       'worker-src': ["'self'", 'blob:'],
       'object-src': ["'none'"], 'base-uri': ["'self'"], 'form-action': ["'self'"], 'frame-ancestors': ["'self'"],
     },

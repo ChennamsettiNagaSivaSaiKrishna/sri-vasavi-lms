@@ -84,3 +84,17 @@ test('status lines, and what each proctoring mode does with an episode', () => {
   assert.deepEqual(planFor('off', true), { warn: false, record: false, photo: false });
   for (const w of Object.values(WARNING)) assert.doesNotMatch(w, /record|saved|photo|report|log/i, 'the wording never claims anything is kept');
 });
+
+test('the phone check: its own tracker, its own seconds, the same forgiving rules, and truthful words', () => {
+  const tr = createTracker({ phone: { on: true, sec: 4 } }, (s) => (s.phone ? 'phone' : null));
+  const seq = [false, true, false, true, true, true, true, true, false, false].map((phone, i) => ({ t: i * 1000, phone }));
+  const ev = seq.flatMap((s, i) => tr.push(s).map((e) => ({ ...e, at: i })));
+  assert.deepEqual(ev.map((e) => [e.type, e.kind, e.at]), [['start', 'phone', 5], ['end', 'phone', 9]], 'a one-reading gap (index 2) is forgiven; it counts after 4 s');
+  assert.equal(ev[1].sec, 6, 'seen from second 1 to second 7');
+  const off = createTracker({ phone: { on: false, sec: 4 } }, (s) => (s.phone ? 'phone' : null));
+  assert.deepEqual(Array.from({ length: 10 }, (_, i) => off.push({ t: i * 1000, phone: true })).flat(), [], 'switched off: never');
+  const faces = createTracker({ none: { on: true, sec: 3 }, multi: { on: true, sec: 3 }, away: { on: true, sec: 3, deg: 40 } });
+  assert.deepEqual(Array.from({ length: 6 }, (_, i) => faces.push({ t: i * 1000, faces: 1, yaw: 0, phone: true })).flat(), [], 'the face tracker ignores phones');
+  assert.doesNotMatch(WARNING.phone, /record|saved|photo|report|log/i);
+  assert.deepEqual(planFor('warn', false), { warn: true, record: false, photo: false });
+});

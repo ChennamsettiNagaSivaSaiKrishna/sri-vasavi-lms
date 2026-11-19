@@ -7,7 +7,7 @@ import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
 import ReportDownload from '../components/ReportDownload.jsx';
 import { createTracker, statusOf as faceStatus, planFor, PHOTO_REASON, WARNING } from '../utils/faceRules.js';
-import { loadFaceDetector, loadFaceDetectorWithin, readFaces } from '../utils/faceEngine.js';
+import { loadFaceDetector, loadFaceDetectorWithin, loadPhoneDetector, loadPhoneDetectorWithin, readFaces, readPhone } from '../utils/faceEngine.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const statusOf = (s) => (s.flag ? 'flagged' : s.ans != null ? 'answered' : s.seen ? 'visited' : 'unvisited');
@@ -41,7 +41,12 @@ function Preflight({ test, questionCount, onBegin }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { document.body.classList.add('exam-mode'); if (px.on) start(vid.current).then(setCamOk); }, [start, px.on]);
-  useEffect(() => { if (faceChecksOn(px)) loadFaceDetector().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- download the small face model now, while the rules are being read
+  useEffect(() => { // download the models now, while the rules are being read
+    if (!faceChecksOn(px)) return;
+    const f = px.face;
+    if (f.none?.on || f.multi?.on || f.away?.on) loadFaceDetector().catch(() => {});
+    if (f.phone?.on) loadPhoneDetector(f.phone.conf / 100).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const begin = async () => {
     setBusy(true);
@@ -61,7 +66,7 @@ function Preflight({ test, questionCount, onBegin }) {
           <p className="muted">{test.course} · {questionCount} questions · {fmt(test.durationSec)} · {test.marks} marks</p>
           <ul className="rules">
             {px.on && px.fullscreen > 0 && <li><Icon name="lock" /> The exam opens in fullscreen. {px.fullscreen === 2 ? 'Leaving fullscreen counts as a violation.' : 'Leaving fullscreen is recorded.'}{px.blockCopy ? ` Copy, paste and the right-click menu are turned off${px.blockCopy === 2 ? ' and tries are recorded' : ''}.` : ''}</li>}
-            {px.on ? <li><Icon name="shield" /> Your webcam stays on. {faceChecksOn(px) ? 'Keep your face in view and stay alone in front of the camera. If you turn away or leave the view, you will be told.' : 'A presence check runs every few seconds.'}{px.cameraRequired ? ' The camera is required to begin.' : ''}</li> : <li><Icon name="shield" /> This quiz does not use your camera.</li>}
+            {px.on ? <li><Icon name="shield" /> Your webcam stays on. {faceChecksOn(px) ? `Keep your face in view and stay alone in front of the camera.${px.face.phone?.on ? ' Keep phones and other devices out of view.' : ''} If something is not right, you will be told on screen.` : 'A presence check runs every few seconds.'}{px.cameraRequired ? ' The camera is required to begin.' : ''}</li> : <li><Icon name="shield" /> This quiz does not use your camera.</li>}
             <li><Icon name="alert" /> Leaving this tab or window is a violation, and so is closing the exam and coming back later. <b>3 violations auto-submit</b> the exam, and the timer keeps running while you are away.</li>
             <li><Icon name="lock" /> Submit stays locked for the first <b>{fmt(test.minSubmitSec)}</b> (faculty threshold).</li>
             <li><Icon name="sparkles" /> Questions and options are shuffled for you. Answers auto-save as you go.</li>
@@ -103,18 +108,19 @@ function Run({ attempt, test, onFinished }) {
   const hudVid = useRef(null);
   const qcur = useRef(null);
   const lastViol = useRef(0);
-  const snaps = useRef({ n: 0, at: 0 });
+  const snaps = useRef({ n: 0, at: {} }); // photos taken so far, and when the last one was taken for each reason
 
-  // Proctoring photo: on an anomaly, send a small JPEG of the camera to the server (max 3 per attempt, at least 8 s apart).
+  // Proctoring photo: on an anomaly, send a small JPEG of the camera to the server (the admin's limit per attempt; the same reason at most every 8 s, so a different
+  // problem a moment later still gets its own photo).
   const snap = useCallback((reason) => {
     const v = hudVid.current, s = snaps.current;
-    if (!v || !v.videoWidth || s.n >= (px.maxCaptures ?? 3) || Date.now() - s.at < 8000 || finishing.current) return;
-    s.at = Date.now();
+    if (!v || !v.videoWidth || s.n >= (px.maxCaptures ?? 3) || Date.now() - (s.at[reason] || 0) < 8000 || finishing.current) return;
+    s.at[reason] = Date.now();
     const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
     cv.getContext('2d').drawImage(v, 0, 0, 320, 240);
     cv.toBlob((blob) => {
       if (!blob) return;
-      uploadRaw('POST', `/attempts/${attempt.id}/captures`, blob, 'image/jpeg', { 'X-Reason': reason }).then((r) => { if (r.stored) s.n = r.n; else s.n = 999; }).catch(() => { s.at = 0; });
+      uploadRaw('POST', `/attempts/${attempt.id}/captures`, blob, 'image/jpeg', { 'X-Reason': reason }).then((r) => { if (r.stored) s.n = r.n; else s.n = 999; }).catch(() => { s.at[reason] = 0; });
     }, 'image/jpeg', 0.6);
   }, [attempt.id, px.maxCaptures]);
 
@@ -244,48 +250,67 @@ function Run({ attempt, test, onFinished }) {
     });
   }, [attempt.away, attempt.violations, maxViolations, modal]);
 
-  // ---- proctoring HUD: camera + face checks ----
-  // With the face model: one look a second. How many faces and how far the head is turned feed a tracker that turns them into episodes (no face, a second face, looking away)
-  // once they last as long as the admin set. Warnings only: the student is warned and nothing is kept. Full: the episode is recorded with its length and a photo is taken.
-  // Without the model (an old phone, a slow connection) the simple presence check below runs as before, and a fully proctored quiz notes that the face check was weaker.
+  // ---- proctoring HUD: camera + camera checks ----
+  // Face checks (no face, a second face, looking away): one look a second. Phone check: one look every 2 s (4 or 6 s on a slow device). Each feeds its own tracker,
+  // which turns readings into episodes once they last as long as the admin set. Warnings only: the student is warned and nothing is kept. Full: the episode is recorded
+  // with its length and a photo is taken. A check whose model cannot load is skipped (a fully proctored quiz notes it); without the face model the simple presence check runs.
   useEffect(() => {
     if (!px.on) return undefined; // a quiz with no proctoring: no camera, no presence check
-    let fi = 0, t0 = 0, alive = true, tracker = null, detector = null;
-    const cfg = px.face;
+    let alive = true, lastFace = null, legacy = null, phoneSeen = false;
+    const timers = [], trackers = {};
+    const cfg = px.face || {};
+    const faceOn = !!(cfg.none?.on || cfg.multi?.on || cfg.away?.on), phoneOn = !!cfg.phone?.on;
     const sendFace = (kind, sec) => api.post(`/attempts/${attempt.id}/events`, { kind: `face_${kind}`, detail: `${sec}s` }).catch(() => {});
+    const weak = (which) => { if (px.save) api.post(`/attempts/${attempt.id}/events`, { kind: 'face_weak', detail: which }).catch(() => {}); };
+    const status = () => setFace(phoneSeen ? { kind: 'bad', text: 'Phone in view' } : lastFace ? faceStatus(lastFace, cfg) : legacy || { kind: '', text: 'starting…' });
     const apply = (events) => {
       for (const e of events) {
         const plan = planFor(mode, cfg[e.kind].tell);
         if (e.type === 'start' && plan.photo) snap(PHOTO_REASON[e.kind]);
         if (e.type === 'end' && plan.record) sendFace(e.kind, e.sec);
       }
-      const act = tracker.active();
-      setBanner(act && planFor(mode, cfg[act].tell).warn ? act : null);
+      const act = [trackers.phone, trackers.face].map((t) => t && t.active()).find((k) => k && planFor(mode, cfg[k].tell).warn); // a phone is said first
+      setBanner(act || null);
     };
+    const video = () => { const v = hudVid.current; return v && v.videoWidth && !document.hidden && !finishing.current ? v : null; }; // not while the page is hidden: that is a tab switch
     startCam(hudVid.current).then(async (ok) => {
       if (!alive) return;
       setCamOff(!ok);
       if (!ok) { setFace({ kind: 'bad', text: 'Camera blocked' }); return; }
-      if (faceChecksOn(px)) {
-        try { detector = await loadFaceDetectorWithin(); } catch { detector = null; if (px.save) api.post(`/attempts/${attempt.id}/events`, { kind: 'face_weak', detail: '' }).catch(() => {}); }
-        if (!alive) return;
-      }
-      if (detector) {
-        tracker = createTracker(cfg);
-        faceFlush.current = async () => { if (tracker) await Promise.all(tracker.flush().filter((e) => planFor(mode, cfg[e.kind].tell).record).map((e) => sendFace(e.kind, e.sec))); };
+      const [fd, pd] = await Promise.all([
+        faceOn ? loadFaceDetectorWithin().catch(() => { weak('face'); return null; }) : null,
+        phoneOn ? loadPhoneDetectorWithin(cfg.phone.conf / 100).catch(() => { weak('phone'); return null; }) : null,
+      ]);
+      if (!alive) return;
+      faceFlush.current = async () => { await Promise.all(Object.values(trackers).flatMap((t) => t.flush()).filter((e) => planFor(mode, cfg[e.kind].tell).record).map((e) => sendFace(e.kind, e.sec))); };
+      if (fd) {
+        trackers.face = createTracker(cfg);
         const look = () => {
-          const v = hudVid.current;
-          if (!v || !v.videoWidth || document.hidden || finishing.current) return; // not while the page is hidden: the student is away, and that is counted as a tab switch
-          let r; try { r = readFaces(detector, v); } catch { return; }
-          setFace(faceStatus(r, cfg));
-          apply(tracker.push({ t: Date.now(), faces: r.faces, yaw: r.yaw }));
+          const v = video(); if (!v) return;
+          let r; try { r = readFaces(fd, v); } catch { return; }
+          lastFace = r; status();
+          apply(trackers.face.push({ t: Date.now(), faces: r.faces, yaw: r.yaw }));
         };
-        fi = setInterval(look, 1000); t0 = setTimeout(look, 600);
-        return;
+        timers.push(setInterval(look, 1000), setTimeout(look, 600));
       }
+      if (pd) {
+        trackers.phone = createTracker({ phone: cfg.phone }, (s) => (s.phone ? 'phone' : null));
+        let next = 0;
+        const lookPhone = () => {
+          if (Date.now() < next) return;
+          const v = video(); if (!v) return;
+          let r; try { r = readPhone(pd, v); } catch { return; }
+          next = Date.now() + (r.ms > 900 ? 6000 : r.ms > 400 ? 4000 : 2000) - 150; // a slow device looks less often, so the exam stays smooth
+          phoneSeen = r.phone; status();
+          apply(trackers.phone.push({ t: Date.now(), phone: r.phone }));
+        };
+        timers.push(setInterval(lookPhone, 1000), setTimeout(lookPhone, 1500));
+      }
+      if (fd) return;
+      // no face model (switched off, or it could not load): the simple presence check, as before
       const native = 'FaceDetector' in window ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }) : null;
       const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const cx = cv.getContext('2d', { willReadFrequently: true });
-      const verdict = (kind, text) => { setFace({ kind, text }); if (kind === 'bad' && px.save) snap(text); };
+      const verdict = (kind, text) => { legacy = { kind, text }; status(); if (kind === 'bad' && px.save) snap(text); };
       const check = async () => {
         const v = hudVid.current;
         if (!v || !v.videoWidth) return;
@@ -303,9 +328,9 @@ function Run({ attempt, test, onFinished }) {
         const mean = sum / n, sd = Math.sqrt(sq / n - mean * mean);
         if (mean < 28 || sd < 9) verdict('bad', 'Camera obstructed'); else verdict('ok', 'Presence verified');
       };
-      fi = setInterval(check, 2000); t0 = setTimeout(check, 800);
+      timers.push(setInterval(check, 2000), setTimeout(check, 800));
     });
-    return () => { alive = false; clearInterval(fi); clearTimeout(t0); faceFlush.current = null; stopCam(); };
+    return () => { alive = false; timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); faceFlush.current = null; stopCam(); };
   }, [startCam, stopCam, px.on]); // eslint-disable-line react-hooks/exhaustive-deps -- the rules of a quiz do not change during an exam
 
   // ---- navigation ----
