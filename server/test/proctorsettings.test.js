@@ -20,7 +20,7 @@ test('proctoring settings: the admin sets them, limits are enforced, faculty see
   const before = (await call('GET', '/admin/settings', null, adm.token)).body.settings;
   for (const k of ['examPingSeconds', 'proctorCaptures', 'proctorPhotoDays', 'proctorCameraRequired', 'proctorAllowOff', 'proctorAllowWarn', 'proctorAllowFull', 'proctorDefaultMode',
     'proctorFaceNone', 'proctorFaceNoneSec', 'proctorFaceNoneTell', 'proctorFaceMulti', 'proctorFaceMultiSec', 'proctorFaceMultiTell', 'proctorFaceAway', 'proctorFaceAwayDeg', 'proctorFaceAwaySec', 'proctorFaceAwayTell', 'proctorFacePhone', 'proctorFacePhoneConf', 'proctorFacePhoneSec', 'proctorFacePhoneTell']) assert.notEqual(before[k], undefined, k);
-  assert.deepEqual([before.proctorFacePhone, before.proctorFacePhoneConf, before.proctorFacePhoneSec, before.proctorFacePhoneTell], [true, 45, 4, true]);
+  assert.deepEqual([before.proctorFacePhone, before.proctorFacePhoneConf, before.proctorFacePhoneSec, before.proctorFacePhoneTell], [true, 45, 2, true]);
   assert.equal(before.proctorCaptures, 3); assert.equal(before.proctorCameraRequired, false);
   assert.deepEqual([before.proctorAllowOff, before.proctorAllowWarn, before.proctorAllowFull, before.proctorDefaultMode], [true, true, true, 'full']);
   assert.deepEqual([before.proctorFaceNoneSec, before.proctorFaceMultiSec, before.proctorFaceAwayDeg, before.proctorFaceAwaySec, before.proctorFaceAwayTell], [6, 3, 40, 6, false]);
@@ -28,7 +28,7 @@ test('proctoring settings: the admin sets them, limits are enforced, faculty see
   assert.equal((await call('PUT', '/admin/settings', { ...before, examPingSeconds: 2 }, adm.token)).status, 400, 'check-in no faster than 5 s');
   assert.equal((await call('PUT', '/admin/settings', { ...before, proctorPhotoDays: 400 }, adm.token)).status, 400);
   // the face checks keep to their limits
-  for (const bad of [{ proctorFaceNoneSec: 2 }, { proctorFaceNoneSec: 31 }, { proctorFaceMultiSec: 1 }, { proctorFaceAwayDeg: 19 }, { proctorFaceAwayDeg: 71 }, { proctorFaceAwaySec: 2 }, { proctorFaceNoneSec: 6.5 }, { proctorFacePhoneConf: 24 }, { proctorFacePhoneConf: 81 }, { proctorFacePhoneSec: 2 }]) {
+  for (const bad of [{ proctorFaceNoneSec: 2 }, { proctorFaceNoneSec: 31 }, { proctorFaceMultiSec: 1 }, { proctorFaceAwayDeg: 19 }, { proctorFaceAwayDeg: 71 }, { proctorFaceAwaySec: 2 }, { proctorFaceNoneSec: 6.5 }, { proctorFacePhoneConf: 24 }, { proctorFacePhoneConf: 81 }, { proctorFacePhoneSec: 0 }]) {
     assert.equal((await call('PUT', '/admin/settings', { ...before, ...bad }, adm.token)).status, 400, JSON.stringify(bad));
   }
   // at least one choice stays on, and the default must be one of the choices that are on
@@ -68,7 +68,7 @@ test('proctoring modes per quiz: the admin decides which choices faculty get; a 
     assert.deepEqual([(await info(full)).proctor.mode, (await info(warn)).proctor.mode, (await info(off)).proctor.mode], ['full', 'warn', 'off']);
     assert.deepEqual([(await info(full)).proctor.on, (await info(warn)).proctor.on, (await info(off)).proctor.on], [true, true, false]);
     assert.deepEqual([(await info(full)).proctor.save, (await info(warn)).proctor.save, (await info(off)).proctor.save], [true, false, false], 'only full proctoring saves anything');
-    assert.deepEqual((await info(warn)).proctor.face, { none: { on: true, sec: 6, tell: true }, multi: { on: true, sec: 3, tell: true }, away: { on: true, deg: 40, sec: 6, tell: false }, phone: { on: true, conf: 45, sec: 4, tell: true } });
+    assert.deepEqual((await info(warn)).proctor.face, { none: { on: true, sec: 6, tell: true }, multi: { on: true, sec: 3, tell: true }, away: { on: true, deg: 40, sec: 6, tell: false }, phone: { on: true, conf: 45, sec: 2, tell: true } });
     assert.equal((await call('POST', '/author/tests', { courseId: course.id, title: `Proctor ${stamp} bad`, durationSec: 600, proctorMode: 'sometimes' }, fac.token)).status, 400, 'an unknown choice');
     assert.equal((await call('PUT', `/author/tests/${off}`, { title: `Proctor ${stamp} off`, durationSec: 600, proctorMode: 'full' }, fac.token)).status, 200);
     assert.equal((await listed(off)).proctorMode, 'full', 'faculty can change it');

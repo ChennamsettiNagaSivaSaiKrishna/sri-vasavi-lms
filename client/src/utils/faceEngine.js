@@ -46,17 +46,23 @@ function fileset() { // the runtime is shared by both detectors and fetched once
   return filesetP;
 }
 
+const makeFace = async (delegate) => {
+  const [{ FaceDetector }, files, model] = await Promise.all([import('@mediapipe/tasks-vision'), fileset(), bytes('face')]);
+  return FaceDetector.createFromOptions(files, { baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', minDetectionConfidence: 0.5, minSuppressionThreshold: 0.3 });
+};
 let faceP = null;
 export function loadFaceDetector() {
   if (!faceP) {
-    faceP = (async () => {
-      const [{ FaceDetector }, files, model] = await Promise.all([import('@mediapipe/tasks-vision'), fileset(), bytes('face')]);
-      const make = (delegate) => FaceDetector.createFromOptions(files, { baseOptions: { modelAssetBuffer: model, delegate }, runningMode: 'VIDEO', minDetectionConfidence: 0.5, minSuppressionThreshold: 0.3 });
-      try { return await make('GPU'); } catch { return make('CPU'); } // the graphics chip when the device allows it, otherwise the processor
-    })();
+    faceP = (async () => { try { return await makeFace('GPU'); } catch { return makeFace('CPU'); } })(); // the graphics chip when the device allows it, otherwise the processor
     faceP.catch(() => { faceP = null; }); // a failed load can be tried again
   }
   return faceP;
+}
+// the same detector on the processor only: for a device whose graphics chip loads the detector but then fails on every picture
+let faceCpuP = null;
+export function loadFaceDetectorCpu() {
+  if (!faceCpuP) { faceCpuP = makeFace('CPU'); faceCpuP.catch(() => { faceCpuP = null; }); }
+  return faceCpuP;
 }
 
 // The phone detector. The int8 model is small and fast on the processor (on the graphics chip it finds nothing), so it always runs there.
@@ -90,9 +96,11 @@ export function readFaces(detector, video, t = performance.now()) {
     box: bb ? { x: bb.originX / w, y: bb.originY / h, w: bb.width / w, h: bb.height / h } : null,
   };
 }
-// One look for a phone: is one in view (above the sureness the detector was made with), and how long the look took (to slow down on a slow device)
+// One look for a phone: is one in view (above the sureness the detector was made with), how sure the detector is (0..1, for an immediate warning when
+// it is very sure), and how long the look took (to slow down on a slow device)
 export function readPhone(detector, video, t = performance.now()) {
   const t0 = performance.now();
-  const r = detector.detectForVideo(video, t);
-  return { phone: !!(r && r.detections && r.detections.length), ms: performance.now() - t0 };
+  const r = detector.detectForVideo(video, t), list = (r && r.detections) || [];
+  const score = list.reduce((m, d) => Math.max(m, ...((d.categories || []).map((c) => c.score || 0)), 0), 0);
+  return { phone: list.length > 0, score, ms: performance.now() - t0 };
 }

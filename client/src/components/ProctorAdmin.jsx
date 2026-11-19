@@ -39,7 +39,7 @@ const CHECKS = [
   { key: 'None', ico: '🙈', name: 'No face in view', short: 'Leaving the seat or moving out of the picture', lasts: 'A short look down or a blink is ignored: it counts only if it lasts this long.', secs: [3, 30] },
   { key: 'Multi', ico: '👥', name: 'More than one face', short: 'Someone else in the picture', lasts: 'Someone walking past is ignored: it counts only if they stay in view this long.', secs: [2, 30] },
   { key: 'Away', ico: '↪', name: 'Looking away from the screen', short: 'Head turned away (reading elsewhere, talking to someone)', lasts: 'How long the head must stay turned before it counts.', secs: [3, 30], deg: [20, 70] },
-  { key: 'Phone', ico: '📱', name: 'Phone in view', short: 'A phone held up or in a hand. Adds a one-time 4.6 MB download per device (from a free public copy, not your server)', lasts: 'It counts only if the phone stays in view this long. A phone under the desk cannot be seen.', secs: [3, 30], conf: [25, 80] },
+  { key: 'Phone', ico: '📱', name: 'Phone in view', short: 'A phone held up or in a hand. Adds a one-time 4.6 MB download per device (from a free public copy, not your server)', lasts: 'It counts only if the phone stays in view this long. A phone under the desk cannot be seen.', secs: [1, 30], conf: [25, 80] },
 ];
 
 // part 4: the on-device camera checks, each opened to tune it

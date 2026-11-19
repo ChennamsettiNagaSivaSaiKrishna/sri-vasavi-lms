@@ -1,8 +1,8 @@
 // The rules behind the on-device face checks, kept free of the camera and of React so they can be tested on their own.
 //   yawDegrees()      how far the head is turned, from the six key points the face detector returns
-//   createTracker()   turns one reading a second (how many faces, how far turned) into episodes: "no face", "more than one face", "looking away".
-//                     An episode counts only once it has lasted the admin's number of seconds; it is then announced once ("start") and, when it is over, reported
-//                     once with how long it lasted ("end"). A single stray reading (a blink, one blurry frame) does not break an episode.
+//   createTracker()   turns readings (how many faces, how far turned; or a phone) into episodes: "no face", "more than one face", "looking away", "phone".
+//                     The student is warned within a second or two; an episode counts only once it has lasted the admin's number of seconds, and is then
+//                     reported once with how long it lasted. A single stray reading (a blink, one blurry frame) does not break an episode.
 
 // BlazeFace key points, in this order: right eye, left eye, nose tip, mouth, right ear, left ear (x and y between 0 and 1)
 // The nose sticks out of the face by about half the distance between the eyes, so a nose offset of `r` eye-distances from the middle of the eyes means a turn of atan(r / 0.55).
@@ -20,8 +20,14 @@ export function yawDegrees(kps) {
 
 // config: { none: { on, sec }, multi: { on, sec }, away: { on, sec, deg } }   (the admin's Global Parameters)
 // classify: optional; turns a reading into a kind (or null) for a different check, e.g. createTracker({ phone: { on, sec } }, (s) => (s.phone ? 'phone' : null))
-export function createTracker(config, classify) {
-  let cur = null; // { kind, since, last, fired, strays }
+// opts: { warnSec, instant }  the student is WARNED quickly, after warnSec seconds of the same problem (or at once when instant(reading) says the reading is
+//   certain), so they can fix it straight away; the episode only COUNTS (is recorded, photographed) once it has lasted the admin's seconds.
+// Events: 'warn' (tell the student now), 'start' (it counts), 'end' (it counted and is over: report it with its length), 'clear' (it was warned about but ended
+// before it counted: nothing to report). Only a reading that shows the problem can warn or count: a forgiven stray reading never does, so nothing fires late,
+// after the problem has already gone.
+export function createTracker(config, classify, opts = {}) {
+  const warnSec = opts.warnSec ?? 1.5, instant = opts.instant || (() => false);
+  let cur = null; // { kind, since, last, warned, fired, strays }
   const kindOf = classify ? (s) => { const k = classify(s); return k && config[k] && config[k].on ? k : null; } : (s) => {
     if (s.faces === 0) return config.none.on ? 'none' : null;
     if (s.faces >= 2) return config.multi.on ? 'multi' : null;
@@ -29,21 +35,31 @@ export function createTracker(config, classify) {
     return null;
   };
   const secs = (k) => config[k].sec;
-  const end = (out) => { if (cur && cur.fired) out.push({ type: 'end', kind: cur.kind, sec: Math.max(secs(cur.kind), Math.round((cur.last - cur.since) / 1000)) }); cur = null; };
+  const end = (out) => {
+    if (cur && cur.fired) out.push({ type: 'end', kind: cur.kind, sec: Math.max(secs(cur.kind), Math.round((cur.last - cur.since) / 1000)) });
+    else if (cur && cur.warned) out.push({ type: 'clear', kind: cur.kind });
+    cur = null;
+  };
 
   return {
-    // one reading: { t (ms), faces (how many), yaw (degrees or null) }; returns what just happened
+    // one reading: { t (ms), faces (how many), yaw (degrees or null) } or what classify reads; returns what just happened
     push(s) {
       const out = [], k = kindOf(s);
       if (cur && k === cur.kind) { cur.last = s.t; cur.strays = 0; }
-      else if (cur && k === null && cur.strays < 1) cur.strays++;   // one odd reading in a row is ignored
+      else if (cur && k === null && cur.strays < 1) cur.strays++;   // one odd reading in a row is forgiven (a blink), but it fires nothing
       else end(out);
-      if (!cur && k) cur = { kind: k, since: s.t, last: s.t, fired: false, strays: 0 };
-      if (cur && !cur.fired && (s.t - cur.since) / 1000 >= secs(cur.kind)) { cur.fired = true; out.push({ type: 'start', kind: cur.kind }); }
+      if (!cur && k) cur = { kind: k, since: s.t, last: s.t, warned: false, fired: false, strays: 0 };
+      if (cur && k === cur.kind) {
+        const lasted = (s.t - cur.since) / 1000;
+        if (!cur.warned && (lasted >= Math.min(warnSec, secs(k)) || instant(s))) { cur.warned = true; out.push({ type: 'warn', kind: k }); }
+        if (!cur.fired && lasted >= secs(k)) { cur.fired = true; out.push({ type: 'start', kind: k }); }
+      }
       return out;
     },
-    // which episode is going on right now and has already counted (what the warning banner shows), or null
-    active: () => (cur && cur.fired ? cur.kind : null),
+    // the problem the student is being warned about right now (it is showing in this reading), or null
+    active: () => (cur && cur.warned && cur.strays === 0 ? cur.kind : null),
+    // the episode going on has lasted long enough to count
+    counted: () => !!(cur && cur.fired),
     // the exam is ending: close an episode that is still open
     flush() { const out = []; end(out); return out; },
     reset() { cur = null; },

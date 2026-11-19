@@ -7,7 +7,7 @@ import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
 import ReportDownload from '../components/ReportDownload.jsx';
 import { createTracker, statusOf as faceStatus, planFor, PHOTO_REASON, WARNING } from '../utils/faceRules.js';
-import { loadFaceDetector, loadFaceDetectorWithin, loadPhoneDetector, loadPhoneDetectorWithin, readFaces, readPhone } from '../utils/faceEngine.js';
+import { loadFaceDetector, loadFaceDetectorWithin, loadFaceDetectorCpu, loadPhoneDetector, loadPhoneDetectorWithin, readFaces, readPhone } from '../utils/faceEngine.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const statusOf = (s) => (s.flag ? 'flagged' : s.ans != null ? 'answered' : s.seen ? 'visited' : 'unvisited');
@@ -251,84 +251,136 @@ function Run({ attempt, test, onFinished }) {
   }, [attempt.away, attempt.violations, maxViolations, modal]);
 
   // ---- proctoring HUD: camera + camera checks ----
-  // Face checks (no face, a second face, looking away): one look a second. Phone check: one look every 2 s (4 or 6 s on a slow device). Each feeds its own tracker,
-  // which turns readings into episodes once they last as long as the admin set. Warnings only: the student is warned and nothing is kept. Full: the episode is recorded
-  // with its length and a photo is taken. A check whose model cannot load is skipped (a fully proctored quiz notes it); without the face model the simple presence check runs.
+  // Face checks (no face, a second face, looking away): two looks a second. Phone check: one look a second (every 2 or 3 s on a slow device). Each feeds its own
+  // tracker: the student is warned within about 1.5 s (a phone the detector is very sure of: at once), and the episode counts once it lasts as long as the admin set.
+  // Warnings only: the student is warned and nothing is kept. Full: the episode is recorded with its length and a photo is taken (a phone: at the first warning, so a
+  // quick photo of the screen is still caught). Each check starts as soon as its own model is ready; until the face model is ready (or if it cannot load or run on
+  // this device), the simple presence check runs and warns too. A camera picture that freezes is restarted.
   useEffect(() => {
     if (!px.on) return undefined; // a quiz with no proctoring: no camera, no presence check
-    let alive = true, lastFace = null, legacy = null, phoneSeen = false;
+    let alive = true, lastFace = null, legacy = null, phoneSeen = false, camNote = null, legacyTimer = null;
     const timers = [], trackers = {};
+    const every = (fn, ms) => { const t = setInterval(fn, ms); timers.push(t); return t; };
+    const once = (fn, ms) => { timers.push(setTimeout(fn, ms)); };
     const cfg = px.face || {};
     const faceOn = !!(cfg.none?.on || cfg.multi?.on || cfg.away?.on), phoneOn = !!cfg.phone?.on;
+    const FACE_MS = 500, QUICK = { warnSec: 1.5 };
     const sendFace = (kind, sec) => api.post(`/attempts/${attempt.id}/events`, { kind: `face_${kind}`, detail: `${sec}s` }).catch(() => {});
     const weak = (which) => { if (px.save) api.post(`/attempts/${attempt.id}/events`, { kind: 'face_weak', detail: which }).catch(() => {}); };
-    const status = () => setFace(phoneSeen ? { kind: 'bad', text: 'Phone in view' } : lastFace ? faceStatus(lastFace, cfg) : legacy || { kind: '', text: 'starting…' });
+    const status = () => setFace(camNote || (phoneSeen ? { kind: 'bad', text: 'Phone in view' } : lastFace ? faceStatus(lastFace, cfg) : legacy || { kind: '', text: 'starting…' }));
     const apply = (events) => {
       for (const e of events) {
         const plan = planFor(mode, cfg[e.kind].tell);
-        if (e.type === 'start' && plan.photo) snap(PHOTO_REASON[e.kind]);
+        if (plan.photo && (e.kind === 'phone' ? e.type === 'warn' : e.type === 'start')) snap(PHOTO_REASON[e.kind]);
         if (e.type === 'end' && plan.record) sendFace(e.kind, e.sec);
       }
-      const act = [trackers.phone, trackers.face].map((t) => t && t.active()).find((k) => k && planFor(mode, cfg[k].tell).warn); // a phone is said first
+      const act = [trackers.phone, trackers.face, trackers.legacy].map((t) => t && t.active()).find((k) => k && planFor(mode, cfg[k].tell).warn); // a phone is said first
       setBanner(act || null);
     };
     const video = () => { const v = hudVid.current; return v && v.videoWidth && !document.hidden && !finishing.current ? v : null; }; // not while the page is hidden: that is a tab switch
-    startCam(hudVid.current).then(async (ok) => {
+
+    // a paused or frozen camera picture would hide a missing face or a phone (some phones pause a video that is scrolled off the screen): restart it
+    let lastTime = -1, still = 0;
+    const keepAlive = () => {
+      const v = hudVid.current;
+      if (!v || !v.srcObject || document.hidden || finishing.current) return;
+      if (v.paused) v.play().catch(() => {});
+      still = v.currentTime === lastTime ? still + 1 : 0; lastTime = v.currentTime;
+      const note = still >= 3 ? { kind: 'bad', text: 'Camera picture frozen' } : null;
+      if (note && still % 3 === 0) v.play().catch(() => {});
+      if (!!note !== !!camNote) { camNote = note; status(); }
+    };
+
+    // the simple presence check: the browser's own face detector where there is one, otherwise a covered or dark lens
+    const native = 'FaceDetector' in window ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }) : null;
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const cx = cv.getContext('2d', { willReadFrequently: true });
+    const verdict = (kind, text, faces) => {
+      legacy = { kind, text }; status();
+      if (trackers.legacy) apply(trackers.legacy.push({ t: Date.now(), faces, yaw: null }));
+      else if (kind === 'bad' && px.save) snap(text);
+    };
+    const check = async () => {
+      const v = video();
+      if (!v || !legacyTimer) return;
+      try {
+        if (native) {
+          const faces = await native.detect(v);
+          if (faces.length === 1) verdict('ok', 'Face verified', 1); else if (faces.length > 1) verdict('bad', 'Multiple faces', faces.length); else verdict('bad', 'No face detected', 0);
+          return;
+        }
+      } catch { /* fall through to the heuristic */ }
+      cx.drawImage(v, 0, 0, 64, 48);
+      const d = cx.getImageData(0, 0, 64, 48).data; let sum = 0, sq = 0; const n = d.length / 4;
+      for (let k = 0; k < d.length; k += 4) { const l = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]; sum += l; sq += l * l; }
+      const mean = sum / n, sd = Math.sqrt(sq / n - mean * mean);
+      if (mean < 28 || sd < 9) verdict('bad', 'Camera obstructed', 0); else verdict('ok', 'Presence verified', 1);
+    };
+    const startLegacy = () => {
+      if (legacyTimer) return;
+      if (faceOn) trackers.legacy = createTracker(cfg, null, QUICK);
+      legacyTimer = every(check, 1000); once(check, 300);
+    };
+    const stopLegacy = () => {
+      if (!legacyTimer) return;
+      clearInterval(legacyTimer); legacyTimer = null; legacy = null;
+      if (trackers.legacy) { const ev = trackers.legacy.flush(); delete trackers.legacy; apply(ev); }
+    };
+
+    const startFace = async () => {
+      let fd = await loadFaceDetectorWithin().catch(() => null);
+      if (!alive) return;
+      if (!fd) { weak('face'); return; } // the simple presence check keeps running
+      stopLegacy();
+      trackers.face = createTracker(cfg, null, QUICK);
+      let fails = 0, cpu = false, faceTimer = null;
+      const giveUp = () => { const ev = trackers.face.flush(); delete trackers.face; lastFace = null; apply(ev); weak('face'); startLegacy(); };
+      const look = async () => {
+        const v = video(); if (!v || !trackers.face) return;
+        let r;
+        try { r = readFaces(fd, v); fails = 0; } catch {
+          if (++fails < 3) return;
+          // the graphics chip cannot run it on this device: try the processor once, then the simple presence check
+          fails = 0; clearInterval(faceTimer);
+          if (!cpu) { cpu = true; const c = await loadFaceDetectorCpu().catch(() => null); if (!alive) return; if (c) { fd = c; faceTimer = every(look, FACE_MS); return; } }
+          giveUp(); return;
+        }
+        lastFace = r; status();
+        apply(trackers.face.push({ t: Date.now(), faces: r.faces, yaw: r.yaw }));
+      };
+      faceTimer = every(look, FACE_MS); once(look, 200);
+    };
+
+    const startPhone = async () => {
+      const pd = await loadPhoneDetectorWithin(cfg.phone.conf / 100).catch(() => null);
+      if (!alive) return;
+      if (!pd) { weak('phone'); return; }
+      const sure = Math.max(0.6, cfg.phone.conf / 100 + 0.15); // this sure: warn at once
+      trackers.phone = createTracker({ phone: cfg.phone }, (s) => (s.phone ? 'phone' : null), { warnSec: 1, instant: (s) => s.score >= sure });
+      let next = 0, fails = 0, phoneTimer = null;
+      const lookPhone = () => {
+        if (Date.now() < next) return;
+        const v = video(); if (!v || !trackers.phone) return;
+        let r;
+        try { r = readPhone(pd, v); fails = 0; } catch {
+          if (++fails >= 5) { clearInterval(phoneTimer); const ev = trackers.phone.flush(); delete trackers.phone; phoneSeen = false; apply(ev); status(); weak('phone'); }
+          return;
+        }
+        next = Date.now() + (r.ms > 900 ? 3000 : r.ms > 400 ? 2000 : 1000) - 100; // a slow device looks less often, so the exam stays smooth
+        phoneSeen = r.phone; status();
+        apply(trackers.phone.push({ t: Date.now(), phone: r.phone, score: r.score }));
+      };
+      phoneTimer = every(lookPhone, 250); once(lookPhone, 600);
+    };
+
+    startCam(hudVid.current).then((ok) => {
       if (!alive) return;
       setCamOff(!ok);
       if (!ok) { setFace({ kind: 'bad', text: 'Camera blocked' }); return; }
-      const [fd, pd] = await Promise.all([
-        faceOn ? loadFaceDetectorWithin().catch(() => { weak('face'); return null; }) : null,
-        phoneOn ? loadPhoneDetectorWithin(cfg.phone.conf / 100).catch(() => { weak('phone'); return null; }) : null,
-      ]);
-      if (!alive) return;
-      faceFlush.current = async () => { await Promise.all(Object.values(trackers).flatMap((t) => t.flush()).filter((e) => planFor(mode, cfg[e.kind].tell).record).map((e) => sendFace(e.kind, e.sec))); };
-      if (fd) {
-        trackers.face = createTracker(cfg);
-        const look = () => {
-          const v = video(); if (!v) return;
-          let r; try { r = readFaces(fd, v); } catch { return; }
-          lastFace = r; status();
-          apply(trackers.face.push({ t: Date.now(), faces: r.faces, yaw: r.yaw }));
-        };
-        timers.push(setInterval(look, 1000), setTimeout(look, 600));
-      }
-      if (pd) {
-        trackers.phone = createTracker({ phone: cfg.phone }, (s) => (s.phone ? 'phone' : null));
-        let next = 0;
-        const lookPhone = () => {
-          if (Date.now() < next) return;
-          const v = video(); if (!v) return;
-          let r; try { r = readPhone(pd, v); } catch { return; }
-          next = Date.now() + (r.ms > 900 ? 6000 : r.ms > 400 ? 4000 : 2000) - 150; // a slow device looks less often, so the exam stays smooth
-          phoneSeen = r.phone; status();
-          apply(trackers.phone.push({ t: Date.now(), phone: r.phone }));
-        };
-        timers.push(setInterval(lookPhone, 1000), setTimeout(lookPhone, 1500));
-      }
-      if (fd) return;
-      // no face model (switched off, or it could not load): the simple presence check, as before
-      const native = 'FaceDetector' in window ? new window.FaceDetector({ fastMode: true, maxDetectedFaces: 2 }) : null;
-      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 48; const cx = cv.getContext('2d', { willReadFrequently: true });
-      const verdict = (kind, text) => { legacy = { kind, text }; status(); if (kind === 'bad' && px.save) snap(text); };
-      const check = async () => {
-        const v = hudVid.current;
-        if (!v || !v.videoWidth) return;
-        try {
-          if (native) {
-            const faces = await native.detect(v);
-            if (faces.length === 1) verdict('ok', 'Face verified'); else if (faces.length > 1) verdict('bad', 'Multiple faces'); else verdict('bad', 'No face detected');
-            return;
-          }
-        } catch { /* fall through to the heuristic */ }
-        // Fallback presence heuristic: a covered or dark lens has low brightness and almost no variance.
-        cx.drawImage(v, 0, 0, 64, 48);
-        const d = cx.getImageData(0, 0, 64, 48).data; let sum = 0, sq = 0; const n = d.length / 4;
-        for (let k = 0; k < d.length; k += 4) { const l = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]; sum += l; sq += l * l; }
-        const mean = sum / n, sd = Math.sqrt(sq / n - mean * mean);
-        if (mean < 28 || sd < 9) verdict('bad', 'Camera obstructed'); else verdict('ok', 'Presence verified');
-      };
-      timers.push(setInterval(check, 2000), setTimeout(check, 800));
+      every(keepAlive, 1000);
+      faceFlush.current = async () => { await Promise.all(Object.values(trackers).flatMap((t) => t.flush()).filter((e) => e.type === 'end' && planFor(mode, cfg[e.kind].tell).record).map((e) => sendFace(e.kind, e.sec))); };
+      startLegacy(); // covers the moments the face model takes to load, and stays if it cannot load
+      if (faceOn) startFace();
+      if (phoneOn) startPhone(); // each check starts as soon as its own model is ready: the face check never waits for the larger phone model
     });
     return () => { alive = false; timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); faceFlush.current = null; stopCam(); };
   }, [startCam, stopCam, px.on]); // eslint-disable-line react-hooks/exhaustive-deps -- the rules of a quiz do not change during an exam

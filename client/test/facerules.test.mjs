@@ -23,7 +23,9 @@ test('yaw: a tilted head is not a turned head, and bad input gives null', () => 
   assert.equal(yawDegrees(null), null); assert.equal(yawDegrees([]), null); assert.equal(yawDegrees([{ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.5 }, { x: 0.5, y: 0.6 }]), null, 'both eyes on one spot');
 });
 
-const run = (tr, seq, t0 = 0) => seq.flatMap((s, i) => tr.push({ t: t0 + i * 1000, ...s }).map((e) => ({ ...e, at: i })));
+// what counts (start / end); the quick warnings (warn / clear) are tested on their own below
+const counted = (e) => e.type === 'start' || e.type === 'end';
+const run = (tr, seq, t0 = 0) => seq.flatMap((s, i) => tr.push({ t: t0 + i * 1000, ...s }).map((e) => ({ ...e, at: i }))).filter(counted);
 const ok = { faces: 1, yaw: 3 }, none = { faces: 0, yaw: null }, two = { faces: 2, yaw: 0 }, away = { faces: 1, yaw: 55 };
 
 test('an episode counts only after it has lasted long enough, is announced once, and is reported with its length when it ends', () => {
@@ -43,7 +45,8 @@ test('short episodes are ignored: a blink, a glance, someone walking past', () =
 test('each check has its own number of seconds', () => {
   assert.deepEqual(run(createTracker(CFG()), [two, two, two, two, ok, ok]).map((e) => [e.type, e.kind, e.at]), [['start', 'multi', 3], ['end', 'multi', 5]], 'more than one face counts after 3 s');
   assert.deepEqual(run(createTracker(CFG()), Array(5).fill(none).concat([ok, ok])), [], '5 s without a face is under 6 s');
-  assert.equal(run(createTracker(CFG()), Array(6).fill(away).concat([ok, ok]))[0].kind, 'away');
+  assert.equal(run(createTracker(CFG()), Array(7).fill(away).concat([ok, ok]))[0].kind, 'away', 'looking away counts once it has lasted 6 s');
+  assert.deepEqual(run(createTracker(CFG()), Array(6).fill(away).concat([ok, ok])), [], 'readings 0 to 5 last 5 s: the forgiven reading after them does not make it count');
 });
 
 test('one stray reading does not break an episode, two do; a different problem ends the first and starts its own', () => {
@@ -88,7 +91,7 @@ test('status lines, and what each proctoring mode does with an episode', () => {
 test('the phone check: its own tracker, its own seconds, the same forgiving rules, and truthful words', () => {
   const tr = createTracker({ phone: { on: true, sec: 4 } }, (s) => (s.phone ? 'phone' : null));
   const seq = [false, true, false, true, true, true, true, true, false, false].map((phone, i) => ({ t: i * 1000, phone }));
-  const ev = seq.flatMap((s, i) => tr.push(s).map((e) => ({ ...e, at: i })));
+  const ev = seq.flatMap((s, i) => tr.push(s).map((e) => ({ ...e, at: i }))).filter(counted);
   assert.deepEqual(ev.map((e) => [e.type, e.kind, e.at]), [['start', 'phone', 5], ['end', 'phone', 9]], 'a one-reading gap (index 2) is forgiven; it counts after 4 s');
   assert.equal(ev[1].sec, 6, 'seen from second 1 to second 7');
   const off = createTracker({ phone: { on: false, sec: 4 } }, (s) => (s.phone ? 'phone' : null));
@@ -97,4 +100,43 @@ test('the phone check: its own tracker, its own seconds, the same forgiving rule
   assert.deepEqual(Array.from({ length: 6 }, (_, i) => faces.push({ t: i * 1000, faces: 1, yaw: 0, phone: true })).flat(), [], 'the face tracker ignores phones');
   assert.doesNotMatch(WARNING.phone, /record|saved|photo|report|log/i);
   assert.deepEqual(planFor('warn', false), { warn: true, record: false, photo: false });
+});
+
+// readings every `step` ms, with every event (warn / clear included)
+const all = (tr, seq, step) => seq.flatMap((s, i) => tr.push({ t: i * step, ...s }).map((e) => [e.type, e.kind, i]));
+
+test('the student is warned within about 1.5 s, long before the problem counts; the warning clears when it ends early', () => {
+  const tr = createTracker(CFG(), null, { warnSec: 1.5 });
+  // two looks a second: no face from reading 1 to reading 6 (3 s), well under the 6 s that count
+  const ev = all(tr, [ok, none, none, none, none, none, none, ok, ok], 500);
+  assert.deepEqual(ev, [['warn', 'none', 4], ['clear', 'none', 8]], 'warned 1.5 s after the face went; nothing counts, so nothing is reported');
+  const long = all(createTracker(CFG(), null, { warnSec: 1.5 }), [ok, ...Array(14).fill(none), ok, ok], 500);
+  assert.deepEqual(long.map((e) => e[0]), ['warn', 'start', 'end'], 'a long one: warned first, then it counts, then it is reported');
+  assert.deepEqual(long[0], ['warn', 'none', 4]); assert.deepEqual(long[1], ['start', 'none', 13]);
+});
+
+test('nothing fires late: a forgiven stray reading never warns or counts after the problem has gone', () => {
+  const ph = () => createTracker({ phone: { on: true, sec: 4 } }, (s) => (s.phone ? 'phone' : null), { warnSec: 1 });
+  // a phone held up for about 3 s, looked at every 2 s: before this fix it "counted" at 6 s, after the phone was already put away
+  assert.deepEqual(all(ph(), [{ phone: false }, { phone: true }, { phone: true }, { phone: false }, { phone: false }], 2000), [['warn', 'phone', 2], ['clear', 'phone', 4]]);
+  // one sighting, then nothing: no warning at all (one look is not enough unless the detector is very sure)
+  assert.deepEqual(all(ph(), [{ phone: true }, { phone: false }, { phone: false }], 2000), []);
+});
+
+test('a phone the detector is very sure of is warned about at once; while the problem is not showing the warning is hidden', () => {
+  const tr = createTracker({ phone: { on: true, sec: 2 } }, (s) => (s.phone ? 'phone' : null), { warnSec: 1, instant: (s) => s.score >= 0.7 });
+  assert.deepEqual(tr.push({ t: 0, phone: true, score: 0.9 }), [{ type: 'warn', kind: 'phone' }]);
+  assert.equal(tr.active(), 'phone'); assert.equal(tr.counted(), false);
+  tr.push({ t: 1000, phone: false, score: 0 });
+  assert.equal(tr.active(), null, 'the forgiven reading hides the warning straight away');
+  assert.deepEqual(tr.push({ t: 2000, phone: true, score: 0.5 }).map((e) => e.type), ['start'], 'back in view: it has now lasted 2 s and counts');
+  assert.equal(tr.active(), 'phone'); assert.equal(tr.counted(), true);
+  const weak = createTracker({ phone: { on: true, sec: 2 } }, (s) => (s.phone ? 'phone' : null), { warnSec: 1, instant: (s) => s.score >= 0.7 });
+  assert.deepEqual(weak.push({ t: 0, phone: true, score: 0.5 }), [], 'not sure enough for an immediate warning');
+  assert.deepEqual(weak.push({ t: 1000, phone: true, score: 0.5 }), [{ type: 'warn', kind: 'phone' }], 'seen again a second later: warned');
+});
+
+test('a check shorter than the quick warning time warns when it counts', () => {
+  const tr = createTracker({ phone: { on: true, sec: 1 } }, (s) => (s.phone ? 'phone' : null), { warnSec: 1.5 });
+  assert.deepEqual(all(tr, [{ phone: true }, { phone: true }], 1000), [['warn', 'phone', 1], ['start', 'phone', 1]]);
 });
