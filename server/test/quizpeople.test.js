@@ -1,4 +1,4 @@
-// The clay tiles on the staff quiz card and the side panel they open: taking now / submitted (ranked, ties share a place) / not started.
+// The clay tiles on the staff quiz card and the side panel they open: taking now / submitted (ranked: score, then less time taken, then the earlier submission) / not started.
 // Same prerequisites as api.test.js (API running in development mode, freshly seeded database).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,7 +50,12 @@ test('quiz people: counts, the three lists, ranking with ties, search, and who m
   const done = (await call('GET', `/author/tests/${id}/people?group=done`, null, fac.token)).body;
   assert.deepEqual(done.counts, { now: 1, done: 3, not: 1 });
   assert.equal(done.total, 3);
-  assert.deepEqual(done.rows.map((r) => [r.id, r.place, r.score]), [[a.id, 1, 3], [b.id, 1, 3], [c.id, 3, 1]], 'a tie shares the place, the earlier submission first, then 3rd');
+  // the same score: less time taken first, then the earlier submission; every place has one student
+  const tied = done.rows.slice(0, 2);
+  assert.deepEqual(tied.map((r) => r.id).sort(), [a.id, b.id].sort());
+  assert.ok(tied[0].secs < tied[1].secs || (tied[0].secs === tied[1].secs && tied[0].submittedAt <= tied[1].submittedAt), JSON.stringify(tied));
+  assert.deepEqual(done.rows.map((r) => [r.place, r.score]), [[1, 3], [2, 3], [3, 1]]);
+  assert.equal(done.rows[2].id, c.id);
   assert.ok(done.rows.every((r) => r.name && r.regId && r.total === 4 && r.reason === 'manual' && r.submittedAt));
 
   // a search finds one student and keeps the real place

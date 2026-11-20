@@ -1,6 +1,7 @@
 // Who is in each group of a quiz, for the clay tiles on the staff quiz card and the side panel they open:
 //  - taking now:  an unsubmitted attempt whose exam page checked in during the last 2 minutes (the same rule as Home)
-//  - submitted:   the student's counted (best) submitted attempt, ranked by score; ties share the place, the earlier submission is listed first
+//  - submitted:   the student's counted (best) submitted attempt, ranked: higher score first; the same score: less time taken
+//                 (start to submit) first; the same time too: the earlier submission first. Every place has exactly one student.
 //  - not started: students who can take the quiz, have not submitted and are not writing now (after the deadline: "missed").
 //    Someone who opened the quiz and left without submitting is here too, marked "started, left".
 // Faculty always see real names here: anonymous mode is only for what students see.
@@ -86,13 +87,17 @@ async function people(user, testId, q) {
     const base = `FROM test_attempts a JOIN students s ON s.id = a.student_id AND ${LIVE_STUDENT} WHERE a.test_id = ? AND ${DONE}${and}`;
     const bp = [user.tenantId, testId, ...p];
     total = Number((await db.one(`SELECT COUNT(*) AS n ${base}`, bp)).n);
-    // the place counts every submitted student (not only the ones a search finds): 1 + how many scored higher
+    // the place counts every submitted student (not only the ones a search finds): 1 + how many are ranked ahead, by the same order as the list
+    // (score, then time taken to the second, then the submission moment, then the attempt id so no two students ever share a place)
+    const took = (x) => `TIMESTAMPDIFF(SECOND, ${x}.started_at, ${x}.submitted_at)`;
     rows = (await db.query(
       `SELECT s.id, s.reg_id AS regId, s.name, s.year, a.id AS attemptId, a.score, a.total, a.reason,
-              UNIX_TIMESTAMP(a.submitted_at) * 1000 AS submittedAt, TIMESTAMPDIFF(SECOND, a.started_at, a.submitted_at) AS secs,
+              UNIX_TIMESTAMP(a.submitted_at) * 1000 AS submittedAt, ${took('a')} AS secs,
               1 + (SELECT COUNT(*) FROM test_attempts y JOIN students ys ON ys.id = y.student_id AND ys.deleted_at IS NULL
-                    WHERE y.test_id = a.test_id AND y.counted = 1 AND y.submitted_at IS NOT NULL AND y.score > a.score) AS place
-         ${base} ORDER BY a.score DESC, a.submitted_at ASC, s.reg_id LIMIT ${limit} OFFSET ${offset}`, bp))
+                    WHERE y.test_id = a.test_id AND y.counted = 1 AND y.submitted_at IS NOT NULL
+                      AND (y.score > a.score OR (y.score = a.score AND (${took('y')} < ${took('a')} OR (${took('y')} = ${took('a')}
+                        AND (y.submitted_at < a.submitted_at OR (y.submitted_at = a.submitted_at AND y.id < a.id))))))) AS place
+         ${base} ORDER BY a.score DESC, secs ASC, a.submitted_at ASC, a.id ASC LIMIT ${limit} OFFSET ${offset}`, bp))
       .map((r) => ({ ...who(r), attemptId: Number(r.attemptId), score: Number(r.score) || 0, total: Number(r.total) || 0, reason: r.reason || 'manual', submittedAt: ms(r.submittedAt), secs: Math.max(0, Number(r.secs) || 0), place: Number(r.place) }));
   } else {
     const { w: nw, p: np } = notStartedWhere(t);
