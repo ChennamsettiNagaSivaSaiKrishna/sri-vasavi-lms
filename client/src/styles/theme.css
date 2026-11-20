@@ -183,6 +183,37 @@ body.exam-mode .topbar { display: none; }
 .items-edit { display: grid; gap: 8px; }
 .item-row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 8px 10px; border-radius: 14px; background: var(--surface); box-shadow: var(--clay-shadow-sm); }
 .add-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* one main button and a ⋯ menu per row; "+ Add item" opens the picker */
+.item-row > .grow { flex: 1 1 100px; }
+.item-row > .grow b { overflow-wrap: anywhere; }
+.ir-acts { display: flex; gap: 8px; align-items: center; margin-left: auto; flex: none; }
+.ir-main, .tc-more { flex: none; }
+@media (max-width: 480px) { /* phones: Edit is the pencil alone so the title keeps its room; the row wraps only when Upload PDF needs the space */
+  .ir-edit .ir-word { display: none; }
+  .btn.ir-edit { width: 40px; padding: 0; justify-content: center; }
+  .topic-edit { padding: 10px 8px 12px; }
+}
+.btn.mm-dots { width: 40px; min-width: 40px; padding: 0; justify-content: center; }
+.ic.mm-h { transform: rotate(90deg); }
+.tc-pop button:disabled { opacity: .4; cursor: default; background: none; }
+.add-one { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 14px; border: 1.5px dashed rgba(var(--accent-rgb), .55); background: transparent; color: rgb(var(--accent-rgb)); font: inherit; font-weight: 700; font-size: .88rem; cursor: pointer; }
+.add-one:hover, .add-one:focus-visible { background: rgba(var(--accent-rgb), .08); }
+.ap-scrim { position: fixed; inset: 0; z-index: 91; display: flex; align-items: flex-end; justify-content: center; background: rgba(28, 20, 60, .45); animation: pnFade .2s ease both; }
+.ap-sheet { width: 100%; max-height: 85vh; overflow: auto; display: grid; gap: 12px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: var(--surface); color: var(--ink); box-shadow: 0 -12px 34px rgba(20, 12, 50, .28); animation: apUp .22s ease both; }
+.ap-grab { width: 44px; height: 5px; border-radius: 9px; background: var(--line); justify-self: center; }
+.ap-kinds { display: grid; gap: 8px; }
+.ap-kind { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; min-height: 56px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ap-kind:hover, .ap-kind:focus-visible { border-color: rgb(var(--accent-rgb)); background: rgba(var(--accent-rgb), .07); outline: none; }
+.ap-kind b { display: block; font-size: .92rem; }
+.ap-kind small { color: var(--ink-2); font-size: .78rem; }
+@keyframes apUp { from { transform: translateY(40px); opacity: 0; } }
+@media (min-width: 640px) {
+  .ap-scrim { align-items: flex-start; padding: 14vh 16px 16px; }
+  .ap-sheet { width: min(540px, 100%); border-radius: 22px; padding: 16px; }
+  .ap-grab { display: none; }
+  .ap-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .ap-scrim, .ap-sheet { animation: none; } }
 .t-ico.quiz, .item-ico.quiz { background: linear-gradient(150deg, #f2c14e, #d9892b); }
 
 /* ===== Course page: the items inside one topic ===== */

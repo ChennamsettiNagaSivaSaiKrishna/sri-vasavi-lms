@@ -1,7 +1,9 @@
 import Loader from '../components/Loader.jsx';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
+import MoreMenu from '../components/MoreMenu.jsx';
 import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
@@ -11,12 +13,47 @@ import { probeLength, lengthIssue } from '../utils/mediaLength.js';
 
 // What a topic can hold. Everything added to one topic is shown together under it, so the student has one place to study that topic.
 const KIND = {
-  video: { label: 'Video', long: 'Video (YouTube / link)', icon: 'video' },
-  material: { label: 'Study PDF', long: 'Study material (PDF)', icon: 'file' },
-  note: { label: 'Text notes', long: 'Plain-text notes', icon: 'notes' },
-  assignment: { label: 'Assignment', long: 'Assignment', icon: 'clipboard' },
-  quiz: { label: 'Quiz', long: 'Quiz (one you created)', icon: 'target' },
+  video: { label: 'Video', long: 'Video (YouTube / link)', icon: 'video', hint: 'A YouTube link or a video file' },
+  material: { label: 'Study PDF', long: 'Study material (PDF)', icon: 'file', hint: 'A PDF students read' },
+  note: { label: 'Text notes', long: 'Plain-text notes', icon: 'notes', hint: 'Notes you type here' },
+  assignment: { label: 'Assignment', long: 'Assignment', icon: 'clipboard', hint: 'Work students hand in' },
+  quiz: { label: 'Quiz', long: 'Quiz (one you created)', icon: 'target', hint: 'One of the quizzes you made' },
 };
+const hasPdf = (it) => it.kind === 'material' || it.kind === 'assignment';
+
+// "+ Add item": the five kinds, as a sheet from the bottom on a phone and a small panel on a PC
+function AddPicker({ topic, onPick, onClose }) {
+  const box = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const back = document.activeElement; // focus goes back to "+ Add item" when the picker closes
+    box.current?.querySelector('.ap-kind')?.focus();
+    const esc = (e) => { if (e.key === 'Escape') close.current(); };
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('keydown', esc); if (back?.isConnected) back.focus(); };
+  }, []);
+  const keys = (e) => { // arrow keys move through the five choices
+    const all = [...box.current.querySelectorAll('.ap-kind')], i = all.indexOf(document.activeElement);
+    const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to === undefined || i < 0) return;
+    e.preventDefault(); all[(to + all.length) % all.length].focus();
+  };
+  return createPortal(
+    <div className="ap-scrim" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="ap-sheet" role="dialog" aria-modal="true" aria-label={`Add to ${topic.title}`} ref={box} onKeyDown={keys}>
+        <span className="ap-grab" aria-hidden="true" />
+        <div className="row gap" style={{ alignItems: 'center' }}><b className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Add to “{topic.title}”</b><button type="button" className="btn btn-sm mm-dots" aria-label="Close" onClick={onClose}><Icon name="x" /></button></div>
+        <div className="ap-kinds">
+          {Object.entries(KIND).map(([k, v]) => (
+            <button key={k} type="button" className="ap-kind" onClick={() => onPick(k)}><span className={`t-ico ${k}`}><Icon name={v.icon} /></span><span><b>{v.label}</b><small>{v.hint}</small></span></button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
 const BLANK = { video: { title: '', src: '', duration: '' }, material: { title: '', pages: '' }, note: { title: '', body: '' }, assignment: { title: '', body: '' }, quiz: { title: '', testId: '' } };
 
 // "12:30" or "750" -> seconds
@@ -90,7 +127,9 @@ function CourseEditor({ id }) {
   const [topicTitle, setTopicTitle] = useState('');
   const [adding, setAdding] = useState(null);           // { topicId, kind }
   const [editing, setEditing] = useState(null);         // item id
+  const [picking, setPicking] = useState(null);         // topic whose "+ Add item" picker is open
   const [unitTitle, setUnitTitle] = useState('');
+  const fileIn = useRef(null), fileFor = useRef(null);  // one hidden file box for every "Upload / Replace PDF"
 
   const load = useCallback(() => api.get(`/author/courses/${id}`).then(setData).catch((e) => toast(e.message, 'warn')), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); api.get('/author/tests').then((d) => setQuizzes(d.tests)).catch(() => {}); }, [load]);
@@ -101,6 +140,9 @@ function CourseEditor({ id }) {
     actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Delete', cls: 'btn-primary', onClick: (c) => { c(); fn(); } }] });
   const setPublished = (on) => run(() => api.put(`/author/courses/${id}/publish`, { published: on }), on ? 'Published — students of every department can now find and enrol in it' : 'Unpublished — hidden from the catalogue (enrolled students keep access)');
   const upload = (item, file) => run(async () => { await uploadRaw('PUT', `/author/items/${item.id}/file`, file, 'application/pdf', { 'X-File-Name': encodeURIComponent(file.name) }); }, 'PDF uploaded');
+  const pickPdf = (item) => { fileFor.current = item; fileIn.current.value = ''; fileIn.current.click(); };
+  const move = (what, x, dir) => run(() => api.post(`/author/${what}/${x.id}/move`, { dir }));
+  const edit = (it) => { setEditing(it.id); setAdding(null); };
   const detail = (i) => [i.kind === 'video' ? fmt(i.duration) : null, i.kind === 'material' && i.pages ? `${i.pages} pages` : null, i.fileName, i.kind === 'quiz' ? (i.quizTitle || 'quiz') : null, (i.kind === 'note' || i.kind === 'assignment') && i.body ? `${i.body.slice(0, 60)}${i.body.length > 60 ? '…' : ''}` : null].filter(Boolean).join(' · ');
 
   return (
@@ -127,9 +169,11 @@ function CourseEditor({ id }) {
         <section key={u.id} className="clay pad" style={{ display: 'grid', gap: 12 }}>
           <div className="row gap">
             <h3 className="grow">Unit {ui + 1}: <input className="mono" style={{ font: 'inherit', fontWeight: 700, border: 0, background: 'transparent', color: 'inherit', width: 'min(100%, 28ch)' }} defaultValue={u.title} onBlur={(e) => e.target.value.trim() && e.target.value !== u.title && run(() => api.put(`/author/units/${u.id}`, { title: e.target.value }))} aria-label="Unit title" /></h3>
-            <button className="btn btn-sm" disabled={ui === 0} onClick={() => run(() => api.post(`/author/units/${u.id}/move`, { dir: -1 }))} aria-label="Move unit up"><Icon name="chevU" /></button>
-            <button className="btn btn-sm" disabled={ui === data.units.length - 1} onClick={() => run(() => api.post(`/author/units/${u.id}/move`, { dir: 1 }))} aria-label="Move unit down"><Icon name="chevD" /></button>
-            <button className="btn btn-sm" onClick={() => confirmDel(`unit “${u.title}”`, () => run(() => api.del(`/author/units/${u.id}`), 'Unit deleted'))}>Delete</button>
+            <MoreMenu label={`Unit ${ui + 1} actions`} items={[
+              ['Move up', 'chevU', () => move('units', u, -1), false, ui === 0],
+              ['Move down', 'chevD', () => move('units', u, 1), false, ui === data.units.length - 1],
+              ['Delete unit…', 'trash', () => confirmDel(`unit “${u.title}”`, () => run(() => api.del(`/author/units/${u.id}`), 'Unit deleted')), true],
+            ]} />
           </div>
 
           {u.topics.map((t, ti) => (
@@ -137,9 +181,11 @@ function CourseEditor({ id }) {
               <div className="row gap" style={{ alignItems: 'center' }}>
                 <span className="t-no">{ti + 1}</span>
                 <input className="topic-title-input grow" defaultValue={t.title} aria-label="Topic title" onBlur={(e) => e.target.value.trim() && e.target.value !== t.title && run(() => api.put(`/author/topics/${t.id}`, { title: e.target.value }), 'Topic renamed')} />
-                <button className="btn btn-sm" disabled={ti === 0} onClick={() => run(() => api.post(`/author/topics/${t.id}/move`, { dir: -1 }))} aria-label="Move topic up"><Icon name="chevU" /></button>
-                <button className="btn btn-sm" disabled={ti === u.topics.length - 1} onClick={() => run(() => api.post(`/author/topics/${t.id}/move`, { dir: 1 }))} aria-label="Move topic down"><Icon name="chevD" /></button>
-                <button className="btn btn-sm" onClick={() => confirmDel(`topic “${t.title}” and everything in it`, () => run(() => api.del(`/author/topics/${t.id}`), 'Topic deleted'))}>Delete topic</button>
+                <MoreMenu label={`Topic “${t.title}” actions`} items={[
+                  ['Move up', 'chevU', () => move('topics', t, -1), false, ti === 0],
+                  ['Move down', 'chevD', () => move('topics', t, 1), false, ti === u.topics.length - 1],
+                  ['Delete topic…', 'trash', () => confirmDel(`topic “${t.title}” and everything in it`, () => run(() => api.del(`/author/topics/${t.id}`), 'Topic deleted')), true],
+                ]} />
               </div>
 
               <div className="items-edit">
@@ -151,26 +197,27 @@ function CourseEditor({ id }) {
                     <div key={it.id} className="item-row">
                       <span className={`t-ico ${it.kind}`}><Icon name={KIND[it.kind].icon} /></span>
                       <span className="grow" style={{ minWidth: 0 }}><b>{it.title}</b><br /><small className="muted">{KIND[it.kind].label}{detail(it) ? ` · ${detail(it)}` : ''}</small></span>
-                      {(it.kind === 'material' || it.kind === 'assignment') && (
-                        <label className="btn btn-sm" style={{ cursor: 'pointer' }}><Icon name="upload" /> {it.hasFile ? 'Replace PDF' : 'Upload PDF'}
-                          <input type="file" accept="application/pdf" hidden onChange={(e) => e.target.files[0] && upload(it, e.target.files[0])} /></label>)}
-                      <button className="btn btn-sm" disabled={ii === 0} onClick={() => run(() => api.post(`/author/items/${it.id}/move`, { dir: -1 }))} aria-label="Move up"><Icon name="chevU" /></button>
-                      <button className="btn btn-sm" disabled={ii === t.items.length - 1} onClick={() => run(() => api.post(`/author/items/${it.id}/move`, { dir: 1 }))} aria-label="Move down"><Icon name="chevD" /></button>
-                      <button className="btn btn-sm" onClick={() => { setEditing(it.id); setAdding(null); }}>Edit</button>
-                      <button className="btn btn-sm" onClick={() => confirmDel(`“${it.title}”`, () => run(() => api.del(`/author/items/${it.id}`), 'Removed'))}><Icon name="trash" /></button>
+                      <span className="ir-acts">
+                      {hasPdf(it) && !it.hasFile
+                        ? <button type="button" className="btn btn-sm btn-primary ir-main" onClick={() => pickPdf(it)}><Icon name="upload" /> Upload PDF</button>
+                        : <button type="button" className="btn btn-sm ir-main ir-edit" onClick={() => edit(it)} aria-label={`Edit ${it.title}`}><Icon name="pencil" /><span className="ir-word"> Edit</span></button>}
+                      <MoreMenu label={`More for ${it.title}`} items={[
+                        hasPdf(it) && !it.hasFile && ['Edit', 'pencil', () => edit(it)],
+                        hasPdf(it) && it.hasFile && ['Replace PDF', 'upload', () => pickPdf(it)],
+                        ['Move up', 'chevU', () => move('items', it, -1), false, ii === 0],
+                        ['Move down', 'chevD', () => move('items', it, 1), false, ii === t.items.length - 1],
+                        ['Remove…', 'trash', () => confirmDel(`“${it.title}”`, () => run(() => api.del(`/author/items/${it.id}`), 'Removed')), true],
+                      ]} />
+                      </span>
                     </div>
                   )
                 ))}
-                {!t.items.length && <p className="muted small" style={{ margin: 0 }}>Nothing in this topic yet — add a video, study material, notes, an assignment or a quiz below.</p>}
+                {!t.items.length && <p className="muted small" style={{ margin: 0 }}>Nothing in this topic yet. Press + Add item for a video, study PDF, notes, an assignment or a quiz.</p>}
               </div>
 
               {adding?.topicId === t.id
                 ? <ItemForm key={adding.kind} kind={adding.kind} courseId={id} quizzes={quizzes} initial={BLANK[adding.kind]} onCancel={() => setAdding(null)} onSave={(f) => run(() => api.post(`/author/topics/${t.id}/items`, f).then(() => setAdding(null)), 'Added to the topic')} />
-                : (
-                  <div className="add-bar"><span className="muted small">Add to this topic:</span>
-                    {Object.entries(KIND).map(([k, v]) => <button key={k} type="button" className="btn btn-sm" onClick={() => { setAdding({ topicId: t.id, kind: k }); setEditing(null); }}><Icon name={v.icon} /> {v.label}</button>)}
-                  </div>
-                )}
+                : <button type="button" className="add-one" aria-haspopup="dialog" onClick={() => setPicking(t)}><Icon name="plus" /> Add item</button>}
             </div>
           ))}
 
@@ -190,6 +237,9 @@ function CourseEditor({ id }) {
           <button className="btn btn-primary" style={{ alignSelf: 'end' }}><Icon name="sparkles" /> Add unit</button>
         </form>
       </section>
+
+      <input ref={fileIn} type="file" accept="application/pdf" hidden onChange={(e) => e.target.files[0] && fileFor.current && upload(fileFor.current, e.target.files[0])} />
+      {picking && <AddPicker topic={picking} onClose={() => setPicking(null)} onPick={(k) => { setAdding({ topicId: picking.id, kind: k }); setEditing(null); setPicking(null); }} />}
     </div>
   );
 }

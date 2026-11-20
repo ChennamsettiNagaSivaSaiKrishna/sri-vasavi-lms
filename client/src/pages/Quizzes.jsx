@@ -13,6 +13,7 @@ import { exportTable } from '../utils/exporter.js';
 import { loadXLSX } from '../utils/xlsx.js';
 import { StudentPicker, AttemptsPanel } from './QuizStudents.jsx';
 import QuestionsEditor from '../components/QuestionsEditor.jsx';
+import MoreMenu from '../components/MoreMenu.jsx';
 import { useRemembered, matches, Hl, SearchBox, Chips } from '../components/ListFilters.jsx';
 
 const ST_CHIPS = [['all', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['upcoming', 'Upcoming'], ['completed', 'Closed']];
@@ -502,37 +503,6 @@ function ForeverConfirm({ test: t, onCancel, onConfirm }) {
   );
 }
 
-// the "⋯ More" menu on a quiz card
-function MoreMenu({ items }) {
-  const [open, setOpen] = useState(false);
-  const [up, setUp] = useState(false); // opens upwards when there is no room below (the phone's bottom bar)
-  const box = useRef(null);
-  const toggle = () => {
-    if (!open && box.current) { const r = box.current.getBoundingClientRect(), bar = window.matchMedia('(max-width: 760px)').matches ? 96 : 0; setUp(r.bottom + 60 + items.filter(Boolean).length * 46 > window.innerHeight - bar); }
-    setOpen(!open);
-  };
-  useEffect(() => {
-    if (!open) return undefined;
-    const off = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', off); document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('pointerdown', off); document.removeEventListener('keydown', esc); };
-  }, [open]);
-  return (
-    <div className="tc-more" ref={box}>
-      <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><Icon name="more" /> More</button>
-      {open && (
-        <div className={`tc-pop ${up ? 'up' : ''}`} role="menu">
-          {items.filter(Boolean).map(([label, icon, fn, danger]) => [
-            danger && <hr key={`${label}-hr`} aria-hidden="true" />,
-            <button key={label} type="button" role="menuitem" className={danger ? 'tc-danger' : ''} onClick={() => { setOpen(false); fn(); }}><Icon name={icon} /> {label}</button>,
-          ])}
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function Quizzes() {
   const { toast, modal } = useUI();
   const { user } = useAuth();
@@ -700,7 +670,7 @@ export default function Quizzes() {
                   {t.status !== 'live' && t.status !== 'draft' && <button className="btn btn-sm btn-primary" disabled={!t.questionCount} onClick={() => setStatus(t, 'live')}>Make live</button>}
                   <button className={`btn btn-sm ${open === t.id ? 'on' : ''}`} aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><Icon name="clipboard" /> {open === t.id ? 'Hide questions' : 'Manage questions'}</button>
                   <ReportDownload kind="results" label="Results" formats={['xlsx', 'pdf', 'docx']} small getData={() => api.get(`/author/tests/${t.id}/results`)} />
-                  <MoreMenu items={[
+                  <MoreMenu text="More" label={`More for ${t.title}`} items={[
                     ['Edit settings', 'sliders', () => setForm(editForm(t))],
                     ['Attempts', 'redo', () => setAttemptsFor(t)],
                     t.status !== 'draft' && ['Unpublish', 'eyeOff', () => unpublish(t)],
