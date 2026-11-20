@@ -135,6 +135,8 @@ router.get('/author/tests/:testId/attempts', quizMgr, quiz.attemptsSheet);
 router.post('/author/tests/:testId/extra-attempts', quizMgr, quiz.grantAttempts);
 router.get('/author/tests/:testId/results', quizMgr, tests.results);
 router.post('/author/tests/:testId/questions', quizMgr, quiz.addQuestion);
+router.put('/author/tests/:testId/questions/order', quizMgr, quiz.reorderQuestions);
+router.put('/author/tests/:testId/questions/:qid', quizMgr, quiz.editQuestion);
 router.delete('/author/tests/:testId/questions/:qid', quizMgr, quiz.deleteQuestion);
 
 // --- automatic attendance: the signed-in student app sends a heartbeat

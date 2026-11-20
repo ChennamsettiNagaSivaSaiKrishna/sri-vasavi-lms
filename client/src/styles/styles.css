@@ -577,11 +577,34 @@ body.exam-mode main { margin-left: 0; }
 .hud-row.ok .led { background: var(--green); box-shadow: 0 0 0 3px rgba(47, 179, 109, .2); } .hud-row.ok b { color: var(--green); }
 .hud-row.bad .led { background: var(--red); box-shadow: 0 0 0 3px rgba(229, 72, 77, .2); } .hud-row.bad b { color: var(--red); }
 .hud.has-viol .viol b { color: var(--red); }
-/* the face-check warning: pinned across the top of the exam page, so it is seen wherever the student has scrolled */
-.face-banner { position: sticky; top: 8px; z-index: 40; display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; margin-bottom: 12px; border-radius: 14px; background: #b7791f; color: #fff; font-weight: 600; font-size: 0.9rem; line-height: 1.35; box-shadow: 0 6px 18px rgba(183, 121, 31, .38); animation: fbIn .25s ease both; }
-.face-banner .ic { flex: none; margin-top: 1px; }
-@keyframes fbIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .face-banner { animation: none; } }
+/* the camera warning (design D): an amber edge round the whole screen, an amber ring on the camera picture and a short tag on it. Nothing covers the question. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.hud { position: relative; }
+.hud-cam { transition: box-shadow 0.2s; }
+.hud-cam.warn { box-shadow: 0 0 0 3px #e0a02a; }
+.warn-edge { position: fixed; inset: 0; z-index: 70; pointer-events: none; box-shadow: inset 0 0 0 5px #e0a02a, inset 0 0 28px rgba(224, 160, 42, .55); animation: weIn .25s ease both; }
+.cam-tag { position: absolute; top: 20px; right: 20px; z-index: 2; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: #b7791f; color: #fff; font-size: 0.78rem; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgba(183, 121, 31, .45); animation: tagIn .25s ease both; }
+.cam-tag .ic { width: 14px; height: 14px; }
+@keyframes weIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tagIn { from { opacity: 0; transform: translateY(-4px) scale(.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .warn-edge, .cam-tag { animation: none; } }
+/* tablets and phones: the camera card sits below the question, so the camera picture itself moves into the top-right corner of the exam header (which
+   makes room for it) and stays on screen; the tag shows just under it */
+@media (max-width: 1100px) {
+  .exam.has-cam .exam-head { padding-right: 86px; min-height: 96px; }
+  .exam.has-cam .hud-cam { position: fixed; z-index: 25; top: 20px; right: calc(clamp(12px, 2.5vw, 28px) + 10px); width: 60px; height: 78px; aspect-ratio: auto; border-radius: 14px; border: 3px solid var(--surface); box-shadow: 0 6px 16px rgba(20, 12, 50, .28); }
+  .exam.has-cam .hud-cam.ok { border-color: var(--green); }
+  .exam.has-cam .hud-cam.warn { border-color: #e0a02a; box-shadow: 0 6px 16px rgba(183, 121, 31, .45); }
+  .exam.has-cam .hud-cam .rec { top: 4px; left: 4px; padding: 3px; } .exam.has-cam .hud-cam .rec span { display: none; }
+  .exam.has-cam .hud-cam .hud-off { font-size: 0; } .exam.has-cam .hud-cam .hud-off .ic { width: 20px; height: 20px; }
+  /* a narrow two-line tag right under the camera picture, so it never covers the timer or the Submit button */
+  .exam.has-cam .cam-tag { position: fixed; z-index: 26; top: 104px; right: clamp(12px, 2.5vw, 28px); width: 80px; flex-direction: column; gap: 2px; padding: 5px 6px;
+    border-radius: 12px; white-space: normal; text-align: center; line-height: 1.15; font-size: 0.7rem; }
+}
+@media (max-width: 760px) {
+  .exam.has-cam .hud-cam { top: 16px; }
+  .exam.has-cam .cam-tag { top: 100px; }
+}
 /* a short notice box with a headline and one line under it (storage warnings): red, amber or green */
 .note-box { display: grid; gap: 3px; padding: 12px 14px; border-radius: 14px; font-size: 0.84rem; line-height: 1.4; border: 1px solid transparent; }
 .note-box > b { font-size: 0.9rem; }

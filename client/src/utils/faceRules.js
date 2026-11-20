@@ -73,6 +73,8 @@ export const WARNING = {
   away: 'Please face the screen. Your face should stay in view during the exam.',
   phone: 'A phone or another device is in view. Please put it away and keep your hands and desk clear.',
 };
+// the short tag under the camera picture while a warning is on (the full sentence above is read out by screen readers)
+export const WARNING_SHORT = { none: 'No face', multi: 'Another person', away: 'Look at the screen', phone: 'Phone in view' };
 // the status line in the camera card for a reading right now
 export function statusOf(sample, config) {
   if (sample.faces === 0) return { kind: 'bad', text: 'No face detected' };

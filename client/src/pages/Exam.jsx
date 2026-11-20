@@ -6,7 +6,7 @@ import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
 import { fmt } from '../utils/format.js';
 import ReportDownload from '../components/ReportDownload.jsx';
-import { createTracker, statusOf as faceStatus, planFor, PHOTO_REASON, WARNING } from '../utils/faceRules.js';
+import { createTracker, statusOf as faceStatus, planFor, PHOTO_REASON, WARNING, WARNING_SHORT } from '../utils/faceRules.js';
 import { loadFaceDetector, loadFaceDetectorWithin, loadFaceDetectorCpu, loadPhoneDetector, loadPhoneDetectorWithin, readFaces, readPhone } from '../utils/faceEngine.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -385,6 +385,9 @@ function Run({ attempt, test, onFinished }) {
     return () => { alive = false; timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); faceFlush.current = null; stopCam(); };
   }, [startCam, stopCam, px.on]); // eslint-disable-line react-hooks/exhaustive-deps -- the rules of a quiz do not change during an exam
 
+  // a new warning: the phone vibrates once (Android; iPhones do not allow it)
+  useEffect(() => { if (banner) try { navigator.vibrate?.(120); } catch { /* not allowed here */ } }, [banner]);
+
   // ---- navigation ----
   const counts = useMemo(() => {
     const c = { all: S.state.length, answered: 0, flagged: 0, visited: 0, unvisited: 0 };
@@ -443,8 +446,10 @@ function Run({ attempt, test, onFinished }) {
   const visible = S.state.map((_, k) => k).filter(matches);
 
   return (
-    <div className="exam">
-      {banner && <div className="face-banner" role="alert"><Icon name="alert" /><span>{WARNING[banner]}</span></div>}
+    <div className={`exam ${px.on ? 'has-cam' : ''} ${banner ? 'warning' : ''}`}>
+      {/* the warning (design D): an amber screen edge and a short tag under the camera picture; nothing is drawn over the question */}
+      {banner && <div className="warn-edge" aria-hidden="true" />}
+      <div className="sr-only" role="alert">{banner ? WARNING[banner] : ''}</div>
       <header className="exam-head clay">
         <div className="eh-title"><span className="eyebrow">{test.course}</span><b>{test.title}</b></div>
         <div className={`autosave ${save.phase === 'saving' ? 'saving' : ''}`} id="autosave">
@@ -492,7 +497,8 @@ function Run({ attempt, test, onFinished }) {
         </article>
         <aside className="exam-side">
           <div className={`hud clay ${px.on && camOff ? 'cam-off' : ''} ${S.violations > 0 ? 'has-viol' : ''}`} id="hud">
-            {px.on && <div className="hud-cam"><video ref={hudVid} autoPlay muted playsInline /><span className="rec"><i />REC</span><span className="hud-off"><Icon name="camera" /> Camera off</span></div>}
+            {px.on && <div className={`hud-cam ${banner ? 'warn' : face.kind === 'ok' ? 'ok' : ''}`}><video ref={hudVid} autoPlay muted playsInline /><span className="rec"><i /><span>REC</span></span><span className="hud-off"><Icon name="camera" /><span>Camera off</span></span></div>}
+            {px.on && banner && <span className="cam-tag" aria-hidden="true"><Icon name="alert" /> {WARNING_SHORT[banner]}</span>}
             {px.on && <div className={`hud-row ${face.kind}`} id="faceRow"><span className="led" /><span>Presence check</span><b>{face.text}</b></div>}
             <div className="hud-row viol"><span><Icon name="alert" /> Tab-switch violations</span><b id="violCount">{S.violations}/{maxViolations}</b></div>
             <div className="viol-bar"><i id="violBar" style={{ width: `${(S.violations / maxViolations) * 100}%` }} /></div>

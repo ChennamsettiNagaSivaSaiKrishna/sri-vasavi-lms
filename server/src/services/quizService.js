@@ -6,7 +6,7 @@ const User = require('../models/User');
 const { ownCourse } = require('./authorService');
 const audience = require('./quizAudienceService');
 const proctorPolicy = require('./proctorPolicy');
-const { bad, forbidden, notFound } = require('../utils/errors');
+const { bad, forbidden, notFound, conflict } = require('../utils/errors');
 
 const STATUS = ['draft', 'live', 'upcoming', 'completed'];
 
@@ -125,10 +125,12 @@ async function update(user, id, raw) {
     else if (!Number((await db.one('SELECT COUNT(*) AS n FROM test_audience WHERE test_id = ?', [id])).n)) throw bad('Choose at least one student for this quiz', 'validation');
   }
   await Test.update(id, c); await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
-async function bank(user, id) { await assertOwn(user, id); return { questions: await Test.bankRows(id) }; }
+// submitted: how many attempts were submitted. Each one remembers its questions by their place in the list, so once there is one, moving or deleting a
+// question (or changing its correct answer or number of options) would put a student's answers under the wrong question in their report and results.
+async function bank(user, id) { await assertOwn(user, id); const [questions, submitted] = await Promise.all([Test.bankRows(id), Test.submittedCount(id)]); return { questions, submitted }; }
+const LOCKED = 'Students have already submitted this quiz, so the order of the questions, their correct answers and their options are locked (their reports depend on them). You can still fix the wording.';
 
-async function addQuestion(user, id, raw) {
-  await assertOwn(user, id);
+function cleanQuestion(raw) {
   const q = String(raw.q || '').trim();
   const options = (Array.isArray(raw.options) ? raw.options : []).map((o) => String(o).trim());
   const filled = options.filter(Boolean);
@@ -139,9 +141,37 @@ async function addQuestion(user, id, raw) {
   if (!Number.isInteger(answer) || answer < 0 || answer >= filled.length) throw bad('Mark the correct option', 'validation');
   const explanation = String(raw.explanation || '').trim();
   if (explanation.length > 1000) throw bad('The explanation can be up to 1000 characters', 'validation');
-  await Test.addQuestion(id, q, filled, answer, explanation);
+  return { q, options: filled, answer, explanation };
+}
+async function addQuestion(user, id, raw) {
+  await assertOwn(user, id);
+  const c = cleanQuestion(raw);
+  await Test.addQuestion(id, c.q, c.options, c.answer, c.explanation);
   return { ok: true };
 }
-async function deleteQuestion(user, id, qid) { await assertOwn(user, id); await Test.deleteQuestion(id, qid); return { ok: true }; }
+async function editQuestion(user, id, qid, raw) {
+  await assertOwn(user, id);
+  const c = cleanQuestion(raw);
+  const cur = (await Test.bankRows(id)).find((r) => r.id === qid);
+  if (!cur) throw notFound('Question not found');
+  const sameShape = cur.options.length === c.options.length && Number(cur.answer) === c.answer;
+  if (!sameShape && (await Test.submittedCount(id))) throw conflict(LOCKED, 'locked');
+  await Test.editQuestion(id, qid, c.q, c.options, c.answer, c.explanation, !sameShape);
+  return { ok: true };
+}
+async function reorderQuestions(user, id, ids) {
+  await assertOwn(user, id);
+  const rows = await Test.bankRows(id), have = new Set(rows.map((r) => r.id));
+  const list = Array.isArray(ids) ? ids.map(Number) : [];
+  if (list.length !== rows.length || new Set(list).size !== list.length || !list.every((x) => have.has(x))) throw bad('Send every question of this quiz once, in the new order', 'validation');
+  if (await Test.submittedCount(id)) throw conflict(LOCKED, 'locked');
+  await Test.reorderQuestions(id, list);
+  return { ok: true };
+}
+async function deleteQuestion(user, id, qid) {
+  await assertOwn(user, id);
+  if (await Test.submittedCount(id)) throw conflict(LOCKED, 'locked');
+  await Test.deleteQuestion(id, qid); return { ok: true };
+}
 
-module.exports = { canManage, assertOwn, list, create, update, publish, unpublish, bank, addQuestion, deleteQuestion };
+module.exports = { canManage, assertOwn, list, create, update, publish, unpublish, bank, addQuestion, editQuestion, reorderQuestions, deleteQuestion };

@@ -14,4 +14,6 @@ exports.resolveStudents = wrap(async (req, res) => res.json(await audience.resol
 exports.audience = wrap(async (req, res) => res.json(await audience.getAudience(req.user, req.params.testId)));
 exports.attemptsSheet = wrap(async (req, res) => res.json(await audience.sheet(req.user, req.params.testId, req.query)));
 exports.grantAttempts = wrap(async (req, res) => res.json(await audience.grant(req.user, req.params.testId, req.body && req.body.ids, req.body && req.body.add)));
-exports.deleteQuestion = wrap(async (req, res) => res.json(await svc.deleteQuestion(req.user, req.params.testId, Number(req.params.qid))));
+exports.editQuestion = wrap(async (req, res) => res.json(await svc.editQuestion(req.user, req.params.testId, Number(req.params.qid), req.body || {})));
+exports.reorderQuestions = wrap(async (req, res) => res.json(await svc.reorderQuestions(req.user, req.params.testId, req.body && req.body.ids)));
+exports.deleteQuestion =wrap(async (req, res) => res.json(await svc.deleteQuestion(req.user, req.params.testId, Number(req.params.qid))));

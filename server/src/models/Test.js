@@ -89,6 +89,23 @@ const Test = {
     await Test.afterBankChange(testId, true);
   },
   deleteQuestion: async (testId, qid) => { await db.query('DELETE FROM questions WHERE id = ? AND test_id = ?', [qid, testId]); await Test.afterBankChange(testId, true); },
+  // a changed question keeps its place. A change of the wording only (same options count, same answer) leaves running papers alone, since they still
+  // point at the right question; any other change restarts them, like every other change to the bank.
+  editQuestion: async (testId, qid, q, options, answer, explanation, restart) => {
+    await db.query('UPDATE questions SET body = ?, options = ?, answer_idx = ?, explanation = ? WHERE id = ? AND test_id = ?', [q, JSON.stringify(options), answer, explanation || null, qid, testId]);
+    if (restart) await Test.afterBankChange(testId, true); else await cache.del(`bank:${testId}`);
+  },
+  // ids: every question of the test, in the new order
+  reorderQuestions: async (testId, ids) => {
+    // a place is unique within a test, so every question first moves out of the way, then takes its new place (all or nothing)
+    await db.tx(async (t) => {
+      // (positions are SMALLINT UNSIGNED and a test has at most 500 questions, so 30000 + i is free and in range)
+      for (const [i, id] of ids.entries()) await t.query('UPDATE questions SET position = ? WHERE id = ? AND test_id = ?', [30000 + i, id, testId]);
+      for (const [i, id] of ids.entries()) await t.query('UPDATE questions SET position = ? WHERE id = ? AND test_id = ?', [i, id, testId]);
+    });
+    await Test.afterBankChange(testId, true);
+  },
+  submittedCount: async (testId) => Number((await db.one('SELECT COUNT(*) AS n FROM test_attempts WHERE test_id = ? AND submitted_at IS NOT NULL', [testId])).n),
   // Keeps marks = number of questions, drops in-progress papers (they index into the old bank) and clears the cached key.
   afterBankChange: async (testId, custom) => {
     await db.query('UPDATE tests SET marks = (SELECT COUNT(*) FROM questions WHERE test_id = ?), custom_bank = ? WHERE id = ?', [testId, custom ? 1 : 0, testId]);

@@ -167,4 +167,50 @@ test('audience of an "All students" quiz: one department and/or one year, enforc
   assert.equal((await put({ visibility: 'all', targetYear: 0.5 })).status, 400);
 });
 
+test('questions: edit in place, change the order, and the lock once students have submitted', async () => {
+  const fac = (await login('FAC1001')).token, other = (await login('FAC1002')).token, stu = (await login('VA22CSE1047')).token;
+  const mine = (await call('GET', '/author/courses', null, fac)).body.courses.map((c) => c.id);
+  const enrolled = (await call('GET', '/courses', null, stu)).body.courses.map((c) => c.id);
+  const course = mine.find((id) => enrolled.includes(id));
+  const quiz = (await call('POST', '/author/tests', { courseId: course, title: `Order ${Date.now()}`, durationSec: 600, minSubmitSec: 0, status: 'live' }, fac)).body;
+  for (const [q, answer] of [['First', 0], ['Second', 1], ['Third', 0]]) await call('POST', `/author/tests/${quiz.id}/questions`, { q, options: ['a', 'b', 'c'], answer }, fac);
+  const bank = async () => (await call('GET', `/author/tests/${quiz.id}/bank`, null, fac)).body;
+  let b = await bank();
+  assert.equal(b.submitted, 0);
+  const [q1, q2, q3] = b.questions.map((q) => q.id);
+
+  // edit keeps the place; any change is allowed before anyone submits
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/${q2}`, { q: 'Second, fixed', options: ['a', 'b'], answer: 0, explanation: 'why' }, fac)).status, 200);
+  b = await bank();
+  assert.deepEqual(b.questions.map((q) => [q.q, q.options.length, q.answer, q.explanation]), [['First', 3, 0, ''], ['Second, fixed', 2, 0, 'why'], ['Third', 3, 0, '']]);
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/${q2}`, { q: '', options: ['a', 'b'], answer: 0 }, fac)).status, 400, 'the same checks as a new question');
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/999999`, { q: 'x', options: ['a', 'b'], answer: 0 }, fac)).status, 404);
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/${q2}`, { q: 'x', options: ['a', 'b'], answer: 0 }, other)).status, 403, 'only the quiz\'s own staff');
+
+  // the order: every question once
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/order`, { ids: [q3, q1, q2] }, fac)).status, 200);
+  assert.deepEqual((await bank()).questions.map((q) => q.id), [q3, q1, q2]);
+  for (const ids of [[q3, q1], [q3, q1, q1], [q3, q1, 123456], 'x']) assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/order`, { ids }, fac)).status, 400, JSON.stringify(ids));
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/order`, { ids: [q1, q2, q3] }, other)).status, 403);
+  // the student sees the new order
+  const started = (await call('POST', `/tests/${quiz.id}/attempts`, { camOk: true }, stu)).body.attempt;
+  assert.ok(started && started.paper.length === 3);
+  const state = started.paper.map(() => ({ ans: 0, flag: false, seen: true }));
+  assert.equal((await call('POST', `/attempts/${started.id}/submit`, { state }, stu)).status, 200);
+
+  // submitted: the wording can still be fixed; the order, the answer, the options count and Delete are locked
+  b = await bank();
+  assert.equal(b.submitted, 1);
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/${q3}`, { q: 'Third (typo fixed)', options: ['a', 'b', 'c (fixed)'], answer: 0, explanation: 'added' }, fac)).status, 200, 'wording only');
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/${q3}`, { q: 'Third', options: ['a', 'b', 'c'], answer: 2 }, fac)).status, 409, 'the correct answer is locked');
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/${q3}`, { q: 'Third', options: ['a', 'b'], answer: 0 }, fac)).status, 409, 'the number of options is locked');
+  assert.equal((await call('PUT', `/author/tests/${quiz.id}/questions/order`, { ids: [q1, q2, q3] }, fac)).status, 409, 'the order is locked');
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}/questions/${q1}`, null, fac)).status, 409, 'Delete is locked');
+  b = await bank();
+  assert.deepEqual(b.questions.map((q) => [q.id, q.q]), [[q3, 'Third (typo fixed)'], [q1, 'First'], [q2, 'Second, fixed']], 'nothing else changed');
+  assert.equal(b.questions[0].answer, 0);
+  // adding at the end is still allowed (it does not move any question)
+  assert.equal((await call('POST', `/author/tests/${quiz.id}/questions`, { q: 'Fourth', options: ['a', 'b'], answer: 1 }, fac)).status, 201);
+});
+
 test.after(() => { /* the API is a separate process; nothing to close here */ });

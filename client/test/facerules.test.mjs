@@ -1,7 +1,7 @@
 // The face-check rules: turning the head into degrees, and turning one reading a second into episodes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { yawDegrees, createTracker, statusOf, planFor, WARNING } from '../src/utils/faceRules.js';
+import { yawDegrees, createTracker, statusOf, planFor, WARNING, WARNING_SHORT } from '../src/utils/faceRules.js';
 
 const CFG = () => ({ none: { on: true, sec: 6 }, multi: { on: true, sec: 3 }, away: { on: true, sec: 6, deg: 40 } });
 // key points of a face looking straight ahead: eyes 0.2 apart at y .4, nose between them and lower
@@ -86,6 +86,9 @@ test('status lines, and what each proctoring mode does with an episode', () => {
   assert.deepEqual(planFor('full', false), { warn: false, record: true, photo: true }, 'full: the warning follows the admin\'s switch');
   assert.deepEqual(planFor('off', true), { warn: false, record: false, photo: false });
   for (const w of Object.values(WARNING)) assert.doesNotMatch(w, /record|saved|photo|report|log/i, 'the wording never claims anything is kept');
+  // the camera tag (design D): one short tag for every warning, short enough for two lines under the phone's camera picture
+  assert.deepEqual(Object.keys(WARNING_SHORT).sort(), Object.keys(WARNING).sort());
+  for (const w of Object.values(WARNING_SHORT)) assert.ok(w.length <= 20 && !/record|saved|photo/i.test(w), w);
 });
 
 test('the phone check: its own tracker, its own seconds, the same forgiving rules, and truthful words', () => {

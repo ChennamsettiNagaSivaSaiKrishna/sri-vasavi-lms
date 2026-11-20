@@ -4,7 +4,7 @@ import Icon from './Icon.jsx';
 
 // Side panel (quiz settings, bulk user update, subject editor): slides in from the right on a computer and fills the screen on a phone. The list behind it never moves, Save and
 // Cancel stay in view, Esc / the close button / the phone's back gesture close it, and focus goes back to the button that opened it.
-export default function SidePanel({ title, dirty, onClose, footer, children }) {
+export default function SidePanel({ title, dirty, onClose, footer, children, wide = false }) {
   const box = useRef(null);
   const [on, setOn] = useState(false);
   const closeRef = useRef(onClose);
@@ -37,7 +37,7 @@ export default function SidePanel({ title, dirty, onClose, footer, children }) {
   return createPortal(
     <>
       <div className={`qp-ov ${on ? 'on' : ''}`} onClick={() => { if (!dirty) onClose(); }} aria-hidden="true" />
-      <aside ref={box} className={`qp ${on ? 'on' : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={key}>
+      <aside ref={box} className={`qp ${wide ? 'wide' : ''} ${on ? 'on' : ''}`} role="dialog" aria-modal="true" aria-label={title} onKeyDown={key}>
         <header className="qp-head"><h2>{title}</h2><button type="button" className="qp-x" onClick={onClose} aria-label="Close"><Icon name="x" /></button></header>
         <div className="qp-body">{children}</div>
         <footer className="qp-foot">{footer}</footer>
