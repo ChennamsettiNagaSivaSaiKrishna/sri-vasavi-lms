@@ -187,4 +187,4 @@ async function rosterCount(t) {
   return Number((await db.one(`SELECT COUNT(*) AS n FROM students s WHERE ${w.join(' AND ')}`, p)).n);
 }
 
-module.exports = { pick, resolve, getAudience, setAudience, sheet, grant, rosterCount, MAX_EXTRA };
+module.exports = { pick, resolve, getAudience, setAudience, sheet, grant, rosterCount, rosterWhere, MAX_EXTRA };

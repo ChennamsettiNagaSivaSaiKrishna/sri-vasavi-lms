@@ -24,3 +24,6 @@ exports.grantAttempts = wrap(async (req, res) => res.json(await audience.grant(r
 exports.editQuestion = wrap(async (req, res) => res.json(await svc.editQuestion(req.user, req.params.testId, Number(req.params.qid), req.body || {})));
 exports.reorderQuestions = wrap(async (req, res) => res.json(await svc.reorderQuestions(req.user, req.params.testId, req.body && req.body.ids)));
 exports.deleteQuestion =wrap(async (req, res) => res.json(await svc.deleteQuestion(req.user, req.params.testId, Number(req.params.qid))));
+const quizPeople = require('../services/quizPeopleService');
+exports.counts = wrap(async (req, res) => res.json(await quizPeople.counts(req.user)));
+exports.people = wrap(async (req, res) => res.json(await quizPeople.people(req.user, req.params.testId, req.query)));

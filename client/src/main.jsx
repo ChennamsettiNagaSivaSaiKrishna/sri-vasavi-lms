@@ -19,6 +19,7 @@ import './styles/scholars.css';
 import './styles/quizform.css';
 import './styles/phonenav.css';
 import './styles/today.css';
+import './styles/quizpeople.css';
 import { loadAppFonts } from './utils/fonts.js';
 
 loadAppFonts();

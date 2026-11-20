@@ -123,6 +123,8 @@ router.put('/subjects/:courseId/faculty', subjectMgr, subjects.assign);
 
 // --- quiz authoring
 router.get('/author/tests', quizMgr, quiz.list);
+router.get('/author/tests/counts', quizMgr, quiz.counts);              // taking now / submitted / not started for every published quiz (the clay tiles)
+router.get('/author/tests/:testId/people', quizMgr, quiz.people);    // who is in one of those groups, with the submitted ranked by score
 router.post('/author/tests', studio, quiz.create);
 router.put('/author/tests/:testId', quizMgr, quiz.update);
 router.delete('/author/tests/:testId', quizMgr, quiz.remove); // to Deleted (restorable)

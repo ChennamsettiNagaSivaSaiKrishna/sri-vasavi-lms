@@ -14,6 +14,7 @@ import { loadXLSX } from '../utils/xlsx.js';
 import { StudentPicker, AttemptsPanel } from './QuizStudents.jsx';
 import QuestionsEditor from '../components/QuestionsEditor.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
+import { QuizTiles, QuizPeoplePanel, isOpen } from './QuizPeople.jsx';
 import { useRemembered, matches, Hl, SearchBox, Chips } from '../components/ListFilters.jsx';
 
 const ST_CHIPS = [['all', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['upcoming', 'Upcoming'], ['completed', 'Closed']];
@@ -518,10 +519,22 @@ export default function Quizzes() {
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(null);
   const [attemptsFor, setAttemptsFor] = useState(null);
+  const [people, setPeople] = useState(null); // { test, group }: the side panel a clay tile opens
+  const [counts, setCounts] = useState({}); // quiz id -> { now, done, not }
   const load = useCallback(async () => {
     try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setDeleted(t.deleted || []); setProctor(t.proctor || null); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  // the numbers on the clay tiles: once with the list, then every 30 s while a live quiz is listed and the page is on screen
+  const loadCounts = useCallback(() => api.get('/author/tests/counts').then((d) => setCounts(d.counts || {})).catch(() => {}), []);
+  const anyLive = !!tests && tests.some(isOpen);
+  useEffect(() => { if (tests) loadCounts(); }, [tests, loadCounts]);
+  useEffect(() => {
+    if (!anyLive) return undefined;
+    const h = setInterval(() => { if (document.visibilityState === 'visible') loadCounts(); }, 30000);
+    return () => clearInterval(h);
+  }, [anyLive, loadCounts]);
+  const fresh = useCallback((id, c) => setCounts((x) => ({ ...x, [id]: c })), []);
 
   // Save the form. A new quiz is created first, then its questions are saved with it, then (Save & publish) it is published: if publishing is not
   // possible yet, the quiz stays a draft and the reason is shown.
@@ -619,6 +632,7 @@ export default function Quizzes() {
         {canCreate && <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="plus" /> New quiz</button>}</header>
       {form && <QuizPanel key={form.id || 'new'} initial={form} courses={courses} departments={departments} proctor={proctor} saving={saving} onSave={save} onClose={() => setForm(null)} onBankChanged={load} />}
       {attemptsFor && <AttemptsPanel key={attemptsFor.id} test={attemptsFor} onClose={() => setAttemptsFor(null)} />}
+      {people && <QuizPeoplePanel key={people.test.id} test={people.test} group={people.group} onCounts={fresh} onClose={() => setPeople(null)} />}
       {tests && (
         <div className="seg qz-tabs" role="tablist" aria-label="Quizzes">
           <button type="button" role="tab" aria-selected={tab === 'active'} className={tab === 'active' ? 'on' : ''} onClick={() => setTab('active')}>Quizzes <span className="qz-n">{tests.length}</span></button>
@@ -667,8 +681,8 @@ export default function Quizzes() {
                   <span><Icon name="redo" /> {t.maxAttempts} {t.maxAttempts === 1 ? 'attempt' : 'attempts'} each</span>
                   <span><Icon name="users" /> {audienceOf(t, departments)}</span>
                   <span><Icon name="camera" /> {mode}{t.customised ? ' · customised' : ''}</span>
-                  {t.status !== 'draft' && <span><Icon name="check" /> {t.submitted} submitted</span>}
                 </div>
+                {t.status !== 'draft' && <QuizTiles t={t} c={counts[t.id]} onOpen={(group) => setPeople({ test: t, group })} />}
                 <div className="row gap tc-actions">
                   {t.status === 'draft' && <button className="btn btn-sm btn-primary" onClick={() => publish(t)} title={t.questionCount ? '' : 'Add questions first'}><Icon name="check" /> Publish</button>}
                   {t.status === 'live' && <button className="btn btn-sm" onClick={() => setStatus(t, 'completed')}>Close quiz</button>}
