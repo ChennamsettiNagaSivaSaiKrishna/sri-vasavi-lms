@@ -144,6 +144,8 @@ const env = require('../src/config/env');
   if (!(await has('student_badges', 'showcase'))) await step('student_badges.showcase', () => conn.query('ALTER TABLE student_badges ADD COLUMN showcase TINYINT UNSIGNED NULL'));
   if (!(await has('students', 'attendance_from'))) await step('students.attendance_from', () => conn.query('ALTER TABLE students ADD COLUMN attendance_from DATE NULL'));
   if (!(await has('students', 'deleted_at'))) await step('students.deleted_at', () => conn.query('ALTER TABLE students ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(4000) NULL'));
+  // deleting a quiz hides it (restorable from the Deleted tab on the Quizzes page) instead of erasing it
+  if (!(await has('tests', 'deleted_at'))) await step('tests.deleted_at', () => conn.query('ALTER TABLE tests ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL'));
 
   await conn.end();
   console.log(`Schema applied to ${env.db.database}`);

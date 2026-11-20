@@ -267,6 +267,8 @@ CREATE TABLE IF NOT EXISTS tests (
   max_attempts      TINYINT UNSIGNED NOT NULL DEFAULT 1,                -- how many times each student may take the quiz (the best score counts); staff can add extra attempts per student (test_attempt_grants)
   proctored         TINYINT(1) NOT NULL DEFAULT 1,                       -- 1: the camera check, photos and focus rules apply to this quiz; 0: a plain quiz (only counts when the admin lets faculty choose per quiz)
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
+  deleted_at        DATETIME NULL,                                       -- set when the quiz was deleted: students no longer see it, nothing is erased until it is deleted forever
+  deleted_by        BIGINT UNSIGNED NULL,
   KEY ix_test_tenant (tenant_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

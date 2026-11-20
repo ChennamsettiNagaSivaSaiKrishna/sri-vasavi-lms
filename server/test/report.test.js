@@ -213,4 +213,58 @@ test('questions: edit in place, change the order, and the lock once students hav
   assert.equal((await call('POST', `/author/tests/${quiz.id}/questions`, { q: 'Fourth', options: ['a', 'b'], answer: 1 }, fac)).status, 201);
 });
 
+test('delete a quiz: Deleted tab, students lose it at once (a running attempt can finish), restore as a draft, delete forever', async () => {
+  const fac = (await login('FAC1001')).token, other = (await login('FAC1002')).token, admin = (await login('ADMIN01')).token, stu = (await login('VA22CSE1047')).token;
+  const mine = (await call('GET', '/author/courses', null, fac)).body.courses.map((c) => c.id);
+  const enrolled = (await call('GET', '/courses', null, stu)).body.courses.map((c) => c.id);
+  const course = mine.find((id) => enrolled.includes(id));
+  const quiz = (await call('POST', '/author/tests', { courseId: course, title: `Delete ${Date.now()}`, durationSec: 600, minSubmitSec: 0, status: 'live', maxAttempts: 2 }, fac)).body;
+  for (const [q, answer] of [['One', 0], ['Two', 1]]) await call('POST', `/author/tests/${quiz.id}/questions`, { q, options: ['a', 'b'], answer }, fac);
+  const lists = async (tok) => (await call('GET', '/author/tests', null, tok)).body;
+  const studentSees = async () => (await call('GET', '/tests', null, stu)).body.tests.some((t) => t.id === quiz.id);
+  assert.ok(await studentSees());
+  const started = (await call('POST', `/tests/${quiz.id}/attempts`, { camOk: true }, stu)).body.attempt;
+  assert.ok(started);
+
+  // only the quiz's own staff may delete it
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}`, null, other)).status, 403);
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}/forever`, null, fac)).status, 404, 'delete forever only from Deleted');
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}`, null, fac)).status, 200);
+  let l = await lists(fac);
+  assert.ok(!l.tests.some((t) => t.id === quiz.id), 'gone from the quiz list');
+  const gone = l.deleted.find((t) => t.id === quiz.id);
+  assert.ok(gone && gone.deletedAt > 0 && gone.deletedBy && gone.attempts === 1, 'in Deleted, with when, who and the attempts it keeps');
+  assert.ok((await lists(admin)).deleted.some((t) => t.id === quiz.id), 'the admin sees it in Deleted too');
+  assert.ok(!(await lists(other)).deleted.some((t) => t.id === quiz.id), 'another faculty member does not');
+
+  // students: gone at once, no new attempt, no report; the attempt already running can still be submitted
+  assert.equal(await studentSees(), false);
+  assert.equal((await call('POST', `/tests/${quiz.id}/attempts`, { camOk: true }, stu)).status, 404);
+  assert.equal((await call('POST', `/attempts/${started.id}/submit`, { state: started.paper.map(() => ({ ans: 0, flag: false, seen: true })) }, stu)).status, 200, 'a running attempt can finish');
+  assert.notEqual((await call('GET', `/tests/${quiz.id}/report`, null, stu)).status, 200);
+  // while deleted it cannot be edited, published or have questions changed
+  assert.equal((await call('GET', `/author/tests/${quiz.id}/bank`, null, fac)).status, 404);
+  assert.equal((await call('POST', `/author/tests/${quiz.id}/publish`, null, fac)).status, 404);
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}`, null, fac)).status, 404, 'already deleted');
+
+  // restore: back as a draft with its questions and attempts
+  assert.equal((await call('POST', `/author/tests/${quiz.id}/restore`, null, other)).status, 403);
+  assert.equal((await call('POST', `/author/tests/${quiz.id}/restore`, null, fac)).status, 200);
+  l = await lists(fac);
+  const back = l.tests.find((t) => t.id === quiz.id);
+  assert.ok(back && back.status === 'draft' && back.questionCount === 2 && back.submitted === 1, 'a draft, with its questions and the submitted attempt');
+  assert.ok(!l.deleted.some((t) => t.id === quiz.id));
+  assert.equal(await studentSees(), false, 'a draft: students still do not see it');
+  assert.equal((await call('POST', `/author/tests/${quiz.id}/restore`, null, fac)).status, 404, 'not in Deleted any more');
+
+  // delete forever: everything goes; the admin can do it too
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}`, null, fac)).status, 200);
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}/forever`, null, other)).status, 403);
+  assert.equal((await call('DELETE', `/author/tests/${quiz.id}/forever`, null, admin)).status, 200);
+  l = await lists(fac);
+  assert.ok(!l.tests.some((t) => t.id === quiz.id) && !l.deleted.some((t) => t.id === quiz.id));
+  assert.equal((await call('POST', `/author/tests/${quiz.id}/restore`, null, fac)).status, 404);
+  assert.equal((await call('GET', `/tests/${quiz.id}/report`, null, stu)).status === 200, false);
+});
+
 test.after(() => { /* the API is a separate process; nothing to close here */ });

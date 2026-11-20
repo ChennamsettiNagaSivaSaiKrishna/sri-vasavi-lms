@@ -27,7 +27,7 @@ const Test = {
        JOIN courses c ON c.id = t.course_id AND c.deleted_at IS NULL
        LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id
        LEFT JOIN test_attempts a ON a.test_id = t.id AND a.student_id = me.id AND a.counted = 1
-      WHERE t.tenant_id = me.tenant_id AND t.status <> 'draft' AND ${CAN_SEE}
+      WHERE t.tenant_id = me.tenant_id AND t.status <> 'draft' AND t.deleted_at IS NULL AND ${CAN_SEE}
       ORDER BY t.position`, [studentId],
   ),
 
@@ -36,12 +36,12 @@ const Test = {
     `SELECT t.id, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
             c.title AS course, NULL AS attemptId, NULL AS submittedAt, NULL AS score, NULL AS total,
             (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount
-       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? AND c.deleted_at IS NULL ORDER BY t.position`, [tenantId],
+       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? AND c.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY t.position`, [tenantId],
   ),
 
   findForStudent: (studentId, testId) => db.one(
     `SELECT t.id, t.tenant_id AS tenantId, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank, t.proctored, c.title AS course, t.max_attempts AS maxAttempts, ${ATTEMPT_COUNTS}
-       FROM tests t JOIN students me ON me.id = ? LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL AND t.status <> 'draft' AND t.tenant_id = me.tenant_id AND ${CAN_SEE}`, [studentId, testId],
+       FROM tests t JOIN students me ON me.id = ? LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status <> 'draft' AND t.tenant_id = me.tenant_id AND ${CAN_SEE}`, [studentId, testId],
   ),
 
   find: (testId) => db.one("SELECT id, tenant_id AS tenantId, title, IF(closes_at IS NOT NULL AND closes_at <= NOW(3), 'completed', status) AS status, UNIX_TIMESTAMP(closes_at) * 1000 AS closesAt, duration_sec AS durationSec, min_submit_sec AS minSubmitSec, marks, shuffle_questions AS shuffleQuestions, shuffle_options AS shuffleOptions, visibility, allow_report AS allowReport, target_department_id AS targetDepartmentId, target_year AS targetYear, proctored FROM tests WHERE id = ?", [testId]),
@@ -70,12 +70,14 @@ const Test = {
   }).then(() => cache.del(`bank:${testId}`)),
 
   // ---- authoring ----
-  owner: (testId) => db.one('SELECT t.id, t.tenant_id AS tenantId, t.course_id AS courseId, t.created_by AS createdBy, c.department_id AS departmentId, c.owner_id AS ownerId FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL', [testId]),
-  listOwned: (tenantId, who) => db.query(
+  owner: (testId) => db.one('SELECT t.id, t.tenant_id AS tenantId, t.course_id AS courseId, t.created_by AS createdBy, c.department_id AS departmentId, c.owner_id AS ownerId, t.deleted_at AS deletedAt FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL', [testId]),
+  // the quizzes this person manages; deleted = true: the ones in Deleted, newest first, with when, by whom and how many attempts they keep
+  listOwned: (tenantId, who, deleted = false) => db.query(
     `SELECT t.id, t.course_id AS courseId, t.title, t.status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.max_attempts AS maxAttempts, t.questions_per_student AS questionsPerStudent, t.proctored, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
             c.title AS course, (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount, (SELECT COUNT(*) FROM test_audience ta WHERE ta.test_id = t.id) AS selectedCount,
-            (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.counted = 1 AND a.submitted_at IS NOT NULL) AS submitted
-       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? AND c.deleted_at IS NULL ${who && who.userId ? 'AND (t.created_by = ? OR (t.created_by IS NULL AND c.owner_id = ?))' : ''}${who && who.deptIds ? `AND c.department_id IN (${who.deptIds.length ? who.deptIds.map(() => '?').join(',') : 'NULL'})` : ''} ORDER BY t.position, t.title`,
+            (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.counted = 1 AND a.submitted_at IS NOT NULL) AS submitted,
+            (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id) AS attempts, UNIX_TIMESTAMP(t.deleted_at) * 1000 AS deletedAt, (SELECT d.name FROM students d WHERE d.id = t.deleted_by) AS deletedBy, t.deleted_by AS deletedById
+       FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.tenant_id = ? AND c.deleted_at IS NULL AND t.deleted_at IS ${deleted ? 'NOT NULL' : 'NULL'} ${who && who.userId ? 'AND (t.created_by = ? OR (t.created_by IS NULL AND c.owner_id = ?))' : ''}${who && who.deptIds ? `AND c.department_id IN (${who.deptIds.length ? who.deptIds.map(() => '?').join(',') : 'NULL'})` : ''} ORDER BY ${deleted ? 't.deleted_at DESC' : 't.position, t.title'}`,
     who && who.userId ? [tenantId, who.userId, who.userId] : who && who.deptIds ? [tenantId, ...who.deptIds] : [tenantId],
   ),
   create: (tenantId, t) => db.query('INSERT INTO tests (id, tenant_id, course_id, title, status, window_label, duration_sec, min_submit_sec, closes_at, shuffle_questions, shuffle_options, visibility, target_department_id, target_year, allow_report, created_by, max_attempts, questions_per_student, proctored, marks, position) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,100)',
@@ -104,6 +106,31 @@ const Test = {
       for (const [i, id] of ids.entries()) await t.query('UPDATE questions SET position = ? WHERE id = ? AND test_id = ?', [i, id, testId]);
     });
     await Test.afterBankChange(testId, true);
+  },
+  // Delete: students stop seeing the quiz (a running attempt can still be finished); nothing is erased. Restore brings it back as a draft.
+  softDelete: (testId, by) => db.query('UPDATE tests SET deleted_at = NOW(), deleted_by = ? WHERE id = ? AND deleted_at IS NULL', [by, testId]),
+  restore: (testId) => db.query("UPDATE tests SET deleted_at = NULL, deleted_by = NULL, status = 'draft' WHERE id = ? AND deleted_at IS NOT NULL", [testId]),
+  // Delete forever: the quiz, its questions, attempts, proctoring events and photos, extra attempts and chosen students. A course item that
+  // pointed at it stays and says the quiz is no longer available. Returns the stored photo files for the caller to remove from disk.
+  purge: async (testId) => {
+    const res = await db.tx(async (t) => {
+      const attemptIds = (await t.query('SELECT id FROM test_attempts WHERE test_id = ?', [testId])).map((a) => a.id);
+      let files = [];
+      if (attemptIds.length) {
+        const ph = attemptIds.map(() => '?').join(',');
+        files = (await t.query(`SELECT file_path AS filePath FROM proctor_captures WHERE attempt_id IN (${ph})`, attemptIds)).map((c) => c.filePath).filter(Boolean);
+        await t.query(`DELETE FROM proctor_captures WHERE attempt_id IN (${ph})`, attemptIds);
+        await t.query(`DELETE FROM proctor_events WHERE attempt_id IN (${ph})`, attemptIds);
+        await t.query(`DELETE FROM test_attempts WHERE id IN (${ph})`, attemptIds);
+      }
+      const items = (await t.query('SELECT id, course_id AS courseId FROM topic_items WHERE test_id = ?', [testId]));
+      await t.query('UPDATE topic_items SET test_id = NULL WHERE test_id = ?', [testId]);
+      for (const table of ['test_audience', 'test_attempt_grants', 'questions']) await t.query(`DELETE FROM ${table} WHERE test_id = ?`, [testId]);
+      await t.query('DELETE FROM tests WHERE id = ?', [testId]);
+      return { files, items };
+    });
+    await cache.del(`bank:${testId}`, `tmeta:${testId}`, ...res.items.flatMap((i) => [`item:${i.id}`, `catalog:${i.courseId}`]));
+    return res.files;
   },
   submittedCount: async (testId) => Number((await db.one('SELECT COUNT(*) AS n FROM test_attempts WHERE test_id = ? AND submitted_at IS NOT NULL', [testId])).n),
   // Keeps marks = number of questions, drops in-progress papers (they index into the old bank) and clears the cached key.

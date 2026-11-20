@@ -56,7 +56,7 @@ const Course = {
     const rows = await db.query(
       `SELECT u.id AS unitId, u.position AS unitPos, u.title AS unitTitle, t.id AS topicId, t.position AS topicPos, t.title AS topicTitle,
               i.id AS itemId, i.kind, i.title AS itemTitle, i.src, i.duration_sec AS duration, i.pages, i.body, i.file_name AS fileName, (i.file_path IS NOT NULL) AS hasFile, i.test_id AS testId, UNIX_TIMESTAMP(i.created_at) * 1000 AS createdAt, UNIX_TIMESTAMP(i.updated_at) * 1000 AS updatedAt,
-              q.title AS quizTitle, q.duration_sec AS quizDuration, IF(q.questions_per_student IS NOT NULL AND q.questions_per_student < q.marks, q.questions_per_student, q.marks) AS quizMarks, q.status AS quizStatus, UNIX_TIMESTAMP(q.closes_at) * 1000 AS quizClosesAt
+              IF(q.deleted_at IS NULL, q.title, NULL) AS quizTitle, q.duration_sec AS quizDuration, IF(q.questions_per_student IS NOT NULL AND q.questions_per_student < q.marks, q.questions_per_student, q.marks) AS quizMarks, q.status AS quizStatus, UNIX_TIMESTAMP(q.closes_at) * 1000 AS quizClosesAt
          FROM units u LEFT JOIN topics t ON t.unit_id = u.id LEFT JOIN topic_items i ON i.topic_id = t.id LEFT JOIN tests q ON q.id = i.test_id
         WHERE u.course_id = ? ORDER BY u.position, t.position, i.position`, [courseId],
     );

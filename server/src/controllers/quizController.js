@@ -1,9 +1,12 @@
 const svc = require('../services/quizService');
 const { wrap } = require('../utils/errors');
 
-exports.list = wrap(async (req, res) => { const p = await require('../services/proctorPolicy').policy(req.user.tenantId); res.json({ tests: await svc.list(req.user), proctor: { perQuiz: p.perQuiz, default: p.default, modes: p.allowed, defaultMode: p.defaultMode } }); });
+exports.list = wrap(async (req, res) => { const p = await require('../services/proctorPolicy').policy(req.user.tenantId); res.json({ tests: await svc.list(req.user), deleted: await svc.listDeleted(req.user), proctor: { perQuiz: p.perQuiz, default: p.default, modes: p.allowed, defaultMode: p.defaultMode } }); });
 exports.create = wrap(async (req, res) => res.status(201).json(await svc.create(req.user, req.body || {})));
 exports.update = wrap(async (req, res) => res.json(await svc.update(req.user, req.params.testId, req.body || {})));
+exports.remove = wrap(async (req, res) => res.json(await svc.remove(req.user, req.params.testId)));
+exports.restore = wrap(async (req, res) => res.json(await svc.restore(req.user, req.params.testId)));
+exports.purge = wrap(async (req, res) => res.json(await svc.purge(req.user, req.params.testId)));
 exports.publish = wrap(async (req, res) => res.json(await svc.publish(req.user, req.params.testId)));
 exports.unpublish = wrap(async (req, res) => res.json(await svc.unpublish(req.user, req.params.testId)));
 exports.bank = wrap(async (req, res) => res.json(await svc.bank(req.user, req.params.testId)));

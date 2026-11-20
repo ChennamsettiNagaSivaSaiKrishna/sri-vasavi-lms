@@ -395,6 +395,18 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
   );
 }
 
+// Delete forever: the button only works once the tick box says the person understands everything is erased
+function ForeverConfirm({ test: t, onCancel, onConfirm }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <>
+      <div className="qz-note bad"><b>This cannot be undone.</b><span>The quiz{t.questionCount ? <>, its {t.questionCount === 1 ? 'question' : `${t.questionCount} questions`}</> : null}{t.attempts ? <>, <b>{t.attempts === 1 ? '1 attempt with its result' : `${t.attempts} attempts with their results`}</b></> : null} and its proctoring photos are erased. Its scores disappear from progress and reports.</span></div>
+      <label className="qz-sure"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /><span>I understand this erases everything for this quiz.</span></label>
+      <div className="modal-actions"><button type="button" className="btn" onClick={onCancel}>Cancel</button><button type="button" className="btn btn-danger" disabled={!sure} onClick={onConfirm}>Delete forever</button></div>
+    </>
+  );
+}
+
 // the "⋯ More" menu on a quiz card
 function MoreMenu({ items }) {
   const [open, setOpen] = useState(false);
@@ -416,7 +428,10 @@ function MoreMenu({ items }) {
       <button type="button" className="btn btn-sm" aria-haspopup="menu" aria-expanded={open} onClick={toggle}><Icon name="more" /> More</button>
       {open && (
         <div className={`tc-pop ${up ? 'up' : ''}`} role="menu">
-          {items.filter(Boolean).map(([label, icon, fn]) => <button key={label} type="button" role="menuitem" onClick={() => { setOpen(false); fn(); }}><Icon name={icon} /> {label}</button>)}
+          {items.filter(Boolean).map(([label, icon, fn, danger]) => [
+            danger && <hr key={`${label}-hr`} aria-hidden="true" />,
+            <button key={label} type="button" role="menuitem" className={danger ? 'tc-danger' : ''} onClick={() => { setOpen(false); fn(); }}><Icon name={icon} /> {label}</button>,
+          ])}
         </div>
       )}
     </div>
@@ -428,6 +443,8 @@ export default function Quizzes() {
   const { user } = useAuth();
   const canCreate = user.activeRole !== 'hod'; // an HOD edits and manages the quizzes of the department; faculty and the admin publish them
   const [tests, setTests] = useState(null);
+  const [deleted, setDeleted] = useState([]); // the Deleted tab: quizzes students no longer see, until they are restored or deleted forever
+  const [tab, setTab] = useState('active');
   const [courses, setCourses] = useState([]);
   const [departments, setDepartments] = useState([]);
   useEffect(() => { api.get('/meta/departments').then((d) => setDepartments(d.departments || [])).catch(() => {}); }, []);
@@ -437,7 +454,7 @@ export default function Quizzes() {
   const [open, setOpen] = useState(null);
   const [attemptsFor, setAttemptsFor] = useState(null);
   const load = useCallback(async () => {
-    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setProctor(t.proctor || null); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
+    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setDeleted(t.deleted || []); setProctor(t.proctor || null); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
@@ -489,6 +506,25 @@ export default function Quizzes() {
     body: <><p>Students will no longer see this quiz. Attempts already taken are kept, and a student who is in the middle of an attempt can still finish it.</p><p className="muted small">It goes back to a draft; publish it again whenever you like.</p></>,
     actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Unpublish', cls: 'btn-primary', onClick: async (c) => { c(); try { await api.post(`/author/tests/${t.id}/unpublish`); toast('Back to a draft: students cannot see it', 'success'); load(); } catch (e) { toast(e.message, 'warn'); } } }],
   });
+  // Delete: to the Deleted tab (students stop seeing it; nothing is erased). Restore: back as a draft. Delete forever: erased, after a tick box.
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const remove = (t) => modal({
+    title: `Delete “${t.title}”?`,
+    body: <>{t.status === 'live' && <div className="qz-note warn"><b>This quiz is live.</b><span>Students stop seeing it at once. Anyone in the middle of it can still finish.</span></div>}
+      <ul className="qz-facts"><li><Icon name="check" /><span>{t.attempts ? <><b>{plural(t.attempts, 'attempt', 'attempts')}</b> and {t.attempts === 1 ? 'its result are' : 'their results are'} kept.</> : 'No one has taken it yet.'} {t.questionCount ? `Its ${plural(t.questionCount, 'question is', 'questions are')} kept.` : 'It has no questions.'}</span></li>
+        <li><Icon name="undo" /><span>It moves to <b>Deleted</b>. You can restore it as a draft at any time.</span></li></ul></>,
+    actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Delete quiz', cls: 'btn-danger', onClick: async (c) => { c(); try { await api.del(`/author/tests/${t.id}`); toast('Moved to Deleted. Restore it from the Deleted tab.', 'success'); if (open === t.id) setOpen(null); load(); } catch (e) { toast(e.message, 'warn'); } } }],
+  });
+  const restore = async (t) => {
+    try { await api.post(`/author/tests/${t.id}/restore`); toast(`Restored as a draft: “${t.title}”`, 'success'); load(); } catch (e) { toast(e.message, 'warn'); }
+  };
+  const forever = (t) => {
+    const close = modal({
+      title: `Delete “${t.title}” forever?`, tone: 'danger',
+      body: <ForeverConfirm test={t} onCancel={() => close()} onConfirm={async () => { close(); try { await api.del(`/author/tests/${t.id}/forever`); toast(`Deleted forever: “${t.title}”`, 'success'); load(); } catch (e) { toast(e.message, 'warn'); } }} />,
+      actions: [],
+    });
+  };
   const blank = { title: '', courseId: '', minutes: '30', lockMinutes: '5', status: 'draft', windowLabel: '' };
   const editForm = (t) => ({ ...t, minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) });
 
@@ -498,7 +534,29 @@ export default function Quizzes() {
         {canCreate && <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="plus" /> New quiz</button>}</header>
       {form && <QuizPanel key={form.id || 'new'} initial={form} courses={courses} departments={departments} proctor={proctor} saving={saving} onSave={save} onClose={() => setForm(null)} onBankChanged={load} />}
       {attemptsFor && <AttemptsPanel key={attemptsFor.id} test={attemptsFor} onClose={() => setAttemptsFor(null)} />}
-      {!tests ? <Loader inline label="Loading…" /> : (
+      {tests && (
+        <div className="seg qz-tabs" role="tablist" aria-label="Quizzes">
+          <button type="button" role="tab" aria-selected={tab === 'active'} className={tab === 'active' ? 'on' : ''} onClick={() => setTab('active')}>Quizzes <span className="qz-n">{tests.length}</span></button>
+          <button type="button" role="tab" aria-selected={tab === 'deleted'} className={tab === 'deleted' ? 'on' : ''} onClick={() => setTab('deleted')}>Deleted <span className="qz-n">{deleted.length}</span></button>
+        </div>
+      )}
+      {!tests ? <Loader inline label="Loading…" /> : tab === 'deleted' ? (
+        <div style={{ display: 'grid', gap: 16 }}>
+          {deleted.length ? <p className="muted small">Students cannot see these. Restore brings a quiz back as a draft with its questions and attempts.</p> : null}
+          {deleted.map((t) => (
+            <article key={t.id} className="test-card clay qz-gone" style={{ display: 'grid', gap: 10 }}>
+              <div className="tc-top"><span className="chip qz-chip-gone">Deleted · students cannot see it</span></div>
+              <h3>{t.title}</h3><p className="muted">{t.course}</p>
+              <p className="muted small">Deleted {when(t.deletedAt)} by {t.deletedById === user.id ? 'you' : t.deletedBy || 'someone'} · {t.attempts ? `${plural(t.attempts, 'attempt', 'attempts')} kept` : 'no attempts'} · {t.questionCount ? `${plural(t.questionCount, 'question', 'questions')} kept` : 'no questions'}</p>
+              <div className="row gap tc-actions">
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => restore(t)}><Icon name="undo" /> Restore as draft</button>
+                <button type="button" className="btn btn-sm qz-forever" onClick={() => forever(t)}><Icon name="trash" /> Delete forever…</button>
+              </div>
+            </article>
+          ))}
+          {!deleted.length && <div className="qz-empty"><b>Nothing deleted</b><span>Quizzes you delete wait here until you restore them or delete them forever.</span></div>}
+        </div>
+      ) : (
         <div style={{ display: 'grid', gap: 16 }}>
           {tests.map((t) => {
             const closed = t.closesAt && t.closesAt <= Date.now();
@@ -525,6 +583,7 @@ export default function Quizzes() {
                     ['Edit settings', 'sliders', () => setForm(editForm(t))],
                     ['Attempts', 'redo', () => setAttemptsFor(t)],
                     t.status !== 'draft' && ['Unpublish', 'eyeOff', () => unpublish(t)],
+                    ['Delete quiz…', 'trash', () => remove(t), true],
                   ]} />
                 </div>
                 {open === t.id && <QuestionBank test={t} onChanged={load} onPublish={() => publish(t)} />}

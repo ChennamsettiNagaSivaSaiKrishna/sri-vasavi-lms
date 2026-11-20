@@ -1,4 +1,7 @@
 const crypto = require('crypto');
+const fsp = require('fs/promises');
+const path = require('path');
+const env = require('../config/env');
 const db = require('../config/db');
 const cache = require('../config/cache');
 const Test = require('../models/Test');
@@ -18,9 +21,12 @@ async function canManage(user, t) {
   if (user.role === 'hod') return !!t.departmentId && (await User.departmentIds(user.id)).includes(t.departmentId);
   return false;
 }
-async function assertOwn(user, testId) {
+// A deleted quiz can only be restored or deleted forever ({ deleted: true }); everything else waits until it is restored.
+async function assertOwn(user, testId, { deleted = false } = {}) {
   const t = await Test.owner(testId);
   if (!t || t.tenantId !== user.tenantId) throw notFound('Test not found');
+  if (deleted && !t.deletedAt) throw notFound('That quiz is not in Deleted');
+  if (!deleted && t.deletedAt) throw notFound('This quiz is in Deleted. Restore it first.');
   if (!(await canManage(user, t))) throw forbidden(user.role === 'hod' ? 'This quiz belongs to another department' : 'Only the faculty member who published this quiz, the HOD of its department or the admin can manage it', 'not_owner');
   return t;
 }
@@ -70,7 +76,37 @@ function clean(raw) {
   return { title, durationSec, minSubmitSec, status, windowLabel, closesAt, shuffleQuestions, shuffleOptions, visibility, targetDepartmentId, targetYear, allowReport, maxAttempts, questionsPerStudent, proctored };
 }
 
-const list = async (user) => (await Test.listOwned(user.tenantId, user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id })).map((t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: Number(t.proctored) !== 0, proctorMode: proctorPolicy.NAME[Number(t.proctored)] || 'full', selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent) }));
+const scope = async (user) => (user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id });
+const shape = (t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: Number(t.proctored) !== 0, proctorMode: proctorPolicy.NAME[Number(t.proctored)] || 'full', selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent), submitted: Number(t.submitted), attempts: Number(t.attempts), deletedAt: t.deletedAt == null ? null : Number(t.deletedAt), deletedById: t.deletedById == null ? null : Number(t.deletedById) });
+const list = async (user) => (await Test.listOwned(user.tenantId, await scope(user))).map(shape);
+const listDeleted = async (user) => (await Test.listOwned(user.tenantId, await scope(user), true)).map(shape);
+
+// Delete moves the quiz to Deleted: students stop seeing it at once (a student in the middle of it can still finish); nothing is erased.
+async function remove(user, testId) {
+  await assertOwn(user, testId);
+  await Test.softDelete(testId, user.id);
+  await bustCourse(testId);
+  return { ok: true };
+}
+// Restore brings it back as a draft, with its questions and attempts, so it never goes live again by surprise.
+async function restore(user, testId) {
+  await assertOwn(user, testId, { deleted: true });
+  await Test.restore(testId);
+  await bustCourse(testId);
+  return { ok: true };
+}
+// Delete forever (only from Deleted): the quiz, its questions, attempts, results and proctoring photos are erased.
+async function purge(user, testId) {
+  await assertOwn(user, testId, { deleted: true });
+  const files = await Test.purge(testId);
+  await Promise.all(files.map((f) => fsp.rm(path.join(env.storageDir, f), { force: true }).catch(() => {})));
+  return { ok: true };
+}
+// a course page that links the quiz shows it as no longer available while it is deleted
+async function bustCourse(testId) {
+  const items = await db.query('SELECT id, course_id AS courseId FROM topic_items WHERE test_id = ?', [testId]);
+  await cache.del(`tmeta:${testId}`, ...items.flatMap((i) => [`item:${i.id}`, `catalog:${i.courseId}`]));
+}
 
 // the department of a targeted quiz must be one of this college's
 async function checkDepartment(user, c) {
@@ -174,4 +210,4 @@ async function deleteQuestion(user, id, qid) {
   await Test.deleteQuestion(id, qid); return { ok: true };
 }
 
-module.exports = { canManage, assertOwn, list, create, update, publish, unpublish, bank, addQuestion, editQuestion, reorderQuestions, deleteQuestion };
+module.exports = { canManage, assertOwn, list, listDeleted, remove, restore, purge, create, update, publish, unpublish, bank, addQuestion, editQuestion, reorderQuestions, deleteQuestion };

@@ -125,6 +125,9 @@ router.put('/subjects/:courseId/faculty', subjectMgr, subjects.assign);
 router.get('/author/tests', quizMgr, quiz.list);
 router.post('/author/tests', studio, quiz.create);
 router.put('/author/tests/:testId', quizMgr, quiz.update);
+router.delete('/author/tests/:testId', quizMgr, quiz.remove); // to Deleted (restorable)
+router.post('/author/tests/:testId/restore', quizMgr, quiz.restore);
+router.delete('/author/tests/:testId/forever', quizMgr, quiz.purge);
 router.get('/author/tests/:testId/bank', quizMgr, quiz.bank);
 router.post('/author/tests/:testId/publish', quizMgr, quiz.publish);
 router.post('/author/tests/:testId/unpublish', quizMgr, quiz.unpublish);
