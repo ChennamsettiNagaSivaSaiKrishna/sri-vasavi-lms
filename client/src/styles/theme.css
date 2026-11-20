@@ -411,3 +411,15 @@ body.exam-mode .topbar { display: none; }
 .tbl td.acc-name { min-width: 210px; }
 .mchip b { flex: none; color: var(--accent); font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .mchip mark { background: #ffd95e; color: #3a2f00; border-radius: 4px; padding: 0 2px; }
+/* the video form: the length read from the video (Studio ItemForm) */
+.vl-read { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 9px 12px; border-radius: 12px; font-size: .88rem; font-weight: 600; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.vl-read .ic { width: 17px; height: 17px; flex: none; }
+.vl-read .btn { margin-left: auto; }
+.vl-read.busy { background: rgba(var(--accent-rgb), .1); color: rgb(var(--accent-rgb)); box-shadow: none; }
+.vl-read.ok { background: #dcf5e7; color: #17794a; box-shadow: none; }
+.vl-read.no { background: #fdecc8; color: #8a5a0c; box-shadow: none; align-items: flex-start; }
+.vl-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: vlSpin .8s linear infinite; flex: none; }
+@keyframes vlSpin { to { transform: rotate(360deg); } }
+:root[data-theme='dark'] .vl-read.ok { background: #143d29; color: #8fe3b4; }
+:root[data-theme='dark'] .vl-read.no { background: #4a3714; color: #ffd48a; }
+@media (prefers-reduced-motion: reduce) { .vl-spin { animation-duration: 2.4s; } }

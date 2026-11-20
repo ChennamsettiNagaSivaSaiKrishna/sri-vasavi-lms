@@ -6,10 +6,11 @@ import Icon from '../components/Icon.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
 import { api, uploadRaw } from '../api/client.js';
 import { useUI } from '../context/UIContext.jsx';
-import { fmt } from '../utils/format.js';
+import { fmt, parseDuration } from '../utils/format.js';
 import OutlineImport from './OutlineImport.jsx';
 import LengthCheck from './LengthCheck.jsx';
 import { probeLength, lengthIssue } from '../utils/mediaLength.js';
+import { youtubeId } from '../utils/youtube.js';
 
 // What a topic can hold. Everything added to one topic is shown together under it, so the student has one place to study that topic.
 const KIND = {
@@ -56,22 +57,37 @@ function AddPicker({ topic, onPick, onClose }) {
 }
 const BLANK = { video: { title: '', src: '', duration: '' }, material: { title: '', pages: '' }, note: { title: '', body: '' }, assignment: { title: '', body: '' }, quiz: { title: '', testId: '' } };
 
-// "12:30" or "750" -> seconds
-const parseDur = (v) => { const s = String(v).trim(); if (/^\d+:\d{1,2}$/.test(s)) { const [m, x] = s.split(':').map(Number); return m * 60 + x; } return Number(s); };
+const parseDur = parseDuration; // "4:26:52", "12:30" or "750" -> seconds
+const isLink = (s) => /^https?:\/\/\S+\.\S+/.test(String(s).trim());
 
 // Add or edit one item of a topic.
 function ItemForm({ kind, initial, onSave, onCancel, quizzes, courseId }) {
   const [f, setF] = useState(initial);
   const [busy, setBusy] = useState(false);
-  const [probe, setProbe] = useState(null); // null | 'busy' | { real }
+  // A video's length is read from the video itself (YouTube player or the file, in this browser) as soon as the link is in; it is typed only when it cannot be read.
+  // null = not read (an existing video keeps its saved length) | 'busy' | { real, was } | { fail: true }
+  const [probe, setProbe] = useState(null);
+  const seq = useRef(0);
+  const cur = useRef(f); cur.current = f;
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
-  const checkLength = async () => {
-    if (!f.src.trim()) return;
+  const readLength = async (src) => {
+    const id = ++seq.current;
     setProbe('busy');
-    const real = await probeLength(f.src.trim());
-    setProbe({ real });
-    if (real && !String(f.duration).trim()) set('duration', fmt(real)); // an empty duration is filled in with the real length
+    const real = await probeLength(src.trim());
+    if (id !== seq.current) return; // the link changed while this one was being read
+    if (!real) { setProbe({ fail: true }); if (src.trim() !== String(initial.src || '').trim()) set('duration', ''); return; } // a new link: the old length does not belong to it
+    setProbe({ real, was: parseDur(cur.current.duration) || null });
+    set('duration', fmt(real));
   };
+  // a new link (pasted or typed) is read after a short pause; the saved link of a video being edited is not read again unless asked
+  useEffect(() => {
+    if (kind !== 'video') return undefined;
+    const src = String(f.src || '').trim();
+    if (!isLink(src) || (initial.id && src === String(initial.src || '').trim())) { seq.current++; setProbe(null); return undefined; }
+    const t = setTimeout(() => readLength(src), 600);
+    return () => clearTimeout(t);
+  }, [f.src]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lengthOk = kind !== 'video' || (probe !== 'busy' && parseDur(f.duration) > 0);
   const submit = async (e) => {
     e.preventDefault(); setBusy(true);
     try { await onSave({ kind, ...f, duration: kind === 'video' ? parseDur(f.duration) : undefined }); } finally { setBusy(false); }
@@ -79,7 +95,7 @@ function ItemForm({ kind, initial, onSave, onCancel, quizzes, courseId }) {
   const mine = (quizzes || []).filter((q) => q.courseId === courseId), others = (quizzes || []).filter((q) => q.courseId !== courseId);
   return (
     <form onSubmit={submit} className="clay pad unfold" style={{ display: 'grid', gap: 12, background: 'var(--surface-2)' }}>
-      <b><Icon name={KIND[kind].icon} /> {initial.id ? 'Edit' : 'Add'} {KIND[kind].long.toLowerCase()}</b>
+      <b><Icon name={KIND[kind].icon} /> {initial.id ? 'Edit' : 'Add'} {KIND[kind].long[0].toLowerCase() + KIND[kind].long.slice(1)}</b>
       <div className="form-grid">
         {kind === 'quiz' ? (
           <>
@@ -96,25 +112,24 @@ function ItemForm({ kind, initial, onSave, onCancel, quizzes, courseId }) {
           <label className="field span2"><span>Title</span><div className="input-wrap"><input value={f.title} onChange={(e) => set('title', e.target.value)} required placeholder={kind === 'video' ? 'e.g. How the interpreter runs a script' : ''} /></div></label>
         )}
         {kind === 'video' && <>
-          <label className="field"><span>YouTube link (or https video file)</span><div className="input-wrap"><Icon name="video" /><input value={f.src} onChange={(e) => { set('src', e.target.value); setProbe(null); }} onBlur={() => { if (probe === null) checkLength(); }} placeholder="https://www.youtube.com/watch?v=…" required /></div></label>
-          <label className="field"><span>Duration (mm:ss or seconds)</span><div className="input-wrap"><Icon name="clock" /><input value={f.duration} onChange={(e) => set('duration', e.target.value)} placeholder="12:30" required /></div>
-            <small className="muted">Students must verifiably watch the global threshold (set by the admin) of this length.</small></label>
+          <label className="field span2"><span>YouTube link (or https video file)</span><div className="input-wrap"><Icon name="video" /><input value={f.src} onChange={(e) => set('src', e.target.value)} placeholder="Paste the link here: https://www.youtube.com/watch?v=…" required /></div></label>
           <div className="field span2" aria-live="polite">
-            <span className="row gap" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-sm" disabled={probe === 'busy' || !f.src.trim()} onClick={checkLength}><Icon name="clock" /> Check real length</button>
-              {probe === 'busy' && <small className="muted">Reading the video…</small>}
-              {probe && probe !== 'busy' && (probe.real
-                ? (() => { const issue = lengthIssue(parseDur(f.duration), probe.real); return issue
-                  ? <><small className="err">Real length is <b>{fmt(probe.real)}</b>, but the duration is {fmt(parseDur(f.duration) || 0)}. {issue === 'long' ? 'Students can never finish it: they would have to watch more than the video lasts.' : 'Students could stop before the end.'}</small><button type="button" className="btn btn-sm btn-primary" onClick={() => set('duration', fmt(probe.real))}>Use {fmt(probe.real)}</button></>
-                  : <small className="muted">Real length <b>{fmt(probe.real)}</b>: matches.</small>; })()
-                : <small className="muted">Could not read the length (offline, private or blocked video). Enter it from the video itself.</small>)}
-            </span>
+            {probe === 'busy' ? <div className="vl-read busy"><span className="vl-spin" aria-hidden="true" />Reading the length from {youtubeId(f.src) ? 'YouTube' : 'the video'}…</div>
+              : probe && probe.real ? <div className="vl-read ok"><Icon name="check" /> <span>Length <b>{fmt(probe.real)}</b>, read from {youtubeId(f.src) ? 'YouTube' : 'the video'}{probe.was && lengthIssue(probe.was, probe.real) ? <> (it was {fmt(probe.was)})</> : null}</span></div>
+              : probe && probe.fail ? <div className="vl-read no"><Icon name="alert" /> <span>Could not read this video’s length (private, removed, or YouTube is blocked on this network). Type it from the video.</span></div>
+              : initial.id && parseDur(f.duration) > 0 ? <div className="vl-read"><Icon name="clock" /> <span>Length <b>{fmt(parseDur(f.duration))}</b></span><button type="button" className="btn btn-sm" onClick={() => readLength(f.src)}>Check again</button></div>
+              : <div className="vl-read"><Icon name="clock" /> <span className="muted">Paste the link: the length is read for you.</span></div>}
           </div>
+          {probe && probe.fail && (
+            <label className="field"><span>Length (mm:ss or h:mm:ss)</span><div className="input-wrap"><Icon name="clock" /><input value={f.duration} onChange={(e) => set('duration', e.target.value)} placeholder="12:30" required autoFocus /></div>
+              <small className="muted">Students must watch the admin’s share of this length.</small>
+              <button type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => readLength(f.src)}>Try reading again</button></label>
+          )}
         </>}
         {kind === 'material' && <label className="field"><span>Pages (optional)</span><div className="input-wrap"><input inputMode="numeric" value={f.pages ?? ''} onChange={(e) => set('pages', e.target.value.replace(/\D/g, ''))} /></div><small className="muted">Upload the PDF after saving.</small></label>}
         {(kind === 'note' || kind === 'assignment') && <label className="field span2"><span>{kind === 'note' ? 'Notes' : 'Assignment brief'}</span><textarea rows={6} value={f.body || ''} onChange={(e) => set('body', e.target.value)} required /></label>}
       </div>
-      <div className="row gap end"><button type="button" className="btn btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy || (kind === 'quiz' && !f.testId)}><Icon name="save" /> Save</button></div>
+      <div className="row gap end"><button type="button" className="btn btn-sm" onClick={onCancel}>Cancel</button><button className="btn btn-primary btn-sm" disabled={busy || (kind === 'quiz' && !f.testId) || !lengthOk}><Icon name="save" /> Save</button></div>
     </form>
   );
 }

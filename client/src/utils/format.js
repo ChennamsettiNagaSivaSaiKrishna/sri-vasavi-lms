@@ -10,3 +10,10 @@ export const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // 'YYYY-MM-DD' -> local Date (avoids the UTC-midnight off-by-one of new Date('YYYY-MM-DD')).
 export const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+
+// "4:26:52", "12:30" or "750" -> seconds (NaN when it is none of these)
+export function parseDuration(v) {
+  const s = String(v ?? '').trim();
+  if (/^\d+(:\d{1,2}){1,2}$/.test(s)) return s.split(':').map(Number).reduce((a, x) => a * 60 + x, 0);
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
