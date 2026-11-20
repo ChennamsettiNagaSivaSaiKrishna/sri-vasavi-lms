@@ -8,6 +8,7 @@ const db = require('../config/db');
 const Test = require('../models/Test');
 const Attempt = require('../models/Attempt');
 const { forbidden, notFound } = require('../utils/errors');
+const { right } = require('../utils/answerMatch');
 
 const MAX_ROWS = 5000;
 
@@ -22,10 +23,14 @@ async function studentReport(user, testId) {
     const b = bank[p.qi];
     if (!b) return null; // the bank changed after this attempt (the paper no longer matches): left out
     const ans = attempt.state[i] ? attempt.state[i].ans : null;
+    if (b.kind === 'typed') { // what they typed next to the accepted answers
+      const typed = typeof ans === 'string' && ans.trim() ? ans : null;
+      return { n: i + 1, kind: 'typed', q: b.q, options: [], typed, accepted: b.accepted, yourIndex: null, correctIndex: null, correct: right(b, typed), explanation: b.explanation || '' };
+    }
     const yourIndex = ans == null ? -1 : p.opts.indexOf(ans);
     return {
-      n: i + 1, q: b.q, options: p.opts.map((o) => b.options[o]),          // options in the order this student saw them
-      yourIndex: yourIndex < 0 ? null : yourIndex, correctIndex: p.opts.indexOf(b.answer), correct: ans != null && ans === b.answer,
+      n: i + 1, kind: b.kind || 'mcq', q: b.q, options: p.opts.map((o) => b.options[o]),          // options in the order this student saw them
+      yourIndex: yourIndex < 0 ? null : yourIndex, correctIndex: p.opts.indexOf(b.answer), correct: right(b, ans),
       explanation: b.explanation || '',
     };
   }).filter(Boolean);
@@ -68,28 +73,28 @@ async function results(user, testId) {
     seen.add(a.sid);
     const paper = json(a.paper), state = json(a.state);
     const answers = bank.map(() => null);                       // by question position in the bank, as the original option index
-    paper.forEach((p, i) => { if (p.qi < answers.length && state[i] && state[i].ans != null) answers[p.qi] = state[i].ans; });
+    paper.forEach((p, i) => { const a = state[i] ? state[i].ans : null; if (p.qi < answers.length && a != null && !(typeof a === 'string' && !a.trim())) answers[p.qi] = a; }); // a typed answer is its text
     const given = bank.map(() => false);                        // the questions this student was given (a random pick from the bank, or all of them)
     paper.forEach((p) => { if (p.qi < given.length) given[p.qi] = true; });
     const outOf = given.filter(Boolean).length;
     const submitted = a.submittedAt != null;
     const answered = answers.filter((v) => v != null).length;
     return {
-      roll: a.roll, name: a.name, status: submitted ? 'submitted' : 'in_progress', attempts: used.get(Number(a.sid)) || 1, allowed: allowedOf(a.sid), answers, given,
+      roll: a.roll, name: a.name, status: submitted ? 'submitted' : 'in_progress', attempts: used.get(Number(a.sid)) || 1, allowed: allowedOf(a.sid), answers, given, right: answers.map((x, k) => right(bank[k], x)),
       score: submitted ? Number(a.score) : null, total: outOf, answered, skipped: outOf - answered,
       seconds: submitted ? Math.max(0, Math.round((Number(a.submittedAt) - Number(a.startedAt)) / 1000)) : null,
       violations: Number(a.violations), ended: submitted ? a.reason : null,
     };
   });
-  enrolled.filter((e) => !seen.has(e.sid)).forEach((e) => rows.push({ roll: e.roll, name: e.name, status: 'not_attempted', attempts: 0, allowed: allowedOf(e.sid), answers: bank.map(() => null), given: null, score: null, total: perStudent, answered: 0, skipped: perStudent, seconds: null, violations: 0, ended: null }));
+  enrolled.filter((e) => !seen.has(e.sid)).forEach((e) => rows.push({ roll: e.roll, name: e.name, status: 'not_attempted', attempts: 0, allowed: allowedOf(e.sid), answers: bank.map(() => null), right: bank.map(() => false), given: null, score: null, total: perStudent, answered: 0, skipped: perStudent, seconds: null, violations: 0, ended: null }));
   rows.sort((a, b) => String(a.roll).localeCompare(String(b.roll), undefined, { numeric: true }));
   const submittedRows = rows.filter((r) => r.status === 'submitted');
   return {
     quiz: { id: t.id, title: t.title, course: t.course, code: t.code, questionCount: bank.length, perStudent: t.perStudent && t.perStudent < bank.length ? Number(t.perStudent) : null },
     questions: bank.map((b, i) => ({
-      n: i + 1, q: b.q, options: b.options, key: b.answer, explanation: b.explanation || '',
+      n: i + 1, kind: b.kind || 'mcq', q: b.q, options: b.options, key: b.answer, accepted: b.accepted || [], explanation: b.explanation || '',
       // of the students who were given this question (with a random pick not everybody was)
-      correctPercent: submittedRows.filter((r) => r.given[i]).length ? Math.round((submittedRows.filter((r) => r.given[i] && r.answers[i] === b.answer).length / submittedRows.filter((r) => r.given[i]).length) * 1000) / 10 : null,
+      correctPercent: submittedRows.filter((r) => r.given[i]).length ? Math.round((submittedRows.filter((r) => r.given[i] && right(b, r.answers[i])).length / submittedRows.filter((r) => r.given[i]).length) * 1000) / 10 : null,
     })),
     summary: { enrolled: enrolled.length, submitted: submittedRows.length, inProgress: rows.filter((r) => r.status === 'in_progress').length, notAttempted: rows.filter((r) => r.status === 'not_attempted').length,
       average: submittedRows.length ? Math.round((submittedRows.reduce((n, r) => n + r.score, 0) / submittedRows.length) * 100) / 100 : null },

@@ -55,24 +55,8 @@ exports.reset = wrap(async (req, res) => {
   res.status(204).end();
 });
 
-// Faculty: replace the question bank (rows parsed from Excel in the browser: question, 2-4 options, answer letter).
-exports.uploadBank = wrap(async (req, res) => {
-  await require('../services/quizService').assertOwn(req.user, req.params.testId);
-  const rows = req.body && req.body.rows;
-  if (!Array.isArray(rows) || !rows.length || rows.length > 500) throw bad('Provide between 1 and 500 questions', 'validation');
-  const clean = rows.map((r, i) => {
-    if (!Array.isArray(r) || r.length < 6) throw bad(`Row ${i + 1}: expected question, 4 options, an answer and an optional explanation`, 'validation');
-    const q = String(r[0] ?? '').trim(), opts = r.slice(1, 5).map((o) => String(o ?? '').trim()), ans = String(r[5] ?? '').trim().toUpperCase();
-    const filled = opts.filter(Boolean);
-    if (!q || q.length > 1000 || filled.length < 2 || filled.some((o) => o.length > 300)) throw bad(`Row ${i + 1}: invalid question or options`, 'validation');
-    if (!/^[A-D]$/.test(ans) || !opts[ans.charCodeAt(0) - 65]) throw bad(`Row ${i + 1}: answer must point at a filled option`, 'validation');
-    const explanation = String(r[6] ?? '').trim();
-    if (explanation.length > 1000) throw bad(`Row ${i + 1}: the explanation can be up to 1000 characters`, 'validation');
-    return [q, ...opts, ans, explanation];
-  });
-  await Test.replaceBank(req.params.testId, clean, true);
-  res.json({ questions: clean.length });
-});
+// Faculty: replace the question bank (rows parsed from Excel / CSV in the browser: questions of the quiz's types, or the older multiple-choice rows).
+exports.uploadBank = wrap(async (req, res) => res.json(await require('../services/quizService').replaceBank(req.user, req.params.testId, req.body && req.body.rows)));
 
 exports.restoreBank = wrap(async (req, res) => {
   const test = await require('../services/quizService').assertOwn(req.user, req.params.testId);

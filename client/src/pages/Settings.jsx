@@ -1,3 +1,4 @@
+import { QTYPES } from '../utils/qtypes.js';
 import Loader from '../components/Loader.jsx';
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
@@ -119,6 +120,7 @@ const SECTIONS = [
   ['learning', 'Learning', '📘', ['videoThresholdPct', 'unitUnlockPct']],
   ['attendance', 'Attendance', '🗓', ['attendanceThresholdPct', 'attendanceMinMinutes', 'workingDays']],
   ['accounts', 'Accounts', '🔐', ['forcePasswordChange']],
+  ['questions', 'Question types', '📝', ['qtypeMcq', 'qtypeTf', 'qtypeTyped']],
   ['exams', 'Exams & proctoring', '🛡', ['proctorAllowOff', 'proctorAllowWarn', 'proctorAllowFull', 'proctorDefaultMode', 'examAwaySeconds', 'examPingSeconds', 'proctorCameraRequired', 'proctorFullscreen', 'proctorBlockCopy',
     'proctorFaceNone', 'proctorFaceNoneSec', 'proctorFaceNoneTell', 'proctorFaceMulti', 'proctorFaceMultiSec', 'proctorFaceMultiTell', 'proctorFaceAway', 'proctorFaceAwayDeg', 'proctorFaceAwaySec', 'proctorFaceAwayTell',
     'proctorFacePhone', 'proctorFacePhoneConf', 'proctorFacePhoneSec', 'proctorFacePhoneTell', 'proctorCaptures', 'proctorPhotoDays',
@@ -171,6 +173,15 @@ export default function Settings() {
         <SwitchRow p={p} k="forcePasswordChange" label="Force a new password at first sign-in" help="When on, every account you create or reset from now on must replace the default password before it can do anything else. Accounts that already exist are not affected." />
       </Card>
     ),
+    questions: (
+      <Card title="Question types" sub="Which kinds of question faculty may use in their quizzes. Faculty then choose, for each quiz, which of these it uses; the question form and the Excel / CSV template follow that choice.">
+        {QTYPES.map((t) => {
+          const last = vals[t.setting] && QTYPES.filter((x) => vals[x.setting]).length === 1;
+          return <SwitchRow key={t.key} p={p} k={t.setting} disabled={last} label={<span className="qt-lab"><span className="qt-ic"><Icon name={t.icon} /></span>{t.label}</span>} help={last ? `${t.help} At least one type stays on.` : t.help} />;
+        })}
+        <p className="muted small" style={{ margin: '8px 0 0' }}>{QTYPES.filter((x) => vals[x.setting]).length === 1 ? 'Only one type is on, so faculty never see a type choice: every question is this type.' : 'Switching a type off later stops faculty adding it; quizzes that already have such questions keep them, and students can still take them.'}</p>
+      </Card>
+    ),
     exams: (
       <>
         <p className="muted small gp-jump">Six parts, in the order a quiz meets them. Jump to: <button type="button" className="gp-link" onClick={() => go('ex1')}>Who chooses</button> · <button type="button" className="gp-link" onClick={() => go('exc')}>Customise</button> · <button type="button" className="gp-link" onClick={() => go('ex2')}>Every exam</button> · <button type="button" className="gp-link" onClick={() => go('ex3')}>Camera &amp; screen</button> · <button type="button" className="gp-link" onClick={() => go('ex4')}>Camera checks</button> · <button type="button" className="gp-link" onClick={() => go('ex5')}>Photos</button></p>
@@ -211,10 +222,11 @@ export default function Settings() {
         <nav className="clay gp-nav" aria-label="Sections">{SECTIONS.map(([k, l, ic, keys]) => <button key={k} type="button" className={sec === k ? 'on' : ''} aria-current={sec === k ? 'page' : undefined} onClick={() => pick(k)}><span><span aria-hidden="true">{ic}</span> {l}</span>{dirtyIn(keys) > 0 && <span className="gp-dot" title="Unsaved changes" />}</button>)}</nav>
         <div className="gp-pane">{panes[sec]}</div>
       </div>
+      {total > 0 && <div className="gp-savespace" aria-hidden="true" />}
       {total > 0 && (
         <div className="gp-savebar" role="status">
           <span>{total} unsaved change{total === 1 ? '' : 's'}</span>
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setVals(saved)}>Discard</button>
+          <button type="button" className="btn btn-sm gp-discard" disabled={busy} onClick={() => setVals(saved)}><Icon name="undo" /> Discard</button>
           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={save}><Icon name="save" /> Save changes</button>
         </div>
       )}

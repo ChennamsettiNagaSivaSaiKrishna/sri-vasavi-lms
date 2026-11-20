@@ -131,6 +131,7 @@ router.delete('/author/tests/:testId', quizMgr, quiz.remove); // to Deleted (res
 router.post('/author/tests/:testId/restore', quizMgr, quiz.restore);
 router.delete('/author/tests/:testId/forever', quizMgr, quiz.purge);
 router.get('/author/tests/:testId/bank', quizMgr, quiz.bank);
+router.put('/author/tests/:testId/types', quizMgr, quiz.setTypes);       // the question types this quiz uses
 router.post('/author/tests/:testId/publish', quizMgr, quiz.publish);
 router.post('/author/tests/:testId/unpublish', quizMgr, quiz.unpublish);
 router.get('/author/students', quizMgr, quiz.pickStudents);              // the picker for a quiz made for chosen students

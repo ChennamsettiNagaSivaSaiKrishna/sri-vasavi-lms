@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const Test = require('../models/Test');
 const { forbidden, notFound } = require('../utils/errors');
+const { right, same: sameAnswer } = require('../utils/answerMatch');
 
 // Exam integrity report for one quiz: puts everything the proctoring HUD recorded (focus-loss violations, camera check, photos) next to answer timing
 // and answer similarity, and turns it into a short "needs review" list with the reasons spelled out. It flags; a person decides.
@@ -54,7 +55,7 @@ async function report(user, testId) {
         for (let q = 0; q < bank.length; q++) {
           const x = answers[i].get(q), y = answers[j].get(q);
           if (x != null && x === y) same++;
-          if (x != null && y != null && x !== bank[q].answer && y !== bank[q].answer) { bothWrong++; if (x === y) sameWrong++; }
+          if (x != null && y != null && !right(bank[q], x) && !right(bank[q], y)) { bothWrong++; if (sameAnswer(bank[q], x, y)) sameWrong++; }
         }
         if (sameWrong >= 3 && bothWrong > 0 && sameWrong / bothWrong >= 0.6) {
           pairs.push({ a: { roll: attempts[i].roll, name: attempts[i].name }, b: { roll: attempts[j].roll, name: attempts[j].name }, sameWrong, identical: same, questions: bank.length });

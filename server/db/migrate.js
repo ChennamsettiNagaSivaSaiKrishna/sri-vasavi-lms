@@ -155,6 +155,16 @@ const env = require('../src/config/env');
     await step('last_login_at backfill', () => conn.query('UPDATE students s SET s.last_login_at = COALESCE((SELECT MAX(a.day) FROM activity_days a WHERE a.student_id = s.id AND a.logins > 0), IF(s.must_change_password = 0 AND NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = s.id AND r.role = \'student\'), s.created_at, NULL))'));
   }
 
+  // question types: true / false and typed answers beside multiple choice; each quiz says which types it uses
+  if (!(await has('questions', 'kind'))) await step('questions.kind', () => conn.query("ALTER TABLE questions ADD COLUMN kind ENUM('mcq','tf','typed') NOT NULL DEFAULT 'mcq', ADD COLUMN accepted JSON NULL, ADD COLUMN match_case TINYINT(1) NOT NULL DEFAULT 0"));
+  if (!(await has('tests', 'question_types'))) await step('tests.question_types', () => conn.query("ALTER TABLE tests ADD COLUMN question_types VARCHAR(20) NOT NULL DEFAULT 'mcq'"));
+  // when a quiz was made (sorting by Recently created). Quizzes that already exist get the start of their first attempt, or the moment of this update.
+  if (!(await has('tests', 'created_at'))) {
+    await step('tests.created_at', () => conn.query('ALTER TABLE tests ADD COLUMN created_at DATETIME NULL'));
+    await step('tests.created_at backfill', () => conn.query('UPDATE tests t SET t.created_at = COALESCE((SELECT MIN(a.started_at) FROM test_attempts a WHERE a.test_id = t.id), NOW())'));
+    await step('tests.created_at default', () => conn.query('ALTER TABLE tests MODIFY created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP'));
+  }
+
   await conn.end();
   console.log(`Schema applied to ${env.db.database}`);
 })().catch((e) => { console.error(e); process.exit(1); });

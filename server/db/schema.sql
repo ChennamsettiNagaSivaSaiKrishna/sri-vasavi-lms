@@ -270,7 +270,9 @@ CREATE TABLE IF NOT EXISTS tests (
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
   deleted_at        DATETIME NULL,                                       -- set when the quiz was deleted: students no longer see it, nothing is erased until it is deleted forever
   deleted_by        BIGINT UNSIGNED NULL,
-  proctor_custom    VARCHAR(500) NULL,                                   -- faculty "Customise for this quiz": only the values that differ from Global Parameters (JSON); used only while the admin allows it
+  proctor_custom    VARCHAR(500) NULL,
+  question_types    VARCHAR(20) NOT NULL DEFAULT 'mcq',
+  created_at        DATETIME NULL DEFAULT CURRENT_TIMESTAMP,                -- when the quiz was made (Sort: Recently created / Oldest first)                   -- the question types this quiz uses (comma list of mcq, tf, typed), within what the admin allows                                   -- faculty "Customise for this quiz": only the values that differ from Global Parameters (JSON); used only while the admin allows it
   KEY ix_test_tenant (tenant_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -282,6 +284,9 @@ CREATE TABLE IF NOT EXISTS questions (
   options     JSON NOT NULL,
   answer_idx  TINYINT UNSIGNED NOT NULL,           -- never sent to the browser
   explanation VARCHAR(1000) NULL,                  -- optional: why the answer is right; only in the student's report (when the faculty allows it), never during the exam
+  kind        ENUM('mcq','tf','typed') NOT NULL DEFAULT 'mcq', -- multiple choice, true / false (options True, False) or a typed short answer
+  accepted    JSON NULL,                           -- typed answer: the answers that count as right; never sent to the browser
+  match_case  TINYINT(1) NOT NULL DEFAULT 0,       -- typed answer: capital letters must match
   UNIQUE KEY uq_q_pos (test_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

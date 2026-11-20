@@ -8,6 +8,17 @@ import { downloadText } from '../utils/certificate.js';
 import { loadXLSX } from '../utils/xlsx.js';
 
 const PAGE = 20;
+
+// the dark strip at the top of a list of students: how many are selected in all, how many of this page, and Clear selection (stays in view while the list scrolls)
+function SelCount({ total, onPage, pageSize, onClear }) {
+  if (!total) return null;
+  return (
+    <div className="sel-count" role="status">
+      <span><Icon name="check" /> <b>{total.toLocaleString('en-IN')}</b> selected{pageSize ? ` · ${onPage} of ${pageSize} on this page` : ''}</span>
+      <button type="button" onClick={onClear}><Icon name="x" /> Clear selection</button>
+    </div>
+  );
+}
 const who = (s) => `${s.regId}${s.year ? ` · Year ${s.year}` : ''}${s.depts && s.depts.length ? ` · ${s.depts.join(', ')}` : ''}`;
 
 // ------------------------------------------------------------------------------------------------------------------------------
@@ -101,6 +112,7 @@ export function StudentPicker({ value, onChange, courseId, departments }) {
         <button type="button" className="btn btn-sm" disabled={!data.total} onClick={selectAllMatching}>Select all {data.total.toLocaleString('en-IN')} who match</button>
       </div>
       <div className="bk-list" style={{ maxHeight: 320, opacity: loading ? 0.6 : 1 }}>
+        <SelCount total={value.length} onPage={data.rows.filter((s) => chosen.has(s.id)).length} pageSize={data.rows.length} onClear={() => { onChange([]); setReview(false); }} />
         {data.rows.map((s) => (
           <label key={s.id} className="bk-row line row gap" style={{ alignItems: 'center', cursor: 'pointer', background: chosen.has(s.id) ? 'var(--accent-soft, rgba(110,90,230,.12))' : undefined }}>
             <input type="checkbox" checked={chosen.has(s.id)} onChange={() => toggle(s)} />
@@ -111,7 +123,7 @@ export function StudentPicker({ value, onChange, courseId, departments }) {
       </div>
       <div className="row gap center">
         <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><Icon name="chevL" /> Prev</button>
-        <span className="muted small">Page {page + 1} of {pages}</span>
+        <span className="muted small">Page {page + 1} of {pages}{value.length && data.rows.length ? ` · ${data.rows.filter((s) => chosen.has(s.id)).length} of ${data.rows.length} here selected` : ''}</span>
         <button type="button" className="btn btn-sm" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>Next <Icon name="chevR" /></button>
       </div>
     </div>
@@ -179,6 +191,7 @@ export function AttemptsPanel({ test, onClose }) {
           {picked.size > 0 && <button type="button" className="btn btn-sm" onClick={() => setPicked(new Set())}><Icon name="x" /> Clear</button>}
         </div>
         <div className="bk-list" style={{ maxHeight: 'none' }}>
+          <SelCount total={picked.size} onPage={rows.filter((r) => picked.has(r.id)).length} pageSize={rows.length} onClear={() => setPicked(new Set())} />
           {rows.map((r) => (
             <div key={r.id} className="bk-row row gap" style={{ alignItems: 'center', background: picked.has(r.id) ? 'var(--accent-soft, rgba(110,90,230,.12))' : undefined }}>
               <input type="checkbox" checked={picked.has(r.id)} onChange={() => tog(r.id)} aria-label={`Select ${r.name}`} />
@@ -201,7 +214,7 @@ export function AttemptsPanel({ test, onClose }) {
         </div>
         <div className="row gap center">
           <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}><Icon name="chevL" /> Prev</button>
-          <span className="muted small">Page {page + 1} of {pages}{data ? ` · ${data.total} students` : ''}</span>
+          <span className="muted small">Page {page + 1} of {pages}{data ? ` · ${data.total} students` : ''}{picked.size && rows.length ? ` · ${rows.filter((r) => picked.has(r.id)).length} of ${rows.length} here selected` : ''}</span>
           <button type="button" className="btn btn-sm" disabled={page + 1 >= pages} onClick={() => setPage((p) => p + 1)}>Next <Icon name="chevR" /></button>
         </div>
       </div>

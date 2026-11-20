@@ -9,9 +9,34 @@ const User = require('../models/User');
 const { ownCourse } = require('./authorService');
 const audience = require('./quizAudienceService');
 const proctorPolicy = require('./proctorPolicy');
+const Setting = require('../models/Setting');
+const { MAX_TYPED } = require('../utils/answerMatch');
 const { bad, forbidden, notFound, conflict } = require('../utils/errors');
 
 const STATUS = ['draft', 'live', 'upcoming', 'completed'];
+
+// ---- question types: multiple choice, true / false, typed answer. The admin switches types on (Global Parameters); each quiz uses some of those.
+const TYPE_NAME = { mcq: 'Multiple choice', tf: 'True / False', typed: 'Typed answer' };
+const MAX_ACCEPTED = 20;
+const allowedTypes = async (tenantId) => Setting.questionTypes(await Setting.all(tenantId));
+const parseTypes = (v) => { const l = String(v || 'mcq').split(','); return Setting.QTYPES.filter((k) => l.includes(k)); };
+const typesOf = async (id) => parseTypes((await db.one('SELECT question_types AS t FROM tests WHERE id = ?', [id]) || {}).t);
+// the types a quiz is saved with: only types the admin allows, except one the quiz already had (it keeps it while its questions use it), and never
+// without a type its questions use. A new quiz without a choice starts with multiple choice (or the first type the admin allows).
+async function cleanTypes(tenantId, raw, cur = [], used = {}) {
+  const allow = await allowedTypes(tenantId);
+  if (raw === undefined || raw === null) return cur.length ? undefined : [allow.includes('mcq') ? 'mcq' : allow[0] || 'mcq'];
+  const asked = (Array.isArray(raw) ? raw : String(raw).split(',')).map((x) => String(x).trim());
+  const list = Setting.QTYPES.filter((k) => asked.includes(k));
+  if (!list.length) throw bad('Choose at least one question type for this quiz', 'validation');
+  const off = list.find((k) => !allow.includes(k) && !cur.includes(k));
+  if (off) throw bad(`${TYPE_NAME[off]} questions are switched off by the admin`, 'validation');
+  const missing = Object.keys(used).find((k) => used[k] && !list.includes(k));
+  if (missing) throw bad(`${used[missing]} ${used[missing] === 1 ? 'question is' : 'questions are'} ${TYPE_NAME[missing]}: delete or change ${used[missing] === 1 ? 'it' : 'them'} before taking this type off`, 'validation');
+  return list;
+}
+// the types a question may be added (or changed to) in this quiz: the quiz's types that the admin still allows
+const addableTypes = async (user, id) => { const [mine, allow] = await Promise.all([typesOf(id), allowedTypes(user.tenantId)]); return mine.filter((k) => allow.includes(k)); };
 
 // Who may edit a quiz's settings and questions: the admin (every quiz), the faculty member who published it (quizzes made before this was
 // recorded: the faculty member the subject is assigned to) and the HOD of the department the quiz's subject belongs to.
@@ -77,7 +102,7 @@ function clean(raw) {
 }
 
 const scope = async (user) => (user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id });
-const shape = (t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: Number(t.proctored) !== 0, proctorMode: proctorPolicy.NAME[Number(t.proctored)] || 'full', selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent), submitted: Number(t.submitted), attempts: Number(t.attempts), deletedAt: t.deletedAt == null ? null : Number(t.deletedAt), deletedById: t.deletedById == null ? null : Number(t.deletedById) });
+const shape = (t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: Number(t.proctored) !== 0, proctorMode: proctorPolicy.NAME[Number(t.proctored)] || 'full', selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent), questionTypes: parseTypes(t.questionTypes), createdAt: t.createdAt == null ? null : Number(t.createdAt), submitted: Number(t.submitted), attempts: Number(t.attempts), deletedAt: t.deletedAt == null ? null : Number(t.deletedAt), deletedById: t.deletedById == null ? null : Number(t.deletedById) });
 // proctorCustom: the quiz's own changes as stored (for the form); customised: how many of them apply now (0 while the admin does not allow them)
 const withCustom = (pol) => (t) => ({ ...shape(t), proctorCustom: proctorPolicy.parseCustom(t.proctorCustom), customised: Number(t.proctored) === 0 ? 0 : proctorPolicy.rulesFor(pol, t).changed });
 const list = async (user) => { const pol = await proctorPolicy.policy(user.tenantId); return (await Test.listOwned(user.tenantId, await scope(user))).map(withCustom(pol)); };
@@ -123,7 +148,9 @@ async function create(user, raw) {
   await checkDepartment(user, c);
   if (c.visibility === 'selected' && !(Array.isArray(raw.studentIds) && raw.studentIds.length)) throw bad('Choose at least one student for this quiz', 'validation');
   const custom = raw.proctorCustom === undefined ? null : proctorPolicy.cleanCustom(pol, raw.proctorCustom, null); // checked before anything is saved
+  const types = await cleanTypes(user.tenantId, raw.questionTypes);
   await Test.create(user.tenantId, { id, courseId: raw.courseId, createdBy: user.id, ...c });
+  await Test.setQuestionTypes(id, types);
   if (custom) await Test.setProctorCustom(id, custom);
   if (c.visibility === 'selected') {
     try { await audience.setAudience(user, id, raw.studentIds); } catch (e) { await db.query('DELETE FROM tests WHERE id = ?', [id]); throw e; } // no half-made quiz: it is only kept when its students were accepted
@@ -162,45 +189,96 @@ async function update(user, id, raw) {
   if (c.status !== 'draft' && (await db.one('SELECT status FROM tests WHERE id = ?', [id])).status === 'draft') await assertPublishable(id); // Make live / Upcoming from a draft is a publish
   // the quiz's own proctoring rules: checked here, saved with the rest; left out = unchanged
   const custom = raw.proctorCustom === undefined ? undefined : proctorPolicy.cleanCustom(await proctorPolicy.policy(user.tenantId), raw.proctorCustom, await Test.proctorCustom(id));
+  const types = raw.questionTypes === undefined ? undefined : await cleanTypes(user.tenantId, raw.questionTypes, await typesOf(id), await Test.kindsUsed(id));
   if (c.visibility === 'selected') { // the chosen students are replaced when a list is sent; a quiz made for chosen students always keeps at least one
     if (Array.isArray(raw.studentIds)) await audience.setAudience(user, id, raw.studentIds);
     else if (!Number((await db.one('SELECT COUNT(*) AS n FROM test_audience WHERE test_id = ?', [id])).n)) throw bad('Choose at least one student for this quiz', 'validation');
   }
-  await Test.update(id, c); if (custom !== undefined) await Test.setProctorCustom(id, custom);
+  await Test.update(id, c); if (custom !== undefined) await Test.setProctorCustom(id, custom); if (types) await Test.setQuestionTypes(id, types);
   await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
 // submitted: how many attempts were submitted. Each one remembers its questions by their place in the list, so once there is one, moving or deleting a
 // question (or changing its correct answer or number of options) would put a student's answers under the wrong question in their report and results.
 async function bank(user, id) { await assertOwn(user, id); const [questions, submitted] = await Promise.all([Test.bankRows(id), Test.submittedCount(id)]); return { questions, submitted }; }
 const LOCKED = 'Students have already submitted this quiz, so the order of the questions, their correct answers and their options are locked (their reports depend on them). You can still fix the wording.';
 
-function cleanQuestion(raw) {
+// a question as typed or uploaded -> what is stored, or why not. `types`: the types this quiz may get (undefined: any).
+//  mcq:   2-6 options, answer = index into the filled ones
+//  tf:    the options are always True, False; answer 0 (True) or 1 (False); "true" / "false" are accepted too
+//  typed: 1-20 accepted answers (up to 300 characters each), matchCase: capital letters must match
+function cleanQuestion(raw, types) {
+  const kind = raw.kind === undefined || raw.kind === null || raw.kind === '' ? 'mcq' : String(raw.kind);
+  if (!TYPE_NAME[kind]) throw bad('Unknown question type', 'validation');
+  if (types && !types.includes(kind)) throw bad(`${TYPE_NAME[kind]} is not one of the question types of this quiz`, 'validation');
   const q = String(raw.q || '').trim();
-  const options = (Array.isArray(raw.options) ? raw.options : []).map((o) => String(o).trim());
-  const filled = options.filter(Boolean);
-  const answer = Number(raw.answer);
   if (!q || q.length > 1000) throw bad('Enter the question (up to 1000 characters)', 'validation');
-  if (filled.length < 2 || filled.length > 6 || filled.some((o) => o.length > 300)) throw bad('Give 2-6 options (up to 300 characters each)', 'validation');
-  // answer is an index into the non-blank options
-  if (!Number.isInteger(answer) || answer < 0 || answer >= filled.length) throw bad('Mark the correct option', 'validation');
   const explanation = String(raw.explanation || '').trim();
   if (explanation.length > 1000) throw bad('The explanation can be up to 1000 characters', 'validation');
-  return { q, options: filled, answer, explanation };
+  if (kind === 'tf') {
+    const a = String(raw.answer).trim().toLowerCase();
+    const answer = a === '0' || a === 'true' ? 0 : a === '1' || a === 'false' ? 1 : -1;
+    if (answer < 0) throw bad('Mark True or False as the correct answer', 'validation');
+    return { kind, q, options: ['True', 'False'], answer, accepted: [], matchCase: false, explanation };
+  }
+  if (kind === 'typed') {
+    const seen = new Set();
+    const accepted = (Array.isArray(raw.accepted) ? raw.accepted : []).map((x) => String(x == null ? '' : x).trim()).filter((x) => x && !seen.has(x) && seen.add(x));
+    if (!accepted.length) throw bad('Add at least one accepted answer', 'validation');
+    if (accepted.length > MAX_ACCEPTED || accepted.some((x) => x.length > MAX_TYPED)) throw bad(`Up to ${MAX_ACCEPTED} accepted answers, ${MAX_TYPED} characters each`, 'validation');
+    return { kind, q, options: [], answer: null, accepted, matchCase: !!raw.matchCase, explanation };
+  }
+  const filled = (Array.isArray(raw.options) ? raw.options : []).map((o) => String(o == null ? '' : o).trim()).filter(Boolean);
+  const answer = Number(raw.answer);
+  if (filled.length < 2 || filled.length > 6 || filled.some((o) => o.length > 300)) throw bad('Give 2-6 options (up to 300 characters each)', 'validation');
+  if (!Number.isInteger(answer) || answer < 0 || answer >= filled.length) throw bad('Mark the correct option', 'validation');
+  return { kind, q, options: filled, answer, accepted: [], matchCase: false, explanation };
 }
+// the same question for students who already submitted: same type, and the same key (options count and right option, or accepted answers)
+const sameShape = (a, b) => a.kind === b.kind && (a.kind === 'typed'
+  ? JSON.stringify(a.accepted) === JSON.stringify(b.accepted) && !!a.matchCase === !!b.matchCase
+  : a.options.length === b.options.length && Number(a.answer) === Number(b.answer));
 async function addQuestion(user, id, raw) {
   await assertOwn(user, id);
-  const c = cleanQuestion(raw);
-  await Test.addQuestion(id, c.q, c.options, c.answer, c.explanation);
+  const c = cleanQuestion(raw, await addableTypes(user, id));
+  await Test.addQuestion(id, c);
   return { ok: true };
 }
 async function editQuestion(user, id, qid, raw) {
   await assertOwn(user, id);
-  const c = cleanQuestion(raw);
   const cur = (await Test.bankRows(id)).find((r) => r.id === qid);
   if (!cur) throw notFound('Question not found');
-  const sameShape = cur.options.length === c.options.length && Number(cur.answer) === c.answer;
-  if (!sameShape && (await Test.submittedCount(id))) throw conflict(LOCKED, 'locked');
-  await Test.editQuestion(id, qid, c.q, c.options, c.answer, c.explanation, !sameShape);
+  const addable = await addableTypes(user, id);
+  const c = cleanQuestion(raw, addable.includes(cur.kind) ? addable : [...addable, cur.kind]); // a question keeps its own type even if the admin has switched it off since
+  const same = sameShape(cur, c);
+  if (!same && (await Test.submittedCount(id))) throw conflict(LOCKED, 'locked');
+  await Test.editQuestion(id, qid, c, !same);
   return { ok: true };
+}
+// a whole bank from a file (rows: questions as objects, or the older [question, A, B, C, D, answer letter, explanation] arrays): every row is checked,
+// and a row of a type this quiz does not use is refused with its row number
+async function replaceBank(user, id, rows) {
+  await assertOwn(user, id);
+  if (!Array.isArray(rows) || !rows.length || rows.length > 500) throw bad('Provide between 1 and 500 questions', 'validation');
+  const types = await addableTypes(user, id);
+  const clean = rows.map((r, i) => {
+    try {
+      if (Array.isArray(r)) {
+        const opts = r.slice(1, 5).map((o) => String(o == null ? '' : o).trim()), letter = String(r[5] == null ? '' : r[5]).trim().toUpperCase();
+        const at = 'ABCD'.indexOf(letter);
+        if (letter.length !== 1 || at < 0 || !opts[at]) throw bad('The answer must point at a filled option', 'validation');
+        return cleanQuestion({ kind: 'mcq', q: r[0], options: opts, answer: opts.slice(0, at).filter(Boolean).length, explanation: r[6] }, types);
+      }
+      return cleanQuestion(r || {}, types);
+    } catch (e) { e.message = `Row ${i + 1}: ${e.message.charAt(0).toLowerCase()}${e.message.slice(1)}`; throw e; }
+  });
+  await Test.replaceBank(id, clean, true);
+  return { questions: clean.length };
+}
+// the quiz's question types on their own (the chips above its questions): saved at once, so questions of a newly ticked type can be added straight away
+async function setTypes(user, id, raw) {
+  await assertOwn(user, id);
+  const types = await cleanTypes(user.tenantId, raw === undefined ? [] : raw, await typesOf(id), await Test.kindsUsed(id));
+  await Test.setQuestionTypes(id, types);
+  return { questionTypes: types };
 }
 async function reorderQuestions(user, id, ids) {
   await assertOwn(user, id);
@@ -217,4 +295,4 @@ async function deleteQuestion(user, id, qid) {
   await Test.deleteQuestion(id, qid); return { ok: true };
 }
 
-module.exports = { canManage, assertOwn, list, listDeleted, remove, restore, purge, create, update, publish, unpublish, bank, addQuestion, editQuestion, reorderQuestions, deleteQuestion };
+module.exports = { canManage, assertOwn, list, listDeleted, remove, restore, purge, create, update, publish, unpublish, bank, addQuestion, editQuestion, reorderQuestions, deleteQuestion, replaceBank, cleanQuestion, allowedTypes, setTypes, TYPE_NAME };

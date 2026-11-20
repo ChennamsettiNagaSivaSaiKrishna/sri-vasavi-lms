@@ -33,6 +33,10 @@ export const PATHS = {
   camera: '<path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="4"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   check: '<path d="m5 12 5 5 9-10"/>',
+  // question types: a checklist (multiple choice), a tick and a cross (true / false), a text box with a cursor (typed answer)
+  qMcq: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/>',
+  qTf: '<circle cx="7" cy="12" r="5"/><path d="m4.8 12 1.6 1.6 2.8-3.2"/><circle cx="17" cy="12" r="5"/><path d="m15.2 10.2 3.6 3.6M18.8 10.2l-3.6 3.6"/>',
+  qTyped: '<rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 10v4M10 9.5h1.5M10 14.5h1.5M10.75 9.5v5"/><path d="M15 12h3"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',

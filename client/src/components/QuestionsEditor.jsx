@@ -5,49 +5,113 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { useUI } from '../context/UIContext.jsx';
+import { QTYPE } from '../utils/qtypes.js';
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-const blank = (n = 4) => ({ q: '', options: Array(n).fill(''), answer: 0, explanation: '' });
+const blank = (kind = 'mcq') => ({ kind, q: '', options: Array(4).fill(''), answer: kind === 'tf' ? null : 0, explanation: '', accepted: [], acc: '', matchCase: false });
 
-// a typed question -> { q, options (the filled ones), answer (index into them), explanation }, or what is missing
+// a typed question -> { kind, q, options, answer, accepted, matchCase, explanation } as the server takes it, or what is missing
 export function checkQuestion(d) {
   const q = d.q.trim();
   if (!q) return 'Type the question.';
+  const explanation = d.explanation.trim();
+  if (q.length > 1000 || explanation.length > 1000) return 'That is too long: up to 1000 characters for the question and the explanation.';
+  if (d.kind === 'tf') {
+    if (d.answer !== 0 && d.answer !== 1) return 'Tap True or False: the correct answer.';
+    return { kind: 'tf', q, options: ['True', 'False'], answer: d.answer, accepted: [], matchCase: false, explanation };
+  }
+  if (d.kind === 'typed') {
+    const accepted = [...new Set([...d.accepted, d.acc].map((x) => x.trim()).filter(Boolean))]; // a word still in the box counts too
+    if (!accepted.length) return 'Add at least one accepted answer.';
+    if (accepted.length > 20 || accepted.some((x) => x.length > 300)) return 'Up to 20 accepted answers, 300 characters each.';
+    return { kind: 'typed', q, options: [], answer: null, accepted, matchCase: !!d.matchCase, explanation };
+  }
   const filled = d.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
   if (filled.length < 2) return 'Fill in at least two options.';
   if (!d.options[d.answer] || !d.options[d.answer].trim()) return 'The option marked correct is empty: tap the letter of a filled option.';
-  if (q.length > 1000 || filled.some((x) => x.o.length > 300) || d.explanation.trim().length > 1000) return 'That is too long: up to 1000 characters for the question and the explanation, 300 for an option.';
-  return { q, options: filled.map((x) => x.o), answer: filled.findIndex((x) => x.i === d.answer), explanation: d.explanation.trim() };
+  if (filled.some((x) => x.o.length > 300)) return 'An option can be up to 300 characters.';
+  return { kind: 'mcq', q, options: filled.map((x) => x.o), answer: filled.findIndex((x) => x.i === d.answer), accepted: [], matchCase: false, explanation };
 }
 
-// the form for a new question, and for changing one (initial). shape: students have submitted, so the correct answer and the options count stay.
-function QuestionForm({ initial, n, onSubmit, onCancel, busy, shape }) {
-  const slots = Math.max(4, initial ? initial.options.length : 0);
-  const [d, setD] = useState(() => (initial ? { q: initial.q, options: Array.from({ length: slots }, (_, i) => initial.options[i] || ''), answer: initial.answer, explanation: initial.explanation || '' } : blank()));
+// the type buttons above a new question (only when the quiz uses more than one type)
+function TypePicker({ types, value, onChange }) {
+  if (types.length < 2) return null;
+  return (
+    <div className="qt-pick" role="radiogroup" aria-label="Question type" style={{ gridTemplateColumns: `repeat(${types.length}, minmax(0, 1fr))` }}>
+      {types.map((k) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k} className={value === k ? 'on' : ''} onClick={() => onChange(k)}>
+          <Icon name={QTYPE[k].icon} /><span>{QTYPE[k].label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// the form for a new question, and for changing one (initial). shape: students have submitted, so the correct answer stays as it is.
+// types: the quiz's types; a question being changed keeps its own type.
+function QuestionForm({ initial, n, onSubmit, onCancel, busy, shape, types = ['mcq'] }) {
+  const slots = Math.max(4, initial && initial.kind !== 'typed' ? initial.options.length : 0);
+  const [d, setD] = useState(() => (initial
+    ? { ...blank(initial.kind || 'mcq'), q: initial.q, options: initial.kind === 'mcq' || !initial.kind ? Array.from({ length: slots }, (_, i) => initial.options[i] || '') : Array(4).fill(''), answer: initial.answer, explanation: initial.explanation || '', accepted: initial.accepted || [], matchCase: !!initial.matchCase }
+    : blank(types[0])));
   const [err, setErr] = useState('');
   const qRef = useRef(null);
   useEffect(() => { if (initial && qRef.current) qRef.current.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the quiz's types changed (a chip in the Questions step): a new question moves to a type that is still chosen
+  useEffect(() => { if (!initial && !types.includes(d.kind)) setD((x) => ({ ...x, kind: types[0], answer: types[0] === 'tf' ? null : 0 })); }, [types.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const kind = d.kind;
   const submit = async () => {
     const r = checkQuestion(d);
     if (typeof r === 'string') { setErr(r); return; }
-    if (shape && (r.options.length !== initial.options.length || r.answer !== initial.answer)) { setErr('Students have submitted this quiz: keep every option filled and the same correct answer. You can change the wording.'); return; }
+    if (shape && (kind === 'typed' ? JSON.stringify(r.accepted) !== JSON.stringify(initial.accepted || []) || r.matchCase !== !!initial.matchCase : r.options.length !== initial.options.length || r.answer !== initial.answer)) {
+      setErr('Students have submitted this quiz: keep the same correct answer. You can change the wording.'); return;
+    }
     setErr('');
-    if ((await onSubmit(r)) && !initial) { setD(blank()); if (qRef.current) qRef.current.focus(); }
+    if ((await onSubmit(r)) && !initial) { setD(blank(kind)); if (qRef.current) qRef.current.focus(); }
   };
+  const addAcc = () => { const v = d.acc.trim(); if (!v) return; setD({ ...d, accepted: d.accepted.includes(v) ? d.accepted : [...d.accepted, v], acc: '' }); };
   const shown = shape ? initial.options.length : d.options.length;
+  const T = QTYPE[kind] || QTYPE.mcq;
   return (
     <div className={initial ? 'qe-add qe-editing' : 'qe-add'}>
-      <b className="qe-add-h"><Icon name={initial ? 'pencil' : 'plus'} /> {initial ? `Edit question ${n}` : 'Type a question'}</b>
-      <textarea ref={qRef} rows={2} value={d.q} placeholder="e.g. Which structure is LIFO?" aria-label="Question" onChange={(e) => setD({ ...d, q: e.target.value })} />
-      <span className="muted small">{shape ? 'Students have submitted, so the correct answer stays as it is. You can fix the wording.' : 'Fill in the options and tap the letter of the correct one.'}</span>
-      <div className="qe-optin">
-        {d.options.slice(0, shown).map((o, i) => (
-          <div key={i} className={`qe-opt ${d.answer === i ? 'on' : ''}`}>
-            <button type="button" className="qe-mark" disabled={shape} aria-pressed={d.answer === i} aria-label={`Option ${LETTERS[i]} is the correct answer`} onClick={() => setD({ ...d, answer: i })}>{d.answer === i ? <Icon name="check" /> : LETTERS[i]}</button>
-            <input value={o} placeholder={`Option ${LETTERS[i]}${i > 1 ? ' (optional)' : ''}`} aria-label={`Option ${LETTERS[i]}`} onChange={(e) => setD({ ...d, options: d.options.map((x, k) => (k === i ? e.target.value : x)) })} />
+      <b className="qe-add-h"><Icon name={initial ? 'pencil' : 'plus'} /> {initial ? `Edit question ${n}` : 'Type a question'}{initial && types.length > 1 ? <span className="qt-tag"><Icon name={T.icon} />{T.label}</span> : null}</b>
+      {!initial && <TypePicker types={types} value={kind} onChange={(k) => { setErr(''); setD({ ...d, kind: k, answer: k === 'tf' ? null : 0 }); }} />}
+      <textarea ref={qRef} rows={2} value={d.q} placeholder={kind === 'tf' ? 'e.g. A queue is First In First Out.' : kind === 'typed' ? 'e.g. Time complexity of binary search?' : 'e.g. Which structure is LIFO?'} aria-label="Question" onChange={(e) => setD({ ...d, q: e.target.value })} />
+      {kind === 'mcq' && (
+        <>
+          <span className="muted small">{shape ? 'Students have submitted, so the correct answer stays as it is. You can fix the wording.' : 'Fill in the options and tap the letter of the correct one.'}</span>
+          <div className="qe-optin">
+            {d.options.slice(0, shown).map((o, i) => (
+              <div key={i} className={`qe-opt ${d.answer === i ? 'on' : ''}`}>
+                <button type="button" className="qe-mark" disabled={shape} aria-pressed={d.answer === i} aria-label={`Option ${LETTERS[i]} is the correct answer`} onClick={() => setD({ ...d, answer: i })}>{d.answer === i ? <Icon name="check" /> : LETTERS[i]}</button>
+                <input value={o} placeholder={`Option ${LETTERS[i]}${i > 1 ? ' (optional)' : ''}`} aria-label={`Option ${LETTERS[i]}`} onChange={(e) => setD({ ...d, options: d.options.map((x, k) => (k === i ? e.target.value : x)) })} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </>
+      )}
+      {kind === 'tf' && (
+        <>
+          <span className="muted small">{shape ? 'Students have submitted, so the correct answer stays as it is.' : 'Tap the correct answer.'}</span>
+          <div className="qt-tf" role="radiogroup" aria-label="Correct answer">
+            {[['True', 'check'], ['False', 'x']].map(([l, ic], k) => <button key={l} type="button" role="radio" aria-checked={d.answer === k} disabled={shape} className={d.answer === k ? 'on' : ''} onClick={() => setD({ ...d, answer: k })}><Icon name={ic} /> {l}</button>)}
+          </div>
+        </>
+      )}
+      {kind === 'typed' && (
+        <div className="qt-acc">
+          <span className="muted small">{shape ? 'Students have submitted, so the accepted answers stay as they are.' : 'Accepted answers: the student’s answer must match one of these.'}</span>
+          {d.accepted.length > 0 && <div className="qt-chips">{d.accepted.map((a) => <span key={a} className="qt-chip">{a}{!shape && <button type="button" aria-label={`Remove ${a}`} onClick={() => setD({ ...d, accepted: d.accepted.filter((x) => x !== a) })}><Icon name="x" /></button>}</span>)}</div>}
+          {!shape && (
+            <div className="qt-add">
+              <input value={d.acc} maxLength={300} placeholder={d.accepted.length ? 'Another accepted answer' : 'An accepted answer'} aria-label="Accepted answer" onChange={(e) => setD({ ...d, acc: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addAcc(); } }} />
+              <button type="button" className="btn btn-sm" disabled={!d.acc.trim()} onClick={addAcc}><Icon name="plus" /> Add</button>
+            </div>
+          )}
+          <label className="qt-case"><span><b>Capital letters must match</b><small>{d.matchCase ? 'On: “o(log n)” would be wrong if “O(log n)” is accepted.' : 'Off: “o(LOG N)” counts as “O(log n)”. Spaces and a final full stop are always ignored, and numbers match by value.'}</small></span>
+            <span className="switch"><input type="checkbox" role="switch" checked={d.matchCase} disabled={shape} onChange={(e) => setD({ ...d, matchCase: e.target.checked })} /><span /></span></label>
+        </div>
+      )}
       <input value={d.explanation} maxLength={1000} placeholder="Explanation (optional, shown in the student's report)" aria-label="Explanation" onChange={(e) => setD({ ...d, explanation: e.target.value })} />
       {err && <p className="qe-err" role="alert"><Icon name="alert" /> {err}</p>}
       <div className="qe-add-foot">
@@ -67,7 +131,7 @@ function scrollParent(el) {
   return document.scrollingElement || document.documentElement;
 }
 
-export default function QuestionsEditor({ questions, onAdd, onDelete, onEdit, onMove, onFile, busy, locked, tools }) {
+export default function QuestionsEditor({ questions, onAdd, onDelete, onEdit, onMove, onFile, busy, locked, tools, types = ['mcq'] }) {
   const { modal } = useUI();
   const file = useRef(null);
   const list = useRef(null);
@@ -203,7 +267,7 @@ export default function QuestionsEditor({ questions, onAdd, onDelete, onEdit, on
         <div className="qe-ways">
           <button type="button" className="qe-upload" disabled={busy} onClick={() => file.current.click()}>
             <span className="qe-upload-ic"><Icon name="upload" /></span>
-            <span><b>Upload Excel / CSV</b><small>Columns: Question, Option A–D, Answer (A–D), Explanation (optional)</small></span>
+            <span><b>Upload Excel / CSV</b><small>{types.length > 1 ? `Columns: Type, Question, ${types.includes('mcq') ? 'Option A–D, ' : ''}Answer, Explanation (optional)` : types[0] === 'tf' ? 'Columns: Question, Answer (True / False), Explanation (optional)' : types[0] === 'typed' ? 'Columns: Question, Accepted answers (separate with |), Explanation (optional)' : 'Columns: Question, Option A–D, Answer (A–D), Explanation (optional)'}</small></span>
           </button>
           <div className="qe-tpl">{tools}</div>
           <input ref={file} type="file" hidden accept=".xlsx,.xls,.csv" onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onFile(f); }} />
@@ -218,13 +282,16 @@ export default function QuestionsEditor({ questions, onAdd, onDelete, onEdit, on
           {questions.map((x, i) => (
             <li key={x.id || x.key || `${i}-${x.q}`} className={`qe-item ${i === flash ? 'moved' : ''} ${i === editing ? 'is-editing' : ''}`}>
               {i === editing ? (
-                <QuestionForm initial={x} n={i + 1} busy={busy} shape={!!locked} onCancel={() => setEditing(-1)} onSubmit={async (r) => { const ok = await onEdit(i, r); if (ok) { setEditing(-1); setFlash(i); } return ok; }} />
+                <QuestionForm initial={x} n={i + 1} busy={busy} shape={!!locked} types={types} onCancel={() => setEditing(-1)} onSubmit={async (r) => { const ok = await onEdit(i, r); if (ok) { setEditing(-1); setFlash(i); } return ok; }} />
               ) : (
                 <>
                   <span className="qe-no">{i + 1}</span>
                   <div className="qe-body">
+                    {(types.length > 1 || (x.kind && x.kind !== 'mcq')) && <span className="qt-tag"><Icon name={(QTYPE[x.kind] || QTYPE.mcq).icon} />{(QTYPE[x.kind] || QTYPE.mcq).label}</span>}
                     <p className="qe-q">{x.q}</p>
-                    <div className="qe-opts">{x.options.map((o, k) => <span key={k} className={k === x.answer ? 'ans' : ''}><b>{LETTERS[k]}</b> {o}{k === x.answer && <Icon name="check" />}</span>)}</div>
+                    {x.kind === 'typed'
+                      ? <div className="qe-opts"><span className="muted small">Accepted:</span>{(x.accepted || []).map((a) => <span key={a} className="ans">{a}<Icon name="check" /></span>)}{x.matchCase && <span className="muted small">· capital letters must match</span>}</div>
+                      : <div className="qe-opts">{x.options.map((o, k) => <span key={k} className={k === x.answer ? 'ans' : ''}>{x.kind !== 'tf' && <b>{LETTERS[k]}</b>} {o}{k === x.answer && <Icon name="check" />}</span>)}</div>}
                     {x.explanation ? <p className="qe-ex"><Icon name="sparkles" /> {x.explanation}</p> : null}
                   </div>
                   <div className="qe-tools">
@@ -249,7 +316,7 @@ export default function QuestionsEditor({ questions, onAdd, onDelete, onEdit, on
         </ol>
       )}
 
-      <QuestionForm busy={busy} onSubmit={onAdd} />
+      <QuestionForm busy={busy} onSubmit={onAdd} types={types} />
     </div>
   );
 }

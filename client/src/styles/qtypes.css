@@ -1,0 +1,75 @@
+/* Question types: the admin's switches, the quiz's type chips, the type picker and forms for faculty, and True / False and typed answers in the exam. */
+.qt-lab { display: inline-flex; gap: 10px; align-items: center; }
+.qt-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--accent-soft); color: var(--accent); }
+.qt-ic .ic { width: 18px; height: 18px; }
+
+/* "Question types in this quiz" */
+.qt-types { display: grid; gap: 8px; margin-bottom: 12px; }
+.qt-chipset { display: flex; flex-wrap: wrap; gap: 8px; }
+.qt-type { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; font: inherit; font-size: 0.86rem; font-weight: 700; cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface)); color: var(--ink); transition: background 0.15s, color 0.15s; }
+.qt-type .ic { width: 18px; height: 18px; }
+.qt-type small { font-weight: 600; font-size: 0.72rem; opacity: 0.8; }
+.qt-type.on { background: linear-gradient(160deg, var(--accent-from), var(--accent-to)); color: #fff; }
+.qt-type:disabled { cursor: not-allowed; opacity: 0.55; }
+.qt-type:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qt-box { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: var(--surface); color: var(--accent); flex: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 25%, transparent); }
+.qt-type.on .qt-box { box-shadow: none; }
+.qt-box .ic { width: 13px; height: 13px; stroke-width: 3; }
+
+/* the type picker above a new question */
+.qt-pick { display: grid; gap: 8px; }
+.qt-pick button { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border: 0; border-radius: 14px; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; min-height: 60px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); box-shadow: var(--clay-shadow-sm); }
+.qt-pick button .ic { width: 22px; height: 22px; }
+.qt-pick button.on { background: linear-gradient(160deg, var(--accent-from), var(--accent-to)); color: #fff; box-shadow: var(--press); }
+.qt-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 360px) { .qt-pick button { font-size: 0.72rem; padding: 8px 4px; } }
+
+/* a question's type, on the card in the list and in "Edit question" */
+.qt-tag { display: inline-flex; align-items: center; gap: 5px; justify-self: start; width: fit-content; font-size: 0.72rem; font-weight: 800; padding: 3px 9px 3px 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); margin-left: 6px; vertical-align: middle; }
+.qe-body > .qt-tag { margin: 0 0 4px; }
+.qt-tag .ic { width: 14px; height: 14px; }
+
+/* True / False in the form */
+.qt-tf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qt-tf button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; border: 0; border-radius: 14px; font: inherit; font-weight: 800; cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); box-shadow: var(--clay-shadow-sm); }
+.qt-tf button.on { background: #17794a; color: #fff; box-shadow: var(--press); }
+.qt-tf button:disabled { cursor: not-allowed; }
+.qt-tf button .ic { width: 18px; height: 18px; }
+
+/* typed answer in the form: accepted answers as chips */
+.qt-acc { display: grid; gap: 8px; }
+.qt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qt-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 0.82rem; font-weight: 700; padding: 4px 4px 4px 11px; border-radius: 999px; background: #dcf5e7; color: #17794a; overflow-wrap: anywhere; }
+.qt-chip button { width: 24px; height: 24px; border: 0; border-radius: 50%; display: grid; place-items: center; background: transparent; color: inherit; cursor: pointer; flex: none; }
+.qt-chip button:hover { background: rgba(23, 121, 74, 0.15); }
+.qt-chip .ic { width: 14px; height: 14px; }
+:root[data-theme='dark'] .qt-chip { background: #153a2a; color: #7be2ab; }
+.qt-add { display: flex; gap: 8px; align-items: center; }
+.qt-add input { flex: 1; min-width: 0; }
+.qt-case { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 4%, var(--surface)); cursor: pointer; }
+.qt-case > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.qt-case small { color: var(--muted); font-size: 0.78rem; }
+.qt-case .switch { position: relative; flex: none; }
+.qt-case .switch input { width: 1px; height: 1px; }
+
+/* the exam: True / False as two big buttons, a typed answer as a box */
+.q-kind { display: inline-flex; align-items: center; gap: 5px; }
+.q-kind .ic { width: 14px; height: 14px; }
+.ex-tf { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ex-tfb { position: relative; display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 64px; border-radius: 18px; cursor: pointer; font-weight: 800; font-size: 1.05rem;
+  background: var(--surface-2); box-shadow: var(--clay-shadow-sm); transition: box-shadow 0.15s, transform 0.15s; }
+.ex-tfb input { position: absolute; opacity: 0; pointer-events: none; }
+.ex-tfb .ic { width: 22px; height: 22px; }
+.ex-tfb:hover { transform: translateY(-1px); }
+.ex-tfb:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ex-tfb.on { box-shadow: var(--press), 0 0 0 2px var(--q-green, #17794a); background: #eefaf3; color: #1d2b24; }
+:root[data-theme='dark'] .ex-tfb.on { background: #153a2a; color: #e8fff1; }
+.ex-typed { display: grid; gap: 6px; }
+.ex-typed input { width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-radius: 16px; font: inherit; font-size: 1.05rem; color: var(--ink);
+  background: var(--surface-2); box-shadow: var(--press); }
+.ex-typed input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .ex-tfb, .qt-type { transition: none; } .ex-tfb:hover { transform: none; } }

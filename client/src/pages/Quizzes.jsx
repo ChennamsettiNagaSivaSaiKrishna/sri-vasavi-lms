@@ -15,6 +15,7 @@ import { StudentPicker, AttemptsPanel } from './QuizStudents.jsx';
 import QuestionsEditor from '../components/QuestionsEditor.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
 import { QuizTiles, QuizPeoplePanel, isOpen } from './QuizPeople.jsx';
+import { QTYPES, QTYPE, templateFor, readQuestionRows } from '../utils/qtypes.js';
 import { useRemembered, matches, Hl, SearchBox, Chips } from '../components/ListFilters.jsx';
 
 const ST_CHIPS = [['all', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['upcoming', 'Upcoming'], ['completed', 'Closed']];
@@ -44,47 +45,95 @@ const audienceShort = (f, departments, chosen) => {
   return !d && !f.targetYear ? 'every student of the college' : `${d || 'all departments'}${f.targetYear ? ` · Year ${f.targetYear}` : ''} students`;
 };
 const sel = { width: '100%', border: 0, background: 'transparent', font: 'inherit', color: 'inherit' };
-// the bulk-upload template: the Explanation column is optional (files without it still upload)
-const TEMPLATE_HEAD = ['Question', 'Option A', 'Option B', 'Option C', 'Option D', 'Answer', 'Explanation (optional)'];
-const TEMPLATE_ROWS = [['Which structure is LIFO?', 'Stack', 'Queue', 'Heap', 'Graph', 'A', 'A stack removes the item added last, so it is Last In First Out.'], ['What does range(3) produce?', '1, 2, 3', '0, 1, 2', '0, 1, 2, 3', '1, 2', 'B', 'range starts at 0 and stops before 3.'], ['Which symbol starts a comment in Python?', '//', '#', '/*', '--', 'B', '']];
-const csvTemplate = () => `${TEMPLATE_HEAD.join(',')}\n${TEMPLATE_ROWS.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\n')}\n`;
 
 // ---- questions: one editor, used by step 3 of the quiz form and by "Manage questions" on a quiz card ----------------------------------------------
-// an Excel / CSV file -> questions (rows that are not complete are skipped)
-async function readQuestionFile(f) {
+// an Excel / CSV file -> { questions, skipped: [{ row, reason }] }, read by its header row and the quiz's types (utils/qtypes.js)
+async function readQuestionFile(f, types) {
   const XLSX = await loadXLSX();
   // a CSV is read as plain text (otherwise "1, 2, 3" or "3/4" would be turned into dates or numbers); an Excel cell is read as it is shown
   const wb = XLSX.read(await f.arrayBuffer(), { raw: /\.csv$/i.test(f.name) });
-  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, blankrows: false, raw: false }).slice(1)
-    .map((r) => r.slice(0, 7).map((x) => String(x ?? '').trim()))
-    .filter((r) => r[0] && r[1] && r[2] && /^[A-D]$/i.test(r[5] || ''))
-    .map((r) => {
-      const at = r[5].toUpperCase().charCodeAt(0) - 65, filled = r.slice(1, 5).map((o, i) => ({ o, i })).filter((x) => x.o);
-      const answer = filled.findIndex((x) => x.i === at);
-      return answer < 0 ? null : { q: r[0], options: filled.map((x) => x.o), answer, explanation: r[6] || '' };
-    })
-    .filter(Boolean);
+  return readQuestionRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, blankrows: false, raw: false }), types);
 }
-// a question -> a row for the bank upload: question, options A-D, answer letter, explanation
-const toRow = (x) => [x.q, ...[0, 1, 2, 3].map((i) => x.options[i] || ''), LETTERS[x.answer], x.explanation || ''];
+const skippedNote = (sk) => (sk.length ? ` ${sk.length} ${sk.length === 1 ? 'row was' : 'rows were'} skipped: ${sk.slice(0, 3).map((x) => `row ${x.row}, ${x.reason}`).join('; ')}${sk.length > 3 ? '; …' : ''}.` : '');
 
-// the template downloads beside "Upload Excel / CSV"
-const templates = (
-  <>
-    <span className="muted small">Template:</span>
-    <button type="button" className="btn btn-sm" onClick={() => exportTable({ title: 'question bank template', columns: TEMPLATE_HEAD, rows: TEMPLATE_ROWS }, 'xlsx')}><Icon name="download" /> Excel</button>
-    <button type="button" className="btn btn-sm" onClick={() => downloadText('question_bank_template.csv', csvTemplate(), 'text/csv')}><Icon name="download" /> CSV</button>
-  </>
-);
-const NO_ROWS = 'No complete rows found. Columns: Question, Option A-D, Answer (A-D), Explanation (optional)';
+// the template downloads beside "Upload Excel / CSV": only the columns the quiz's types need
+const csvOf = (t) => [t.columns, ...t.rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n') + '\n';
+function Templates({ types }) {
+  const t = templateFor(types);
+  return (
+    <>
+      <span className="muted small">Template:</span>
+      <button type="button" className="btn btn-sm" onClick={() => exportTable({ title: t.name.replace(/_/g, ' '), columns: t.columns, rows: t.rows }, 'xlsx')}><Icon name="download" /> Excel</button>
+      <button type="button" className="btn btn-sm" onClick={() => downloadText(`${t.name}.csv`, csvOf(t), 'text/csv')}><Icon name="download" /> CSV</button>
+    </>
+  );
+}
+const NO_ROWS = 'No complete rows found in that file. Download the template to see the columns.';
+
+// ---- the quiz list's sort choices, in three groups. Ties keep a steady order: by title.
+const SORTS = [
+  ['Date', [['new', 'Recently created'], ['old', 'Oldest first'], ['soon', 'Closing soonest'], ['closed', 'Recently closed']]],
+  ['Name', [['az', 'Title A–Z'], ['za', 'Title Z–A']]],
+  ['Students', [['sub', 'Most submitted'], ['few', 'Fewest submitted'], ['now', 'Taking now']]],
+];
+const SORT_KEYS = SORTS.flatMap(([, os]) => os.map(([k]) => k));
+function sortBy(key, { now, nextClose, counts }) {
+  const title = (a, b) => a.title.localeCompare(b.title);
+  const made = (t) => t.createdAt || 0;
+  const closedAt = (t) => (t.status !== 'draft' && ((t.closesAt && t.closesAt <= now) || t.status === 'completed') ? t.closesAt || 1 : 0); // 0: not closed
+  const taking = (t) => (counts[t.id] ? counts[t.id].now : 0);
+  const by = {
+    new: (a, b) => made(b) - made(a), old: (a, b) => made(a) - made(b),
+    soon: (a, b) => nextClose(a) - nextClose(b),
+    closed: (a, b) => closedAt(b) - closedAt(a) || nextClose(a) - nextClose(b), // the most recently closed first, then the open ones by closing time
+    az: title, za: (a, b) => title(b, a),
+    sub: (a, b) => (b.submitted || 0) - (a.submitted || 0), few: (a, b) => (a.submitted || 0) - (b.submitted || 0),
+    now: (a, b) => taking(b) - taking(a) || (b.submitted || 0) - (a.submitted || 0),
+  }[key];
+  return (a, b) => by(a, b) || title(a, b);
+}
+
+// "Question types in this quiz": the admin's types (and any the quiz already has), ticked for this quiz. A type its questions use cannot be taken off.
+function TypeChips({ allowed, value, used, onChange, busy }) {
+  const shown = QTYPES.filter((t) => allowed.includes(t.key) || value.includes(t.key));
+  if (shown.length < 2) return null;
+  const toggle = (k) => {
+    if (value.includes(k)) { if (value.length > 1 && !used[k]) onChange(value.filter((x) => x !== k)); } else onChange(QTYPES.map((t) => t.key).filter((x) => x === k || value.includes(x)));
+  };
+  return (
+    <div className="qt-types">
+      <b className="small">Question types in this quiz</b>
+      <div className="qt-chipset" role="group" aria-label="Question types in this quiz">
+        {shown.map((t) => {
+          const on = value.includes(t.key), n = used[t.key] || 0, off = !allowed.includes(t.key);
+          const lockedOn = on && (n > 0 || value.length === 1);
+          return (
+            <button key={t.key} type="button" aria-pressed={on} className={`qt-type ${on ? 'on' : ''}`} disabled={busy || (!on && off)} onClick={() => toggle(t.key)}
+              title={on && n ? `${n} ${n === 1 ? 'question uses' : 'questions use'} it: delete or change ${n === 1 ? 'it' : 'them'} first` : on && value.length === 1 ? 'A quiz needs at least one type' : ''}>
+              <span className="qt-box" aria-hidden="true">{on && <Icon name="check" />}</span><Icon name={t.icon} /><span>{t.label}</span>
+              {on && n > 0 && <small>{n} {n === 1 ? 'question' : 'questions'}</small>}{off && <small>switched off by the admin</small>}{lockedOn && !n ? null : null}
+            </button>
+          );
+        })}
+      </div>
+      <small className="muted">Tick one or more. The question form and the template follow this.</small>
+    </div>
+  );
+}
+const kindsIn = (list) => (list || []).reduce((m, q) => ({ ...m, [q.kind || 'mcq']: (m[q.kind || 'mcq'] || 0) + 1 }), {});
 const moved = (from, to) => `Question ${from + 1} moved to ${to + 1}`;
 
 // "Manage questions" on a quiz card, and step 3 when an existing quiz is edited: every change is saved straight away
-function QuestionBank({ test, onChanged, onPublish, onCount, plain = false }) {
+function QuestionBank({ test, onChanged, onPublish, onCount, plain = false, allowed = ['mcq'] }) {
   const { toast, modal } = useUI();
   const [qs, setQs] = useState(null);
   const [submitted, setSubmitted] = useState(0); // attempts already submitted: the order, the answers and Delete are then locked
   const [busy, setBusy] = useState(false);
+  const [types, setTypes] = useState(test.questionTypes && test.questionTypes.length ? test.questionTypes : ['mcq']);
+  const saveTypes = async (list) => {
+    setBusy(true);
+    try { const r = await api.put(`/author/tests/${test.id}/types`, { types: list }); setTypes(r.questionTypes); if (onChanged) onChanged(); } catch (e) { toast(e.message, 'warn'); } finally { setBusy(false); }
+  };
   const load = useCallback(() => api.get(`/author/tests/${test.id}/bank`).then((d) => { setQs(d.questions); setSubmitted(Number(d.submitted) || 0); if (onCount) onCount(d.questions.length); }).catch((e) => toast(e.message, 'warn')), [test.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   const done = () => { load(); if (onChanged) onChanged(); };
@@ -108,12 +157,12 @@ function QuestionBank({ test, onChanged, onPublish, onCount, plain = false }) {
     modal({ title: `Delete question ${i + 1}?`, body: <p>{q.q}</p>, actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Delete', cls: 'btn-primary', onClick: async (c) => { c(); await api.del(`/author/tests/${test.id}/questions/${q.id}`).catch((e) => toast(e.message, 'warn')); done(); } }] });
   };
   const onFile = async (f) => {
-    let rows;
-    try { rows = await readQuestionFile(f); } catch (e) { toast(e.message || 'Could not read that file', 'warn'); return; }
-    if (!rows.length) { toast(NO_ROWS, 'warn'); return; }
+    let rows, skipped;
+    try { ({ questions: rows, skipped } = await readQuestionFile(f, types)); } catch (e) { toast(e.message || 'Could not read that file', 'warn'); return; }
+    if (!rows.length) { toast(NO_ROWS + skippedNote(skipped), 'warn'); return; }
     const go = async () => {
       setBusy(true);
-      try { const r = await api.put(`/tests/${test.id}/bank`, { rows: rows.map(toRow) }); toast(`${r.questions} questions saved from your file`, 'success'); done(); } catch (e) { toast(e.message, 'warn'); } finally { setBusy(false); }
+      try { const r = await api.put(`/tests/${test.id}/bank`, { rows }); toast(`${r.questions} questions saved from your file.${skippedNote(skipped)}`, skipped.length ? 'warn' : 'success'); done(); } catch (e) { toast(e.message, 'warn'); } finally { setBusy(false); }
     };
     if (!qs || !qs.length) { go(); return; }
     modal({
@@ -132,7 +181,8 @@ function QuestionBank({ test, onChanged, onPublish, onCount, plain = false }) {
         <div className="qb-draft"><span><b>Draft:</b> students cannot see this quiz yet. When your questions are ready, publish it.</span><button type="button" className="btn btn-sm btn-primary" onClick={onPublish}><Icon name="check" /> Publish quiz</button></div>
       )}
       {per && <p className="muted small" style={{ margin: 0 }}>Each student gets {per} of these, picked at random.</p>}
-      <QuestionsEditor questions={qs} onAdd={onAdd} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onFile={onFile} busy={busy} locked={submitted} tools={templates} />
+      <TypeChips allowed={allowed} value={types} used={kindsIn(qs)} onChange={saveTypes} busy={busy || !qs} />
+      <QuestionsEditor questions={qs} onAdd={onAdd} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onFile={onFile} busy={busy} locked={submitted} tools={<Templates types={types} />} types={types} />
     </div>
   );
 }
@@ -140,20 +190,25 @@ function QuestionBank({ test, onChanged, onPublish, onCount, plain = false }) {
 // the questions of a quiz that is being created: kept in the form and saved together with it (nothing is locked yet)
 let localKey = 0;
 const withKey = (r) => ({ ...r, key: `n${++localKey}` });
-function LocalQuestions({ questions, setQuestions }) {
+function LocalQuestions({ questions, setQuestions, types, setTypes, allowed }) {
   const { toast, modal } = useUI();
   const onFile = async (f) => {
     try {
-      const rows = await readQuestionFile(f);
-      if (!rows.length) { toast(NO_ROWS, 'warn'); return; }
+      const { questions: rows, skipped } = await readQuestionFile(f, types);
+      if (!rows.length) { toast(NO_ROWS + skippedNote(skipped), 'warn'); return; }
       setQuestions((l) => [...l, ...rows.map(withKey)]);
-      toast(`${rows.length} ${rows.length === 1 ? 'question' : 'questions'} added from your file`, 'success');
+      toast(`${rows.length} ${rows.length === 1 ? 'question' : 'questions'} added from your file.${skippedNote(skipped)}`, skipped.length ? 'warn' : 'success');
     } catch (e) { toast(e.message || 'Could not read that file', 'warn'); }
   };
   const onMove = async (from, to) => { setQuestions((l) => { const n = [...l]; const [x] = n.splice(from, 1); n.splice(to, 0, x); return n; }); toast(moved(from, to), 'success'); return true; };
   const onEdit = async (i, r) => { setQuestions((l) => l.map((x, k) => (k === i ? { ...r, key: x.key } : x))); return true; };
   const onDelete = (i) => modal({ title: `Delete question ${i + 1}?`, body: <p>{questions[i].q}</p>, actions: [{ label: 'Cancel', onClick: (c) => c() }, { label: 'Delete', cls: 'btn-primary', onClick: (c) => { c(); setQuestions((l) => l.filter((_, k) => k !== i)); } }] });
-  return <QuestionsEditor questions={questions} onAdd={async (r) => { setQuestions((l) => [...l, withKey(r)]); return true; }} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onFile={onFile} locked={0} tools={templates} />;
+  return (
+    <>
+      <TypeChips allowed={allowed} value={types} used={kindsIn(questions)} onChange={setTypes} />
+      <QuestionsEditor questions={questions} onAdd={async (r) => { setQuestions((l) => [...l, withKey(r)]); return true; }} onEdit={onEdit} onMove={onMove} onDelete={onDelete} onFile={onFile} locked={0} tools={<Templates types={types} />} types={types} />
+    </>
+  );
 }
 
 // epoch ms <-> the value of a datetime-local input (the browser's own time zone)
@@ -295,7 +350,7 @@ function problemIn(step, f, chosen, isNew) {
   return null;
 }
 
-function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onClose, onBankChanged }) {
+function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onClose, onBankChanged, qtypes = ['mcq'] }) {
   const { toast } = useUI();
   const isNew = !initial.id;
   const [f, setF] = useState({ ...initial, maxAttempts: Number(initial.maxAttempts || 1), pickRandom: !!initial.questionsPerStudent, perStudent: initial.questionsPerStudent ? String(initial.questionsPerStudent) : '', closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled', targetDepartmentId: initial.targetDepartmentId || '', targetYear: initial.targetYear || '', allowReport: !!initial.allowReport, proctorMode: initial.proctorMode || (proctor && proctor.defaultMode) || 'full', proctorCustom: initial.proctorCustom || {} });
@@ -304,6 +359,7 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
   const cc = proctor && proctor.custom, canCustomise = !!(cc && cc.on && (cc.checks || cc.screen || cc.photos) && proctor.globals);
   const [step, setStep] = useState(0);
   const [questions, setQuestions] = useState([]); // a new quiz: its questions, saved with it
+  const [types, setTypes] = useState(() => (initial.questionTypes && initial.questionTypes.length ? initial.questionTypes : [qtypes.includes('mcq') ? 'mcq' : qtypes[0] || 'mcq'])); // a new quiz: its question types, saved with it
   const [bankCount, setBankCount] = useState(initial.questionCount || 0); // an existing quiz: how many it has
   const qCount = isNew ? questions.length : bankCount;
   // the students a quiz was made for: empty on a new quiz; loaded when an existing one is opened (null until then, and then nothing is sent for them)
@@ -333,7 +389,7 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
   };
   const submit = (publish) => {
     for (let s = 0; s < STEPS.length; s++) { const p = problemIn(STEPS[s].key, f, chosen, isNew); if (p) { setStep(s); toast(p, 'warn'); return; } }
-    onSave({ ...f, questionsPerStudent: f.pickRandom ? Number(f.perStudent) : null, maxAttempts: Number(f.maxAttempts) || 1, studentIds: f.visibility === 'selected' && chosen ? chosen.map((s) => s.id) : undefined, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes || 0) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions, proctorMode: f.proctorMode, proctorCustom: canCustomise ? f.proctorCustom : undefined }, { publish, questions: isNew ? questions : null });
+    onSave({ ...f, questionTypes: isNew ? types : undefined, questionsPerStudent: f.pickRandom ? Number(f.perStudent) : null, maxAttempts: Number(f.maxAttempts) || 1, studentIds: f.visibility === 'selected' && chosen ? chosen.map((s) => s.id) : undefined, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes || 0) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions, proctorMode: f.proctorMode, proctorCustom: canCustomise ? f.proctorCustom : undefined }, { publish, questions: isNew ? questions : null });
   };
 
   const last = step === STEPS.length - 1;
@@ -447,8 +503,8 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
             )}
 
             {S.key === 'questions' && (isNew
-              ? <LocalQuestions questions={questions} setQuestions={setQuestions} />
-              : <QuestionBank plain test={initial} onCount={setBankCount} onChanged={onBankChanged} />)}
+              ? <LocalQuestions questions={questions} setQuestions={setQuestions} types={types} setTypes={setTypes} allowed={qtypes} />
+              : <QuestionBank plain test={initial} onCount={setBankCount} onChanged={onBankChanged} allowed={qtypes} />)}
 
             {S.key === 'fair' && (
               <div className="qw-sec qw-toggles">
@@ -516,13 +572,14 @@ export default function Quizzes() {
   useEffect(() => { api.get('/meta/departments').then((d) => setDepartments(d.departments || [])).catch(() => {}); }, []);
   const [form, setForm] = useState(null);
   const [proctor, setProctor] = useState(null); // what the admin allows (Global Parameters): { perQuiz, default }
+  const [qtypes, setQtypes] = useState(['mcq']); // the question types the admin allows
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(null);
   const [attemptsFor, setAttemptsFor] = useState(null);
   const [people, setPeople] = useState(null); // { test, group }: the side panel a clay tile opens
   const [counts, setCounts] = useState({}); // quiz id -> { now, done, not }
   const load = useCallback(async () => {
-    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setDeleted(t.deleted || []); setProctor(t.proctor || null); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
+    try { const [t, c] = await Promise.all([api.get('/author/tests'), canCreate ? api.get('/author/courses') : Promise.resolve({ courses: [] })]); setTests(t.tests); setDeleted(t.deleted || []); setProctor(t.proctor || null); setQtypes(t.questionTypes && t.questionTypes.length ? t.questionTypes : ['mcq']); setCourses(c.courses); } catch (e) { toast(e.message, 'warn'); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   // the numbers on the clay tiles: once with the list, then every 30 s while a live quiz is listed and the page is on screen
@@ -546,7 +603,7 @@ export default function Quizzes() {
       if (id) await api.put(`/author/tests/${id}`, f);
       else id = (await api.post('/author/tests', f)).id;
       step = 'questions';
-      if (!f.id && questions && questions.length) await api.put(`/tests/${id}/bank`, { rows: questions.map(toRow) });
+      if (!f.id && questions && questions.length) await api.put(`/tests/${id}/bank`, { rows: questions });
       if (pub) {
         try { await api.post(`/author/tests/${id}/publish`); toast('Saved and published: students can see it now', 'success'); } catch (e) { toast(`Saved as a draft, not published: ${e.message}`, 'warn'); }
       } else toast(f.id ? 'Changes saved' : questions && questions.length ? `Saved as a draft with ${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` : 'Saved as a draft. Add questions with Manage questions.', 'success');
@@ -619,9 +676,10 @@ export default function Quizzes() {
   const inScope = (tests || []).filter((t) => (!course || t.course === course) && matches(fq, t.title, t.course));
   const nextClose = (t) => (t.closesAt && t.closesAt > now && t.status !== 'draft' ? t.closesAt : Infinity);
   const shown = inScope.filter((t) => fv.st === 'all' || stateOf(t) === fv.st)
-    .sort(fv.sort === 'az' ? (a, b) => a.title.localeCompare(b.title) : fv.sort === 'sub' ? (a, b) => (b.submitted || 0) - (a.submitted || 0) : (a, b) => nextClose(a) - nextClose(b));
-  const extra = (course ? 1 : 0) + (fv.sort !== 'soon' ? 1 : 0);
-  const filtering = !!fq || fv.st !== 'all' || !!course || fv.sort !== 'soon';
+    .sort(sortBy(SORT_KEYS.includes(fv.sort) ? fv.sort : 'soon', { now, nextClose, counts }));
+  const sortKey = SORT_KEYS.includes(fv.sort) ? fv.sort : 'soon'; // a remembered choice that no longer exists is the default
+  const extra = (course ? 1 : 0) + (sortKey !== 'soon' ? 1 : 0);
+  const filtering = !!fq || fv.st !== 'all' || !!course || sortKey !== 'soon';
   const clearFilters = () => { setFq(''); setFv({ st: 'all', course: '', sort: 'soon' }); };
   const blank = { title: '', courseId: '', minutes: '30', lockMinutes: '5', status: 'draft', windowLabel: '' };
   const editForm = (t) => ({ ...t, minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) });
@@ -630,7 +688,7 @@ export default function Quizzes() {
     <div className="page">
       <header className="page-head"><div><span className="eyebrow">Faculty</span><h1 className="display">Quizzes &amp; Exams</h1><p className="muted">Create proctored quizzes for the students of your courses. Questions and options are shuffled per student; answers never leave the server.</p></div>
         {canCreate && <button className="btn btn-primary" onClick={() => setForm(blank)}><Icon name="plus" /> New quiz</button>}</header>
-      {form && <QuizPanel key={form.id || 'new'} initial={form} courses={courses} departments={departments} proctor={proctor} saving={saving} onSave={save} onClose={() => setForm(null)} onBankChanged={load} />}
+      {form && <QuizPanel key={form.id || 'new'} initial={form} courses={courses} departments={departments} proctor={proctor} saving={saving} onSave={save} onClose={() => setForm(null)} onBankChanged={load} qtypes={qtypes} />}
       {attemptsFor && <AttemptsPanel key={attemptsFor.id} test={attemptsFor} onClose={() => setAttemptsFor(null)} />}
       {people && <QuizPeoplePanel key={people.test.id} test={people.test} group={people.group} onCounts={fresh} onClose={() => setPeople(null)} />}
       {tests && (
@@ -662,7 +720,7 @@ export default function Quizzes() {
               <SearchBox value={fq} onChange={setFq} placeholder="Search quizzes or courses" label="Search quizzes" />
               <button type="button" className="btn btn-sm lf-toggle" aria-expanded={fopen} onClick={() => setFopen(!fopen)}><Icon name="sliders" /> Filters{extra ? ` · ${extra}` : ''} <Icon name={fopen ? 'chevU' : 'chevD'} /></button>
               <label className="lf-sel"><span>Course</span><div className="input-wrap"><select value={course} onChange={(e) => setFv({ course: e.target.value })}><option value="">All courses</option>{courseNames.map((c) => <option key={c} value={c}>{c}</option>)}</select></div></label>
-              <label className="lf-sel"><span>Sort</span><div className="input-wrap"><select value={fv.sort} onChange={(e) => setFv({ sort: e.target.value })}><option value="soon">Closing soonest</option><option value="az">Title A–Z</option><option value="sub">Most submitted</option></select></div></label>
+              <label className="lf-sel"><span>Sort</span><div className="input-wrap"><select value={sortKey} onChange={(e) => setFv({ sort: e.target.value })}>{SORTS.map(([g, os]) => <optgroup key={g} label={g}>{os.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</optgroup>)}</select></div></label>
               <Chips label="Status" value={fv.st} onChange={(st) => setFv({ st })} items={ST_CHIPS.map(([k, l]) => [k, l, inScope.filter((t) => k === 'all' || stateOf(t) === k).length])} />
               <div className="lf-count"><span>Showing {shown.length} of {tests.length}</span>{filtering && <button type="button" className="gp-link" onClick={clearFilters}>Clear filters</button>}</div>
             </div>
@@ -696,7 +754,7 @@ export default function Quizzes() {
                     ['Delete quiz…', 'trash', () => remove(t), true],
                   ]} />
                 </div>
-                {open === t.id && <QuestionBank test={t} onChanged={load} onPublish={() => publish(t)} />}
+                {open === t.id && <QuestionBank key={t.id} test={t} onChanged={load} onPublish={() => publish(t)} allowed={qtypes} />}
               </article>
             );
           })}

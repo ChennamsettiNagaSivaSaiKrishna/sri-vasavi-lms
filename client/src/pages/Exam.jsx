@@ -412,6 +412,7 @@ function Run({ attempt, test, onFinished }) {
   useEffect(() => {
     const onKey = (e) => {
       if (document.querySelector('.modal-wrap')) return;
+      if (e.target.tagName === 'INPUT' && e.target.type === 'text') return; // typing an answer: the keys belong to the box
       if (e.key === 'ArrowRight') stepRef.current(1); else if (e.key === 'ArrowLeft') stepRef.current(-1);
       else if (/^[1-6]$/.test(e.key) && e.target.tagName !== 'INPUT') {
         const p = paper[curRef.current], k = Number(e.key) - 1;
@@ -480,13 +481,28 @@ function Run({ attempt, test, onFinished }) {
 
       <div className="exam-body">
         <article className="qcard clay" id="qcard">
-          <div className="q-head"><span className="q-no">Question {i + 1} <small>of {S.state.length}</small></span><span className={`chip q-status ${statusOf(s)}`}>{statusOf(s).replace('unvisited', 'not visited')}</span><span className="q-marks">1 mark</span></div>
+          <div className="q-head"><span className="q-no">Question {i + 1} <small>of {S.state.length}</small></span><span className={`chip q-status ${statusOf(s)}`}>{statusOf(s).replace('unvisited', 'not visited')}</span>{q.kind && q.kind !== 'mcq' && <span className="chip q-kind"><Icon name={q.kind === 'tf' ? 'qTf' : 'qTyped'} />{q.kind === 'tf' ? 'True or false' : 'Type your answer'}</span>}<span className="q-marks">1 mark</span></div>
           <p className="q-text">{q.q}</p>
-          <div className="opts" role="radiogroup">
-            {p.opts.map((oi, k) => (
-              <label key={oi} className={`opt ${s.ans === oi ? 'on' : ''}`}><input type="radio" name="opt" value={oi} checked={s.ans === oi} onChange={() => choose(i, oi)} /><span className="letter">{LETTERS[k]}</span><span>{q.options[oi]}</span></label>
-            ))}
-          </div>
+          {q.kind === 'typed' ? (
+            <div className="ex-typed">
+              <input type="text" value={typeof s.ans === 'string' ? s.ans : ''} maxLength={300} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="next" placeholder="Type your answer"
+                aria-label={`Your answer to question ${i + 1}`} onChange={(e) => mutate(i, { ans: e.target.value.trim() ? e.target.value : null })}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (i < S.state.length - 1) go(i + 1); else flush(); } }} />
+              <small className="muted">One short answer. It saves as you type.</small>
+            </div>
+          ) : q.kind === 'tf' ? (
+            <div className="ex-tf" role="radiogroup" aria-label="True or false">
+              {p.opts.map((oi) => (
+                <label key={oi} className={`ex-tfb ${oi === 0 ? 't' : 'f'} ${s.ans === oi ? 'on' : ''}`}><input type="radio" name="opt" value={oi} checked={s.ans === oi} onChange={() => choose(i, oi)} /><Icon name={oi === 0 ? 'check' : 'x'} /><span>{q.options[oi]}</span></label>
+              ))}
+            </div>
+          ) : (
+            <div className="opts" role="radiogroup">
+              {p.opts.map((oi, k) => (
+                <label key={oi} className={`opt ${s.ans === oi ? 'on' : ''}`}><input type="radio" name="opt" value={oi} checked={s.ans === oi} onChange={() => choose(i, oi)} /><span className="letter">{LETTERS[k]}</span><span>{q.options[oi]}</span></label>
+              ))}
+            </div>
+          )}
           <div className="q-actions">
             <button className="btn" id="clear" disabled={s.ans == null} onClick={() => mutate(i, { ans: null })}>Clear response</button>
             <button className={`btn flag-btn ${s.flag ? 'on' : ''}`} id="flag" onClick={() => mutate(i, { flag: !s.flag })}><Icon name="flag" /> {s.flag ? 'Unflag' : 'Flag for review'}</button>

@@ -69,6 +69,7 @@ exports.putSettings = wrap(async (req, res) => {
     else if (Setting.LIMITS[db][1] === 1) b[api] = flag(b[api], cur[db]);
     else if (b[api] === undefined) b[api] = cur[db];
   }
+  if (!b.qtypeMcq && !b.qtypeTf && !b.qtypeTyped) throw bad('At least one question type must stay on, so faculty can always add questions', 'validation');
   if (!b.proctorAllowOff && !b.proctorAllowWarn && !b.proctorAllowFull) throw bad('At least one proctoring choice must stay on, so faculty always have something to pick', 'validation');
   if (![b.proctorAllowOff, b.proctorAllowWarn, b.proctorAllowFull][[0, 2, 1][b.proctorDefaultMode]] && [0, 1, 2].includes(b.proctorDefaultMode)) throw bad('The default for a new quiz must be one of the choices that are on', 'validation');
   // on = accounts created (or reset) from now on must replace the default password at first sign-in; accounts that exist are not touched

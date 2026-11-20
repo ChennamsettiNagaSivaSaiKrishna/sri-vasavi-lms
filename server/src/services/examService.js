@@ -15,6 +15,7 @@ const XP_PER_MARK = 15;    // 10 base x 1.5 streak multiplier
 // The open exam page pings every few seconds. Coming back to an open attempt after no ping for the admin's "seconds away" limit (Global Parameters) means the
 // student left the exam page (closed it, opened another page, shut the browser) and counts as a violation, like leaving the tab. A quick reload is shorter and costs nothing.
 const proctorPolicy = require('./proctorPolicy');
+const { right, MAX_TYPED } = require('../utils/answerMatch');
 const awayMs = async (tenantId) => Number((await Setting.all(tenantId)).exam_away_seconds) * 1000;
 
 // An attempt ends when its time is up or when the quiz closes (the faculty's last date and time), whichever comes first.
@@ -31,22 +32,29 @@ function buildPaper(studentId, testId, bank, test = {}, attemptNo = 1) {
   const per = Number(test.questionsPerStudent);
   const picked = per > 0 && per < bank.length ? shuffle(order(bank.length), rnd).slice(0, per) : null;
   const questions = picked ? (inOrder ? picked.sort((a, b) => a - b) : picked) : inOrder ? order(bank.length) : shuffle(order(bank.length), rnd);
-  return questions.map((qi) => ({ qi, opts: test.shuffleOptions ? shuffle(order(bank[qi].options.length), rnd) : order(bank[qi].options.length) }));
+  // true / false keeps True first; a typed answer has no options (t: 1 marks it, so a saved answer is checked as text)
+  return questions.map((qi) => {
+    const b = bank[qi], kind = b.kind || 'mcq';
+    if (kind === 'typed') return { qi, opts: [], t: 1 };
+    return { qi, opts: test.shuffleOptions && kind === 'mcq' ? shuffle(order(b.options.length), rnd) : order(b.options.length) };
+  });
 }
 
 function validState(state, paper) {
   if (!Array.isArray(state) || state.length !== paper.length) return false;
-  return state.every((s, i) => s && typeof s.flag === 'boolean' && typeof s.seen === 'boolean' && (s.ans === null || (Number.isInteger(s.ans) && s.ans >= 0 && s.ans < paper[i].opts.length)));
+  return state.every((s, i) => s && typeof s.flag === 'boolean' && typeof s.seen === 'boolean' && (s.ans === null || (paper[i].t
+    ? typeof s.ans === 'string' && s.ans.length <= MAX_TYPED
+    : Number.isInteger(s.ans) && s.ans >= 0 && s.ans < paper[i].opts.length)));
 }
 
 function grade(state, paper, bank) {
-  return state.reduce((n, s, i) => n + (s.ans != null && s.ans === bank[paper[i].qi].answer ? 1 : 0), 0);
+  return state.reduce((n, s, i) => n + (s && right(bank[paper[i].qi], paper[i].t && typeof s.ans === 'string' && !s.ans.trim() ? null : s.ans) ? 1 : 0), 0);
 }
 
 // Answers are never sent: the client receives question text and options only.
 // The browser gets the questions of the student's own paper only (the others stay null, so the positions in `paper` still point at the right place):
 // with a random pick from a big bank nobody can read the rest of it from the network.
-const publicBank = (bank, paper) => { const mine = paper ? new Set(paper.map((p) => p.qi)) : null; return bank.map((b, i) => (mine && !mine.has(i) ? null : { q: b.q, options: b.options })); };
+const publicBank = (bank, paper) => { const mine = paper ? new Set(paper.map((p) => p.qi)) : null; return bank.map((b, i) => (mine && !mine.has(i) ? null : { q: b.q, options: b.kind === 'typed' ? [] : b.options, kind: b.kind || 'mcq' })); };
 
 async function present(attempt, test, bank) {
   const base = { id: attempt.id, testId: attempt.testId, attemptNo: attempt.attemptNo, startedAt: attempt.startedAt, serverNow: attempt.serverNow, durationSec: test.durationSec, minSubmitSec: test.minSubmitSec, cur: attempt.cur,

@@ -13,7 +13,14 @@ const today = () => new Date().toISOString().slice(0, 10);
 const mmss = (sec) => (sec == null ? '–' : `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`);
 const when = (ms) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const ENDED = { manual: 'Submitted', time: 'Time up', violations: 'Auto-submitted' };
-const opt = (q, i) => (i == null || i < 0 ? null : `${LET[i]}) ${q.options[i]}`);
+const opt = (q, i) => (i == null || i < 0 ? null : q.kind === 'tf' ? q.options[i] : `${LET[i]}) ${q.options[i]}`);
+// the student's answer and the right one, as text: a typed answer is what they typed, and its key the accepted answers
+const yours = (q) => (q.kind === 'typed' ? q.typed : opt(q, q.yourIndex));
+const keyOf = (q) => (q.kind === 'typed' ? (q.accepted || []).join('  /  ') : opt(q, q.correctIndex));
+// a short cell for the results grid: the letter, T / F, or the typed text (cut short)
+const short = (t) => (t.length > 18 ? `${t.slice(0, 17)}…` : t);
+const cellOf = (q, a) => (q.kind === 'typed' ? short(String(a)) : q.kind === 'tf' ? (a === 0 ? 'T' : 'F') : LET[a]);
+const keyCell = (q) => (q.kind === 'typed' ? short((q.accepted || [])[0] || '') : cellOf(q, q.key));
 
 export function saveFile({ bytes, name, mime }) {
   const a = document.createElement('a');
@@ -32,10 +39,10 @@ export function resultsModel(data) {
   const per = data.quiz.perStudent || n; // with "N random questions for each student" a student is marked out of N, not out of the whole bank
   const key = data.questions.map((q) => q.key);
   const head = ['Roll no', 'Student', ...key.map((_, i) => `Q${i + 1}`), 'Score', '%', 'Attempted', 'Skipped', 'Time taken', 'Warnings', 'Attempts', 'How it ended'];
-  const keyRow = [{ t: 'KEY', k: 'key' }, { t: 'Correct answers', k: 'key', left: true }, ...key.map((k) => ({ t: LET[k], k: 'key' })), { t: per, k: 'key', num: true }, { t: 100, k: 'key', pct: true }, ...Array(6).fill({ t: '', k: 'key' }), { t: '', k: 'key' }];
+  const keyRow = [{ t: 'KEY', k: 'key' }, { t: 'Correct answers', k: 'key', left: true }, ...data.questions.map((q) => ({ t: keyCell(q), k: 'key' })), { t: per, k: 'key', num: true }, { t: 100, k: 'key', pct: true }, ...Array(6).fill({ t: '', k: 'key' }), { t: '', k: 'key' }];
   const rows = data.rows.map((r) => {
     const submitted = r.status === 'submitted';
-    const ans = r.answers.map((a, i) => (r.given && r.given[i] === false ? { t: '·', k: 'na' } : a == null ? { t: '–', k: 'na' } : { t: LET[a], k: a === key[i] ? 'ok' : 'no' })); // · = this question was not in the student's random set
+    const ans = r.answers.map((a, i) => (r.given && r.given[i] === false ? { t: '·', k: 'na' } : a == null ? { t: '–', k: 'na' } : { t: cellOf(data.questions[i], a), k: (r.right ? r.right[i] : a === key[i]) ? 'ok' : 'no' })); // · = this question was not in the student's random set
     const tot = r.total || per;
     const state = r.status === 'not_attempted' ? 'Not attempted' : submitted ? ENDED[r.ended] || 'Submitted' : 'Not submitted';
     const stateKind = r.status === 'not_attempted' ? 'na' : !submitted ? 'warn' : r.ended === 'violations' ? 'no' : r.ended === 'time' ? 'warn' : 'cell';
@@ -76,7 +83,7 @@ function resultsXlsx(data) {
   const maxOpts = Math.max(2, ...data.questions.map((q) => q.options.length));
   const questions = { name: 'Questions', cols: [6, 50, ...Array(maxOpts).fill(22), 9, 10, 50], rows: [
     ['Q#', 'Question', ...LET.slice(0, maxOpts).split('').map((l) => `Option ${l}`), 'Correct', '% correct', 'Explanation'].map((h, i) => ({ v: h, s: i === 1 || i === maxOpts + 4 ? XL.headL : XL.head })),
-    ...data.questions.map((q) => [{ v: q.n, s: XL.cell }, { v: q.q, s: XL.wrap }, ...Array.from({ length: maxOpts }, (_, i) => ({ v: q.options[i] || '', s: XL.wrap })), { v: LET[q.key], s: XL.key }, q.correctPercent == null ? { v: '–', s: XL.na } : { v: q.correctPercent, s: XL.pct }, { v: q.explanation, s: XL.wrap }]),
+    ...data.questions.map((q) => [{ v: q.n, s: XL.cell }, { v: q.q, s: XL.wrap }, ...Array.from({ length: maxOpts }, (_, i) => ({ v: q.options[i] || '', s: XL.wrap })), { v: q.kind === 'typed' ? (q.accepted || []).join(' / ') : q.kind === 'tf' ? q.options[q.key] : LET[q.key], s: XL.key }, q.correctPercent == null ? { v: '–', s: XL.na } : { v: q.correctPercent, s: XL.pct }, { v: q.explanation, s: XL.wrap }]),
   ] };
   return buildXlsx([results, summary, questions]);
 }
@@ -125,8 +132,9 @@ async function resultsPdf(data) {
 }
 
 // ============================================================ student report
-const statusOf = (q) => (q.correct ? 'Correct' : q.yourIndex == null ? 'Not answered' : 'Wrong');
-const isSkipped = (q) => !q.correct && q.yourIndex == null;
+const unanswered = (q) => (q.kind === 'typed' ? q.typed == null : q.yourIndex == null);
+const statusOf = (q) => (q.correct ? 'Correct' : unanswered(q) ? 'Not answered' : 'Wrong');
+const isSkipped = (q) => !q.correct && unanswered(q);
 const counts = (rep) => { const skipped = rep.questions.filter(isSkipped).length, correct = rep.questions.filter((q) => q.correct).length; return { correct, skipped, wrong: rep.questions.length - correct - skipped }; };
 const GREY = '9CA3AF';
 
@@ -139,8 +147,8 @@ function studentXlsx(rep) {
       [{ v: `${rep.quiz.title} · Report`, s: XL.title }], [{ v: `${rep.student.name} (${rep.student.roll}) · ${rep.quiz.course || ''}`, s: XL.sub }],
       [{ v: `Score ${s.score}/${s.total} (${s.percent}%) · ${counts(rep).correct} correct, ${counts(rep).wrong} wrong${counts(rep).skipped ? `, ${counts(rep).skipped} not answered` : ''} · submitted ${when(s.submittedAt)} · time ${mmss(s.seconds)}`, s: XL.label }], [],
       ['#', 'Question', 'Your answer', 'Correct answer', 'Result', 'Explanation'].map((h, i) => ({ v: h, s: i === 1 || i >= 2 ? XL.headL : XL.head })),
-      ...rep.questions.map((q) => [{ v: q.n, s: XL.cell }, { v: q.q, s: XL.wrap }, { v: opt(q, q.yourIndex) || 'Not answered', s: q.correct ? XL.wrap : XL.wrap }, { v: opt(q, q.correctIndex), s: XL.wrap },
-        { v: statusOf(q), s: q.correct ? XL.ok : q.yourIndex == null ? XL.na : XL.no }, { v: q.explanation || 'No explanation added by the faculty.', s: q.explanation ? XL.wrap : { ...XL.wrap, italic: true, color: '888888' } }]),
+      ...rep.questions.map((q) => [{ v: q.n, s: XL.cell }, { v: q.q, s: XL.wrap }, { v: yours(q) || 'Not answered', s: XL.wrap }, { v: keyOf(q), s: XL.wrap },
+        { v: statusOf(q), s: q.correct ? XL.ok : unanswered(q) ? XL.na : XL.no }, { v: q.explanation || 'No explanation added by the faculty.', s: q.explanation ? XL.wrap : { ...XL.wrap, italic: true, color: '888888' } }]),
     ],
   };
   return buildXlsx([sheet]);
@@ -162,12 +170,12 @@ function studentDocx(rep) {
   if (!wrong.length) blocks.push({ type: 'p', runs: [{ t: 'Nothing to revise: every answer was right.', i: true, color: '555555' }] });
   wrong.forEach((q) => {
     blocks.push({ type: 'p', runs: [{ t: `${q.n}. ${q.q}`, b: true }], before: 80, after: 30 });
-    blocks.push({ type: 'table', weights: [1, 1], header: [], rows: [[{ t: `Your answer\n${opt(q, q.yourIndex) || 'Not answered'}`, fill: isSkipped(q) ? 'E5E7EB' : 'FDECEB', color: isSkipped(q) ? '555555' : '9C0006', size: 9.5 }, { t: `Correct answer\n${opt(q, q.correctIndex)}`, fill: 'E9F7EE', color: '006100', size: 9.5 }], [{ ...expl(q), span: 2 }]] });
+    blocks.push({ type: 'table', weights: [1, 1], header: [], rows: [[{ t: `Your answer\n${yours(q) || 'Not answered'}`, fill: isSkipped(q) ? 'E5E7EB' : 'FDECEB', color: isSkipped(q) ? '555555' : '9C0006', size: 9.5 }, { t: `${q.kind === 'typed' ? 'Accepted answers' : 'Correct answer'}\n${keyOf(q)}`, fill: 'E9F7EE', color: '006100', size: 9.5 }], [{ ...expl(q), span: 2 }]] });
   });
   blocks.push(h(`Answered correctly (${right.length})`, '1F9D55'));
   right.forEach((q) => {
     blocks.push({ type: 'p', runs: [{ t: `${q.n}. ${q.q}`, b: true }], before: 60, after: 30 });
-    blocks.push({ type: 'table', weights: [1, 1], header: [], rows: [[{ t: `Your answer (correct)\n${opt(q, q.correctIndex)}`, fill: 'E9F7EE', color: '006100', size: 9.5 }, expl(q)]] });
+    blocks.push({ type: 'table', weights: [1, 1], header: [], rows: [[{ t: `Your answer (correct)\n${q.kind === 'typed' ? q.typed : keyOf(q)}`, fill: 'E9F7EE', color: '006100', size: 9.5 }, expl(q)]] });
   });
   return buildDocx({ blocks });
 }
@@ -222,7 +230,7 @@ async function studentPdf(rep) {
   if (!wrong.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(9); doc.setTextColor(90); doc.text('Nothing to revise: every answer was right.', M, y + 8); y += 18; }
   wrong.forEach((q) => {
     const title = lines(`${q.n}. ${q.q}`, W - 20, 10), colW = (W - 18) / 2;
-    const you = lines(`Your answer: ${opt(q, q.yourIndex) || 'Not answered'}`, colW - 14, 9), key = lines(`Correct answer: ${opt(q, q.correctIndex)}`, colW - 14, 9);
+    const you = lines(`Your answer: ${yours(q) || 'Not answered'}`, colW - 14, 9), key = lines(`${q.kind === 'typed' ? 'Accepted answers' : 'Correct answer'}: ${keyOf(q)}`, colW - 14, 9);
     const ex = explainBox(q, W - 16, M + 8);
     const boxH = Math.max(you.length, key.length) * 12 + 10, total = title.length * 13 + 8 + boxH + 6 + ex.h + 12;
     ensure(total);
@@ -237,7 +245,7 @@ async function studentPdf(rep) {
   y += 4;
   section('Answered correctly', '1F9D55', right.length);
   right.forEach((q) => {
-    const title = lines(`${q.n}. ${q.q}`, W - 20, 10), key = lines(`Correct answer: ${opt(q, q.correctIndex)}`, W - 30, 9), ex = explainBox(q, W - 16, M + 8);
+    const title = lines(`${q.n}. ${q.q}`, W - 20, 10), key = lines(`${q.kind === 'typed' ? 'Your answer' : 'Correct answer'}: ${q.kind === 'typed' ? q.typed : keyOf(q)}`, W - 30, 9), ex = explainBox(q, W - 16, M + 8);
     const total = title.length * 13 + 6 + key.length * 12 + 6 + ex.h + 12;
     ensure(total);
     fill('F8FCF9', M, y, W, total - 4, 6); doc.setFillColor(31, 157, 85); doc.rect(M, y, 4, total - 4, 'F');

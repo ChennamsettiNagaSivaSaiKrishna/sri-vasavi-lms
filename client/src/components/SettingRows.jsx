@@ -20,12 +20,12 @@ export function SliderRow({ p, k, lk, label, help, unit = '%' }) {
   );
 }
 
-export function SwitchRow({ p, k, label, help, onText = 'On', offText = 'Off' }) {
+export function SwitchRow({ p, k, label, help, onText = 'On', offText = 'Off', disabled = false }) {
   return (
     <div className={`gp-row ${isChanged(p, k) ? 'changed' : ''}`}>
       <div className="gp-lab"><b>{label}</b>{help && <small>{help}</small>}</div>
       <div className="gp-ctl">
-        <label className="switch" style={{ justifySelf: 'end' }}><input type="checkbox" role="switch" checked={!!p.vals[k]} onChange={(e) => set(p, k, e.target.checked)} /><span></span><div>{p.vals[k] ? onText : offText}</div></label>
+        <label className="switch" style={{ justifySelf: 'end' }}><input type="checkbox" role="switch" checked={!!p.vals[k]} disabled={disabled} onChange={(e) => set(p, k, e.target.checked)} /><span></span><div>{p.vals[k] ? onText : offText}</div></label>
         {p.vals[k] !== p.defs[k] && <div className="gp-val" style={{ justifyContent: 'flex-end' }}><Reset p={p} k={k} fmt={(x) => (x ? onText : offText)} /></div>}
       </div>
     </div>
