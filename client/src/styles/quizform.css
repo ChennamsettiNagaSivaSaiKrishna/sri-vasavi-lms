@@ -277,3 +277,42 @@ body.qe-dragging, body.qe-dragging * { user-select: none; -webkit-user-select: n
 /* Global Parameters, part 2: the parts of Customise sit under the main switch and fade while it is off */
 .gp-sub { margin-left: 8px; padding-left: 12px; border-left: 3px solid var(--line); }
 .gp-sub.off { opacity: .45; pointer-events: none; }
+
+/* ---- list filters (staff Quizzes, student Tests): search, chips, course and sort ---- */
+.lf-bar { display: grid; gap: 10px; margin-bottom: 16px; }
+.lf-search { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 6px 0 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--press); }
+.lf-search > .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.lf-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 0.95rem; color: var(--ink); padding: 11px 0; }
+.lf-search input::-webkit-search-cancel-button { display: none; }
+.lf-x { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; }
+.lf-x .ic { width: 16px; height: 16px; }
+.lf-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 -2px; }
+.lf-chips::-webkit-scrollbar { display: none; }
+.lf-chips button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 13px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.lf-chips button i { font-style: normal; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; font-size: 0.72rem; background: rgba(var(--accent-rgb), .1); color: var(--muted); }
+.lf-chips button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.lf-chips button.on i { background: var(--surface); color: var(--accent); }
+.lf-sel { display: grid; gap: 4px; font-size: 0.75rem; font-weight: 800; color: var(--muted); }
+.lf-sel select { min-height: 44px; }
+.lf-count { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; color: var(--muted); }
+.lf-toggle { justify-self: start; }
+.lf-mark { background: #ffe58a; color: inherit; border-radius: 3px; padding: 0 1px; }
+:root[data-theme='dark'] .lf-mark { background: #6b5410; }
+/* staff: on a phone, course and sort open from "Filters"; from tablet width they sit next to the search box */
+.qz-fbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.qz-fbar .lf-search, .qz-fbar .lf-chips, .qz-fbar .lf-count, .qz-fbar .lf-toggle { grid-column: 1 / -1; }
+.qz-fbar:not(.open) .lf-sel { display: none; }
+@media (min-width: 900px) {
+  .qz-fbar { grid-template-columns: minmax(0, 1fr) 220px 180px; align-items: end; }
+  .qz-fbar .lf-search { grid-column: 1; grid-row: 1; }
+  .qz-fbar .lf-sel, .qz-fbar:not(.open) .lf-sel { display: grid; grid-row: 1; }
+  .qz-fbar .lf-toggle { display: none; }
+}
+.qz-list { display: grid; gap: 16px; }
+@media (min-width: 1200px) {
+  .qz-list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .qz-list > .test-card:has(.qb) { grid-column: 1 / -1; } /* a quiz with its questions open takes the full width */
+}
+.qz-wrap > .qz-empty { margin-top: 4px; justify-items: center; }
+/* student Tests page */
+.tf-bar { margin-bottom: 18px; }

@@ -13,6 +13,9 @@ import { exportTable } from '../utils/exporter.js';
 import { loadXLSX } from '../utils/xlsx.js';
 import { StudentPicker, AttemptsPanel } from './QuizStudents.jsx';
 import QuestionsEditor from '../components/QuestionsEditor.jsx';
+import { useRemembered, matches, Hl, SearchBox, Chips } from '../components/ListFilters.jsx';
+
+const ST_CHIPS = [['all', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['upcoming', 'Upcoming'], ['completed', 'Closed']];
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 // who an "All students" quiz is open to, in words: "CSE · Year 1 students only", "All departments · Year 2 students only", "visible to all students"
@@ -617,6 +620,21 @@ export default function Quizzes() {
       actions: [],
     });
   };
+  // ---- the filter bar: search, status chips, course and sort (filtered on this device; chip, course and sort are remembered here) ----
+  const [fq, setFq] = useState('');
+  const [fopen, setFopen] = useState(false);
+  const [fv, setFv] = useRemembered('sv.quizFilters', { st: 'all', course: '', sort: 'soon' });
+  const now = Date.now();
+  const stateOf = (t) => (t.status === 'draft' ? 'draft' : t.status === 'completed' || (t.closesAt && t.closesAt <= now) ? 'completed' : t.status);
+  const courseNames = [...new Set((tests || []).map((t) => t.course).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const course = courseNames.includes(fv.course) ? fv.course : ''; // a remembered course that is no longer in the list is ignored
+  const inScope = (tests || []).filter((t) => (!course || t.course === course) && matches(fq, t.title, t.course));
+  const nextClose = (t) => (t.closesAt && t.closesAt > now && t.status !== 'draft' ? t.closesAt : Infinity);
+  const shown = inScope.filter((t) => fv.st === 'all' || stateOf(t) === fv.st)
+    .sort(fv.sort === 'az' ? (a, b) => a.title.localeCompare(b.title) : fv.sort === 'sub' ? (a, b) => (b.submitted || 0) - (a.submitted || 0) : (a, b) => nextClose(a) - nextClose(b));
+  const extra = (course ? 1 : 0) + (fv.sort !== 'soon' ? 1 : 0);
+  const filtering = !!fq || fv.st !== 'all' || !!course || fv.sort !== 'soon';
+  const clearFilters = () => { setFq(''); setFv({ st: 'all', course: '', sort: 'soon' }); };
   const blank = { title: '', courseId: '', minutes: '30', lockMinutes: '5', status: 'draft', windowLabel: '' };
   const editForm = (t) => ({ ...t, minutes: String(Math.round(t.durationSec / 60)), lockMinutes: String(Math.round(t.minSubmitSec / 60)) });
 
@@ -649,14 +667,25 @@ export default function Quizzes() {
           {!deleted.length && <div className="qz-empty"><b>Nothing deleted</b><span>Quizzes you delete wait here until you restore them or delete them forever.</span></div>}
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 16 }}>
-          {tests.map((t) => {
+        <div className="qz-wrap">
+          {tests.length > 0 && (
+            <div className={`lf-bar qz-fbar ${fopen ? 'open' : ''}`}>
+              <SearchBox value={fq} onChange={setFq} placeholder="Search quizzes or courses" label="Search quizzes" />
+              <button type="button" className="btn btn-sm lf-toggle" aria-expanded={fopen} onClick={() => setFopen(!fopen)}><Icon name="sliders" /> Filters{extra ? ` · ${extra}` : ''} <Icon name={fopen ? 'chevU' : 'chevD'} /></button>
+              <label className="lf-sel"><span>Course</span><div className="input-wrap"><select value={course} onChange={(e) => setFv({ course: e.target.value })}><option value="">All courses</option>{courseNames.map((c) => <option key={c} value={c}>{c}</option>)}</select></div></label>
+              <label className="lf-sel"><span>Sort</span><div className="input-wrap"><select value={fv.sort} onChange={(e) => setFv({ sort: e.target.value })}><option value="soon">Closing soonest</option><option value="az">Title A–Z</option><option value="sub">Most submitted</option></select></div></label>
+              <Chips label="Status" value={fv.st} onChange={(st) => setFv({ st })} items={ST_CHIPS.map(([k, l]) => [k, l, inScope.filter((t) => k === 'all' || stateOf(t) === k).length])} />
+              <div className="lf-count"><span>Showing {shown.length} of {tests.length}</span>{filtering && <button type="button" className="gp-link" onClick={clearFilters}>Clear filters</button>}</div>
+            </div>
+          )}
+          <div className="qz-list">
+          {shown.map((t) => {
             const closed = t.closesAt && t.closesAt <= Date.now();
             const mode = (MODES[t.proctorMode] || MODES.full).label;
             return (
               <article key={t.id} className={`test-card clay ${t.status}`} style={{ display: 'grid', gap: 10 }}>
                 <div className="tc-top"><span className={`chip ${t.status === 'draft' ? 'chip-amber' : t.status === 'live' && !closed ? 'chip-red pulse' : t.status === 'completed' || closed ? 'chip-green' : ''}`}>{t.status === 'draft' ? 'Draft · students cannot see it' : closed ? 'Closed (deadline passed)' : t.status === 'live' ? '● Live' : t.status === 'completed' ? 'Closed' : 'Upcoming'}</span><span className="muted small">{t.closesAt ? `${closed ? 'Closed' : 'Closes'} ${when(t.closesAt)}` : t.windowLabel}</span></div>
-                <h3>{t.title}</h3><p className="muted">{t.course}</p>
+                <h3><Hl text={t.title} q={fq} /></h3><p className="muted"><Hl text={t.course} q={fq} /></p>
                 <div className="tc-meta">
                   <span><Icon name="clock" /> {fmt(t.durationSec)}</span>
                   <span><Icon name="target" /> {t.questionsPerStudent && t.questionsPerStudent < t.questionCount ? `${t.questionsPerStudent} of ${t.questionCount} questions each` : `${t.questionCount} ${t.questionCount === 1 ? 'question' : 'questions'}`}</span>
@@ -682,7 +711,9 @@ export default function Quizzes() {
               </article>
             );
           })}
+          </div>
           {!tests.length && <p className="muted">No quizzes yet.</p>}
+          {tests.length > 0 && !shown.length && <div className="qz-empty"><b>No quiz matches</b><span>Try another word, or clear the filters.</span><button type="button" className="btn btn-sm" onClick={clearFilters}>Clear filters</button></div>}
         </div>
       )}
     </div>
