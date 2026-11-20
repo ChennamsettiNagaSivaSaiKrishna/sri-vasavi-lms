@@ -591,9 +591,14 @@ export default function Quizzes() {
     });
   };
   // ---- the filter bar: search, status chips, course and sort (filtered on this device; chip, course and sort are remembered here) ----
-  const [fq, setFq] = useState('');
+  const [fq, setFq] = useState(() => new URLSearchParams(window.location.search).get('q') || ''); // the Home screen links here with ?q=<quiz> or ?new=1
   const [fopen, setFopen] = useState(false);
   const [fv, setFv] = useRemembered('sv.quizFilters', { st: 'all', course: '', sort: 'soon' });
+  useEffect(() => {
+    const u = new URLSearchParams(window.location.search);
+    if (u.get('q')) setFv({ st: 'all', course: '' }); // the quiz asked for is shown whatever chip was remembered
+    if (u.get('new') === '1' && canCreate) setForm({ title: '', courseId: '', minutes: '30', lockMinutes: '5', status: 'draft', windowLabel: '' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const now = Date.now();
   const stateOf = (t) => (t.status === 'draft' ? 'draft' : t.status === 'completed' || (t.closesAt && t.closesAt <= now) ? 'completed' : t.status);
   const courseNames = [...new Set((tests || []).map((t) => t.course).filter(Boolean))].sort((a, b) => a.localeCompare(b));

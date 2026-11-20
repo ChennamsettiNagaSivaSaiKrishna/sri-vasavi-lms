@@ -37,6 +37,8 @@ async function ownTopic(user, topicId) {
 // Cached lookups are keyed by item id and (for the single-content shortcut) by topic id, so both are dropped.
 const bust = (courseId, ids = []) => cache.del(`catalog:${courseId}`, ...ids.map((i) => `item:${i}`));
 // Moves change cached positions of their siblings, so every topic and item of the course is invalidated.
+// the faculty member's Home lists study PDFs without their file: it is redrawn at once after adding, uploading or removing one (key as in homeService)
+const homeDirty = (user) => cache.del(`home:${user.tenantId}:${user.id}:${user.role}`);
 const bustAll = async (courseId, extra = []) => bust(courseId, [...(await Author.topicIds(courseId)), ...(await Author.itemIds(courseId)), ...extra]);
 
 // One piece of content inside a topic. `kind` decides which fields matter.
@@ -153,7 +155,7 @@ async function addItem(user, topicId, raw) {
   const data = await cleanItem(user, raw, kind);
   const id = rid('i');
   await Author.addItem({ id: topicId, courseId: t.courseId }, id, { kind, ...data });
-  await bust(t.courseId, [topicId, id]);
+  await bust(t.courseId, [topicId, id]); await homeDirty(user);
   return { id };
 }
 // An item id, or the id of a topic (its first item) so a topic created with one piece of content still answers to its own id.
@@ -174,7 +176,7 @@ async function deleteItem(user, id) {
   const item = await resolveItem(user, id);
   await Author.deleteItem(item);
   if (item.filePath) await fsp.rm(path.join(env.storageDir, item.filePath), { force: true });
-  await bust(item.courseId, [item.id, item.topicId]);
+  await bust(item.courseId, [item.id, item.topicId]); await homeDirty(user);
   return { ok: true };
 }
 async function moveItem(user, id, dir) {
@@ -193,7 +195,7 @@ async function saveFile(user, id, buf, name) {
   await storageGuard.assertRoom(buf.length); // refuses the upload once STORAGE_MAX_MB is reached
   await fsp.writeFile(path.join(env.storageDir, rel), buf);
   await Author.setItemFile(item.id, rel.replace(/\\/g, '/'), String(name || 'material.pdf').replace(/[^\w. -]/g, '_').slice(0, 200));
-  await bust(item.courseId, [item.id, item.topicId]);
+  await bust(item.courseId, [item.id, item.topicId]); await homeDirty(user);
   return { ok: true };
 }
 

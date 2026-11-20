@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS students (
   deleted_at     DATETIME     NULL,           -- set when the person was deleted: hidden everywhere and locked out, but nothing is erased until they are deleted for good
   deleted_by     BIGINT UNSIGNED NULL,
   deleted_info   VARCHAR(4000) NULL,          -- JSON: whether the account was active, and the subjects they taught (so a restore can hand them back)
+  last_login_at  DATETIME     NULL,           -- the last sign-in (the admin's Home counts people who never signed in)
   UNIQUE KEY uq_student_reg (tenant_id, reg_id),
   CONSTRAINT fk_student_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -431,6 +432,14 @@ CREATE TABLE IF NOT EXISTS message_reads (
   message_id  BIGINT UNSIGNED NOT NULL,
   read_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id, message_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One-off times the admin's Home needs to remember, e.g. 'proctor_backup' = the last time the proctoring photo backup was downloaded.
+CREATE TABLE IF NOT EXISTS admin_marks (
+  tenant_id   SMALLINT UNSIGNED NOT NULL,
+  mark        VARCHAR(40)       NOT NULL,
+  at          DATETIME          NOT NULL,
+  PRIMARY KEY (tenant_id, mark)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notices (

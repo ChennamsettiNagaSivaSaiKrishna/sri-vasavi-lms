@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Pick from '../components/Pick.jsx';
 import { api } from '../api/client.js';
@@ -88,10 +88,12 @@ export default function Scholars() {
   const [opened, setOpened] = useState(() => new Set());
   const [detail, setDetail] = useState(null);
 
-  useEffect(() => { api.get('/author/courses').then((d) => { setCourses(d.courses); if (d.courses[0]) setCourseId(d.courses[0].id); }).catch((e) => { setCourses([]); toast(e.message, 'warn'); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the Home screen links here with ?course=<id>&show=quiet: that course, with that filter chip on
+  const fromUrl = useRef((() => { const u = new URLSearchParams(window.location.search); return { course: u.get('course'), show: FILTERS.some((f) => f.key === u.get('show')) ? u.get('show') : null }; })());
+  useEffect(() => { api.get('/author/courses').then((d) => { setCourses(d.courses); const want = d.courses.find((c) => c.id === fromUrl.current.course); if (want || d.courses[0]) setCourseId((want || d.courses[0]).id); }).catch((e) => { setCourses([]); toast(e.message, 'warn'); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!courseId) return;
-    setData(null); setDetail(null); setOpened(new Set()); setFilter('all'); setShown(PAGE);
+    setData(null); setDetail(null); setOpened(new Set()); setFilter(fromUrl.current.show || 'all'); fromUrl.current.show = null; setShown(PAGE);
     api.get(`/mentoring/courses/${courseId}/scholars`).then(setData).catch((e) => toast(e.message, 'warn'));
   }, [courseId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setShown(PAGE); }, [q, filter, sort]);

@@ -19,6 +19,7 @@ const SUBJECTS = { to: '/subjects', route: 'subjects', icon: 'book', label: 'Sub
 export const NAV_BY_ROLE = {
   student: STUDENT_NAV,
   faculty: [
+    DASH,
     { to: '/studio', route: 'studio', icon: 'layers', label: 'Course Studio' },
     { to: '/students', route: 'students', icon: 'users', label: 'My Students' },
     BOARD,
@@ -48,7 +49,7 @@ export const HIDDEN_TOOLS = ['certificate', 'builder'];
 // profile from the name card in More, so neither is repeated here. A page the admin hid stays hidden; one the admin renamed keeps its new name.
 const PHONE_BAR = {
   student: ['', 'courses', 'tests', 'achievements', 'profile'],
-  faculty: ['studio', 'students', 'quizzes', 'proctoring'],
+  faculty: ['', 'studio', 'quizzes', 'students'], // Proctoring Review is in More; its count shows on Home
   admin: ['', 'users', 'subjects', 'quizzes'],
   hod: ['', 'analytics', 'users', 'quizzes'],
   principal: ['', 'analytics', 'users', 'subjects'],

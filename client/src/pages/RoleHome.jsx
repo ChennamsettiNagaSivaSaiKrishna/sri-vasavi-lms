@@ -2,6 +2,7 @@ import Loader from '../components/Loader.jsx';
 import { Link } from 'react-router-dom';
 import Home from './Home.jsx';
 import StaffHome from './StaffHome.jsx';
+import TodayHome from './TodayHome.jsx';
 import Icon from '../components/Icon.jsx';
 import { Block } from '../context/UIConfigContext.jsx';
 
@@ -35,7 +36,9 @@ function LatestNotices() {
 export default function RoleHome() {
   const { user } = useAuth();
   const layout = useApi('/layout/mine');
-  const canSee = ANALYTICS_ROLES.includes(user.activeRole);
+  const hasLayout = !!(layout.data?.widgets && layout.data.widgets.length);
+  // the admin's own Home (TodayHome) has its numbers; the analytics are only needed for a layout built in the UI Builder
+  const canSee = ANALYTICS_ROLES.includes(user.activeRole) && (user.activeRole !== 'admin' || hasLayout);
   const analytics = useApi('/analytics/overview', { enabled: canSee });
   const stats = useApi('/analytics/stats', { enabled: canSee });
   if (layout.loading || (canSee && analytics.loading && !analytics.data && !analytics.error)) return <div className="page"><Loader label="Loading…" /></div>;
@@ -56,5 +59,6 @@ export default function RoleHome() {
       </div>
     );
   }
+  if (user.activeRole === 'faculty' || user.activeRole === 'admin') return <TodayHome />; // what needs them today
   return <StaffHome />;
 }

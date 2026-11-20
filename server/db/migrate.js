@@ -148,6 +148,12 @@ const env = require('../src/config/env');
   if (!(await has('tests', 'deleted_at'))) await step('tests.deleted_at', () => conn.query('ALTER TABLE tests ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL'));
   // a quiz's own proctoring rules (faculty "Customise for this quiz"): only the values that differ from Global Parameters, as JSON
   if (!(await has('tests', 'proctor_custom'))) await step('tests.proctor_custom', () => conn.query('ALTER TABLE tests ADD COLUMN proctor_custom VARCHAR(500) NULL'));
+  // when each person last signed in (the admin's Home: "never signed in"). People who already exist get the last day they were seen (students), or the day
+  // their account was made when they have set their own password (staff), so the count does not start out with everyone in it.
+  if (!(await has('students', 'last_login_at'))) {
+    await step('students.last_login_at', () => conn.query('ALTER TABLE students ADD COLUMN last_login_at DATETIME NULL'));
+    await step('last_login_at backfill', () => conn.query('UPDATE students s SET s.last_login_at = COALESCE((SELECT MAX(a.day) FROM activity_days a WHERE a.student_id = s.id AND a.logins > 0), IF(s.must_change_password = 0 AND NOT EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = s.id AND r.role = \'student\'), s.created_at, NULL))'));
+  }
 
   await conn.end();
   console.log(`Schema applied to ${env.db.database}`);

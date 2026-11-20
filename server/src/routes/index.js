@@ -160,6 +160,7 @@ router.post('/admin/proctor/clear', requireRole('admin'), faculty.clear);
 
 // --- analytics, messaging, documents, notice board, admin-built dashboards
 router.get('/analytics/overview', gov.overview);
+router.get('/home/today', requireRole('faculty', 'admin'), gov.today); // the faculty's and the admin's Home
 router.get('/analytics/stats', gov.stats);
 router.get('/insights', gov.insights);
 router.get('/insights/feedback', gov.scopeFeedback);

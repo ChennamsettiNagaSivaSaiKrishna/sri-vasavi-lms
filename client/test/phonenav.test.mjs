@@ -15,8 +15,8 @@ test('every built-in role gets at most five buttons, each with a short word', ()
   }
   assert.deepEqual(words(phone('student').tabs), ['Home', 'Courses', 'Tests', 'Rewards', 'Me']);
   assert.deepEqual(phone('student').more, [], 'students need no More');
-  assert.deepEqual(words(phone('faculty').tabs), ['Courses', 'Students', 'Quizzes', 'Review']);
-  assert.deepEqual(routes(phone('faculty').more), ['leaderboard', 'paths', 'reports']);
+  assert.deepEqual(words(phone('faculty').tabs), ['Home', 'Courses', 'Quizzes', 'Students']);
+  assert.deepEqual(routes(phone('faculty').more), ['leaderboard', 'paths', 'reports', 'proctoring']);
   assert.deepEqual(words(phone('admin').tabs), ['Home', 'Users', 'Subjects', 'Quizzes']);
   assert.deepEqual(routes(phone('admin').more), ['analytics', 'leaderboard', 'paths', 'notices', 'badges', 'settings']);
   assert.deepEqual(words(phone('hod').tabs), ['Home', 'Analytics', 'Users', 'Quizzes']);

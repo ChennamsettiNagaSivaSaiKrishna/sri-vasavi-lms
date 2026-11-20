@@ -29,6 +29,7 @@ const User = {
     if (f.marksMax != null) { where.push(`${MARKS} <= ?`); p.push(f.marksMax); }
     search.add(where, p, f.q, search.person('s')); // the typed words may be anywhere in the ID, name, email, phone, department or role
     if (f.active != null) { where.push('s.active = ?'); p.push(f.active ? 1 : 0); }
+    if (f.never) where.push('s.last_login_at IS NULL AND s.active = 1'); // active people who have never signed in (the admin's Home)
     const W = where.join(' AND ');
     const limit = int(f.limit, 25, 200) || 25, offset = int(f.offset, 0, 1e7);
     const rows = await db.query(

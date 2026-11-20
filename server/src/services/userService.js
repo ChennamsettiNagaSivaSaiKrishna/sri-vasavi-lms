@@ -91,7 +91,7 @@ async function list(actor, q) {
   const ok = MANAGES[actor.role];
   const out = await User.list(actor.tenantId, {
     deptScope: scope, onlyRoles: Array.isArray(ok) && actor.role === 'hod' ? ok : null, deptId, role: (await uiService.roleKeys(actor.tenantId)).includes(q.role) ? q.role : null, year: num(q.year),
-    attMin: num(q.attMin), attMax: num(q.attMax), marksMin: num(q.marksMin), marksMax: num(q.marksMax), q: q.q ? String(q.q).trim().slice(0, 60) : null, active: q.active === undefined || q.active === '' ? null : q.active === 'true',
+    attMin: num(q.attMin), attMax: num(q.attMax), marksMin: num(q.marksMin), marksMax: num(q.marksMax), q: q.q ? String(q.q).trim().slice(0, 60) : null, active: q.active === undefined || q.active === '' ? null : q.active === 'true', never: q.signin === 'never',
     limit: q.limit, offset: q.offset,
   });
   const can = (roles) => ok === '*' || (Array.isArray(ok) && roles.every((r) => ok.includes(r)));

@@ -181,4 +181,10 @@ async function grant(user, testId, rawIds, rawAdd) {
   return { changed: results.filter((r) => r.status === 'changed').length, skipped: results.filter((r) => r.status === 'skipped').length, results };
 }
 
-module.exports = { pick, resolve, getAudience, setAudience, sheet, grant, MAX_EXTRA };
+// How many students can take the quiz (t: id, tenantId, courseId, visibility, deptId, year): the faculty's Home shows "not started" from it.
+async function rosterCount(t) {
+  const { w, p } = rosterWhere(t);
+  return Number((await db.one(`SELECT COUNT(*) AS n FROM students s WHERE ${w.join(' AND ')}`, p)).n);
+}
+
+module.exports = { pick, resolve, getAudience, setAudience, sheet, grant, rosterCount, MAX_EXTRA };

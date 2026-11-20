@@ -5,6 +5,7 @@ const layouts = require('../services/layoutService');
 const { wrap, bad } = require('../utils/errors');
 
 exports.overview = wrap(async (req, res) => res.json(await analytics.overview(req.user)));
+exports.today = wrap(async (req, res) => res.json(await require('../services/homeService').today(req.user)));
 exports.stats = wrap(async (req, res) => res.json(await require('../services/statsService').overview(req.user)));
 const insights = require('../services/insightService');
 exports.insights = wrap(async (req, res) => res.json(await insights.overview(req.user, req.query)));

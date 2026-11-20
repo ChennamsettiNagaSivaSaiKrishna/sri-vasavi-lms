@@ -161,8 +161,9 @@ export default function Users() {
   const { user } = useAuth();
   const { toast, modal } = useUI();
   const [meta, setMeta] = useState(null);
-  const [view, setView] = useState('people');
-  const [q, setQ] = useState({ q: '', role: '', deptId: '', year: '', attMin: '', attMax: '', marksMin: '', marksMax: '' });
+  // the Home screen links here with ?tab=departments or ?signin=never (people who have never signed in)
+  const [view, setView] = useState(() => (new URLSearchParams(window.location.search).get('tab') === 'departments' ? 'org' : 'people'));
+  const [q, setQ] = useState(() => ({ q: '', role: '', deptId: '', year: '', attMin: '', attMax: '', marksMin: '', marksMax: '', signin: new URLSearchParams(window.location.search).get('signin') === 'never' ? 'never' : '' }));
   const [page, setPage] = useState(0);
   const [data, setData] = useState({ rows: [], total: 0 });
   const [loading, setLoading] = useState(true);
@@ -194,7 +195,7 @@ export default function Users() {
   const setF = (k, v) => { setPage(0); setQ((s) => ({ ...s, [k]: v })); };
   // choosing a role keeps only the filters that role has
   const setRole = (role) => { const fl = filterFlags(role); setPage(0); setQ((s) => ({ ...s, role, year: fl.year ? s.year : '', attMin: fl.perf ? s.attMin : '', attMax: fl.perf ? s.attMax : '', marksMin: fl.perf ? s.marksMin : '', marksMax: fl.perf ? s.marksMax : '' })); };
-  const clearFilters = () => { setPage(0); setQ((s) => ({ ...s, role: '', deptId: '', year: '', attMin: '', attMax: '', marksMin: '', marksMax: '' })); };
+  const clearFilters = () => { setPage(0); setQ((s) => ({ ...s, role: '', deptId: '', year: '', attMin: '', attMax: '', marksMin: '', marksMax: '', signin: '' })); };
   const active = ['role', 'deptId', 'year', 'attMin', 'attMax', 'marksMin', 'marksMax'].filter((k) => q[k] !== '').length;
   const pages = Math.max(1, Math.ceil(data.total / PAGE));
   const showStudentCols = !q.role || q.role === 'student';
@@ -246,6 +247,7 @@ export default function Users() {
             <div className="pane-in" key="people" style={{ '--dx': '-22px' }}>
               {editor && <Editor key={editor.id || 'new'} meta={meta} deptOptions={deptOptions} initial={editor} isAdmin={user.activeRole === 'admin'} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); load(); }} />}
               {canManage && <Block id="users.bulk"><BulkUpload onDone={load} canHigher={user.activeRole !== 'hod'} isAdmin={user.activeRole === 'admin'} /></Block>}
+              {q.signin === 'never' && <div className="note-box row gap" style={{ alignItems: 'center' }}><span className="grow"><b>Only people who have never signed in</b> · {data.total} {data.total === 1 ? 'person' : 'people'}. Reset a password to give someone a fresh start.</span><button type="button" className="btn btn-sm" onClick={() => setF('signin', '')}><Icon name="x" /> Show everyone</button></div>}
 
               <section className="clay pad" style={{ display: 'grid', gap: 14 }}>
                 <div className="row gap">

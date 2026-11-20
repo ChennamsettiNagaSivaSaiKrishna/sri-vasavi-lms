@@ -1,3 +1,4 @@
+const db = require('../config/db');
 const Student = require('../models/Student');
 const Achievement = require('../models/Achievement');
 const Setting = require('../models/Setting');
@@ -42,6 +43,7 @@ async function doLogin(tenantSlug, regId, pw) {
   if (!row || !ok) throw unauthorized('Invalid registration ID or password');
   if (!row.active) throw forbidden('This account is deactivated - contact the administrator', 'inactive');
   const user = await present(row.id);
+  await db.query('UPDATE students SET last_login_at = NOW() WHERE id = ?', [row.id]).catch(() => {}); // never blocks a sign-in (e.g. before the migration ran)
   // Student logins count towards the activity heatmap and streak (recomputed only on the first login of the day).
   if (user.roles.includes('student') && (await Achievement.recordLogin(row.id))) { await Achievement.recomputeStreak(row.id); require('./badgeEngine').soon({ id: row.id, tenantId: row.tenant_id }); }
   return { token: sign(row, user.roles, user.activeRole, !!row.must_change_password), user };

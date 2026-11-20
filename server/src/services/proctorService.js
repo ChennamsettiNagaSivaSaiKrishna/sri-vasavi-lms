@@ -123,6 +123,8 @@ async function backup(res, tenantId) {
   }
   const missing = rows.length - have.size;
   zip.append(manifest, { name: 'manifest.csv' });
+  // the admin's Home stops asking for a backup until new photos arrive
+  await db.query("INSERT INTO admin_marks (tenant_id, mark, at) VALUES (?, 'proctor_backup', NOW()) ON DUPLICATE KEY UPDATE at = NOW()", [tenantId]).catch(() => {});
   zip.append(`Proctoring photos, backup of ${day}.
 ${rows.length} photo records: ${have.size} photos included${missing ? `, ${missing} missing` : ''}.
 ${missing ? `Missing photos have no file on the server (the server disk is cleared by a redeploy
@@ -175,4 +177,10 @@ function startPurge() {
   setInterval(run, 6 * 3600 * 1000).unref();
 }
 
-module.exports = { capture, review, attemptDetail, image, stats, backup, clear, purgeOld, startPurge, MAX_CAPTURES };
+// Photos taken since the last backup whose file is still on the server (the admin's Home asks for a backup while there are any).
+async function notBackedUp(tenantId) {
+  const rows = await db.query(`SELECT pc.id, pc.file_path AS filePath ${OF_TENANT} AND pc.at > COALESCE((SELECT m.at FROM admin_marks m WHERE m.tenant_id = t.tenant_id AND m.mark = 'proctor_backup'), '2000-01-01')`, [tenantId]);
+  return (await filesThere(rows)).size;
+}
+
+module.exports = { capture, review, attemptDetail, image, stats, backup, clear, purgeOld, startPurge, notBackedUp, MAX_CAPTURES };
