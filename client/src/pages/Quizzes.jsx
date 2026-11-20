@@ -188,6 +188,94 @@ function Toggle({ checked, onChange, title, children }) {
   );
 }
 
+// ---- "Customise for this quiz": the quiz's own camera and screen rules, inside what the admin allows (Global Parameters, part 2) ----
+// `value` holds only what differs from Global Parameters: { none|multi|away|phone: { on, sec }, fs, copy, photos }
+const FACE_ROWS = [['none', 'No face in view', 'Counts only if it lasts'], ['multi', 'More than one face', 'Counts only if it lasts'], ['away', 'Looking away', 'Counts only if the head stays turned'], ['phone', 'Phone in view', 'Counts only if it stays in view']];
+const FS_OPTS = ['Off', 'Record only', 'Strict'], COPY_OPTS = ['Allowed', 'Warn only', 'Warn and record'];
+function customRules(proctor, mode, v) {
+  const c = (proctor && proctor.custom) || {}, g = proctor && proctor.globals;
+  if (!g || !c.on || mode === 'off') return { n: 0, parts: [] };
+  const parts = [];
+  if (c.checks) for (const [k, label] of FACE_ROWS) {
+    const own = (v && v[k]) || {}, on = own.on === undefined ? g.face[k].on : !!own.on, sec = own.sec === undefined ? g.face[k].sec : own.sec;
+    if (on !== g.face[k].on) parts.push(`${label} ${on ? 'on' : 'off'}`);
+    if (on && sec !== g.face[k].sec) parts.push(`${label} after ${sec} s`);
+  }
+  if (c.screen && v && v.fs !== undefined && v.fs !== g.fullscreen) parts.push(`fullscreen: ${FS_OPTS[v.fs].toLowerCase()}`);
+  if (c.screen && v && v.copy !== undefined && v.copy !== g.blockCopy) parts.push(`copy / paste: ${COPY_OPTS[v.copy].toLowerCase()}`);
+  if (c.photos && mode === 'full' && v && v.photos !== undefined && v.photos !== g.maxCaptures) parts.push(`${v.photos} ${v.photos === 1 ? 'photo' : 'photos'} per attempt`);
+  return { n: parts.length, parts };
+}
+function Stepper({ value, min, max, unit = '', def, onChange, label }) {
+  return (
+    <div className="qc-stp">
+      <button type="button" className="btn btn-sm" aria-label={`${label}: less`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
+      <output aria-live="polite">{value}{unit}</output>
+      <button type="button" className="btn btn-sm" aria-label={`${label}: more`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
+      <span className="qc-def">default {def}{unit}{value !== def && <> · <button type="button" className="gp-link" onClick={() => onChange(def)}>reset</button></>}</span>
+    </div>
+  );
+}
+function CustomiseBox({ proctor, mode, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const c = proctor.custom, g = proctor.globals, v = value || {};
+  // a change back to the Global Parameters value is not kept, so the quiz keeps following the admin there
+  const setFace = (k, field, x) => { const own = { ...(v[k] || {}), [field]: x }; if (own[field] === (field === 'on' ? (g.face[k].on ? 1 : 0) : g.face[k].sec)) delete own[field]; const next = { ...v, [k]: own }; if (!Object.keys(own).length) delete next[k]; onChange(next); };
+  const setTop = (k, x, def) => { const next = { ...v, [k]: x }; if (x === def) delete next[k]; onChange(next); };
+  const { n } = customRules(proctor, mode, v);
+  const reset = () => { const next = { ...v }; if (c.checks) FACE_ROWS.forEach(([k]) => delete next[k]); if (c.screen) { delete next.fs; delete next.copy; } if (c.photos) delete next.photos; onChange(next); };
+  return (
+    <div className={`qc ${open ? 'open' : ''}`}>
+      <button type="button" className="qc-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="qc-ic"><Icon name="sliders" /></span>
+        <span className="qc-tx"><b>Customise for this quiz {n > 0 && <span className="chip chip-amber">{n} changed</span>}</b><small>{open ? 'Every value starts at your admin\'s setting. Change only what this quiz needs.' : n ? 'This quiz uses its own rules where marked.' : 'Optional. Uses Global Parameters unless you change something.'}</small></span>
+        <Icon name={open ? 'chevU' : 'chevD'} />
+      </button>
+      {open && (
+        <div className="qc-body">
+          {c.checks && (
+            <div className="qc-grp"><span className="qc-gt">Camera checks</span>
+              {FACE_ROWS.map(([k, label, help]) => {
+                const own = v[k] || {}, on = own.on === undefined ? g.face[k].on : !!own.on, sec = own.sec === undefined ? g.face[k].sec : own.sec, [lo, hi] = proctor.secLimits[k];
+                return (
+                  <div key={k} className={`qc-row ${on !== g.face[k].on || sec !== g.face[k].sec ? 'chg' : ''}`}>
+                    <span className="switch"><input type="checkbox" role="switch" aria-label={label} checked={on} onChange={(e) => setFace(k, 'on', e.target.checked ? 1 : 0)} /><span /></span>
+                    <div><b>{label}</b>{on ? <><small>{help}</small><Stepper label={label} value={sec} min={lo} max={hi} unit=" s" def={g.face[k].sec} onChange={(x) => setFace(k, 'sec', x)} /></>
+                      : <small>Off for this quiz{g.face[k].on ? <> (on in Global Parameters · <button type="button" className="gp-link" onClick={() => setFace(k, 'on', 1)}>reset</button>)</> : ''}.</small>}</div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {c.screen && (
+            <div className="qc-grp"><span className="qc-gt">Screen rules</span>
+              {[['fs', 'Fullscreen', 'Phones that cannot go fullscreen are never penalised.', FS_OPTS, g.fullscreen], ['copy', 'Copy, paste and right-click', '', COPY_OPTS, g.blockCopy]].map(([k, label, help, opts, def]) => {
+                const cur = v[k] === undefined ? def : v[k];
+                return (
+                  <div key={k} className={`qc-row one ${cur !== def ? 'chg' : ''}`}>
+                    <div><b>{label}</b>{help && <small>{help}</small>}
+                      <div className="qc-opts" role="radiogroup" aria-label={label}>{opts.map((t, i) => <button key={t} type="button" role="radio" aria-checked={cur === i} className={cur === i ? 'on' : ''} onClick={() => setTop(k, i, def)}>{t}{i === def ? ' · default' : ''}</button>)}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {c.photos && (mode === 'full' ? (
+            <div className="qc-grp"><span className="qc-gt">Photos</span>
+              <div className={`qc-row one ${v.photos !== undefined && v.photos !== g.maxCaptures ? 'chg' : ''}`}>
+                <div><b>Photos kept per attempt</b><small>Up to your admin's limit of {g.maxCaptures}. 0 takes no photos for this quiz.</small>
+                  <Stepper label="Photos kept per attempt" value={v.photos === undefined ? g.maxCaptures : Math.min(v.photos, g.maxCaptures)} min={0} max={g.maxCaptures} def={g.maxCaptures} onChange={(x) => setTop('photos', x, g.maxCaptures)} /></div>
+              </div>
+            </div>
+          ) : <p className="muted small" style={{ margin: 0 }}>Photos are only taken with Full proctoring.</p>)}
+          {n > 0 && <button type="button" className="btn btn-sm qc-reset" onClick={reset}><Icon name="undo" /> Reset all to Global Parameters</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // what is missing in a step (or null)
 function problemIn(step, f, chosen, isNew) {
   if (step === 'basics') {
@@ -205,8 +293,10 @@ function problemIn(step, f, chosen, isNew) {
 function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onClose, onBankChanged }) {
   const { toast } = useUI();
   const isNew = !initial.id;
-  const [f, setF] = useState({ ...initial, maxAttempts: Number(initial.maxAttempts || 1), pickRandom: !!initial.questionsPerStudent, perStudent: initial.questionsPerStudent ? String(initial.questionsPerStudent) : '', closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled', targetDepartmentId: initial.targetDepartmentId || '', targetYear: initial.targetYear || '', allowReport: !!initial.allowReport, proctorMode: initial.proctorMode || (proctor && proctor.defaultMode) || 'full' });
+  const [f, setF] = useState({ ...initial, maxAttempts: Number(initial.maxAttempts || 1), pickRandom: !!initial.questionsPerStudent, perStudent: initial.questionsPerStudent ? String(initial.questionsPerStudent) : '', closes: toLocal(initial.closesAt), shuffleQuestions: initial.shuffleQuestions === undefined ? true : !!initial.shuffleQuestions, shuffleOptions: !!initial.shuffleOptions, visibility: initial.visibility || 'enrolled', targetDepartmentId: initial.targetDepartmentId || '', targetYear: initial.targetYear || '', allowReport: !!initial.allowReport, proctorMode: initial.proctorMode || (proctor && proctor.defaultMode) || 'full', proctorCustom: initial.proctorCustom || {} });
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
+  // the admin lets faculty customise the camera and screen rules of a quiz (Global Parameters, part 2)
+  const cc = proctor && proctor.custom, canCustomise = !!(cc && cc.on && (cc.checks || cc.screen || cc.photos) && proctor.globals);
   const [step, setStep] = useState(0);
   const [questions, setQuestions] = useState([]); // a new quiz: its questions, saved with it
   const [bankCount, setBankCount] = useState(initial.questionCount || 0); // an existing quiz: how many it has
@@ -238,7 +328,7 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
   };
   const submit = (publish) => {
     for (let s = 0; s < STEPS.length; s++) { const p = problemIn(STEPS[s].key, f, chosen, isNew); if (p) { setStep(s); toast(p, 'warn'); return; } }
-    onSave({ ...f, questionsPerStudent: f.pickRandom ? Number(f.perStudent) : null, maxAttempts: Number(f.maxAttempts) || 1, studentIds: f.visibility === 'selected' && chosen ? chosen.map((s) => s.id) : undefined, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes || 0) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions, proctorMode: f.proctorMode }, { publish, questions: isNew ? questions : null });
+    onSave({ ...f, questionsPerStudent: f.pickRandom ? Number(f.perStudent) : null, maxAttempts: Number(f.maxAttempts) || 1, studentIds: f.visibility === 'selected' && chosen ? chosen.map((s) => s.id) : undefined, durationSec: Number(f.minutes) * 60, minSubmitSec: Number(f.lockMinutes || 0) * 60, closesAt: f.closes ? new Date(f.closes).getTime() : null, shuffleQuestions: !!f.shuffleQuestions, shuffleOptions: !!f.shuffleOptions, proctorMode: f.proctorMode, proctorCustom: canCustomise ? f.proctorCustom : undefined }, { publish, questions: isNew ? questions : null });
   };
 
   const last = step === STEPS.length - 1;
@@ -271,6 +361,7 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
   const course = courses.find((c) => String(c.id) === String(f.courseId));
   const passed = f.closes && new Date(f.closes).getTime() <= Date.now();
   const per = Number(f.perStudent);
+  const own = customRules(proctor, f.proctorMode, f.proctorCustom);
 
   const summary = (
     <aside className="qw-sum" aria-label="In plain words">
@@ -282,7 +373,7 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
         <li><Icon name="target" /><span><b>{qCount} {qCount === 1 ? 'question' : 'questions'}</b>{f.pickRandom && per ? (!qCount || per < qCount ? `; ${per} each, picked at random` : '; every student gets all of them (you asked for more than you have)') : ''}</span></li>
         <li><Icon name="sparkles" /><span>{f.shuffleQuestions ? 'Question order shuffled' : 'Fixed question order'}{f.shuffleOptions ? ', options shuffled' : ''}</span></li>
         <li><Icon name="flag" /><span>{f.closes ? `${passed ? 'Closed' : 'Closes'} ${when(new Date(f.closes).getTime())}` : 'No last date'}</span></li>
-        <li><Icon name="camera" /><span>{(MODES[f.proctorMode] || MODES.full).label}</span></li>
+        <li><Icon name="camera" /><span>{(MODES[f.proctorMode] || MODES.full).label}{own.n ? ` · customised (${own.n} ${own.n === 1 ? 'change' : 'changes'})` : ''}{own.n ? <><br /><small>{own.parts.join(' · ')}</small></> : null}</span></li>
         <li><Icon name="file" /><span>Student report {f.allowReport ? 'on' : 'off'}</span></li>
       </ul>
       {isNew && !qCount && <p className="qw-sum-warn"><Icon name="alert" /> Add a question before you can publish. You can save a draft now.</p>}
@@ -384,6 +475,7 @@ function QuizPanel({ initial, courses, departments, proctor, saving, onSave, onC
                   })}
                 </div>
                 {shownModes.length === 1 && <small className="hint">Your admin allows only this choice.</small>}
+                {f.proctorMode !== 'off' && canCustomise && <CustomiseBox proctor={proctor} mode={f.proctorMode} value={f.proctorCustom} onChange={(v) => set('proctorCustom', v)} />}
                 <div className="qw-sum-phone">{summary}</div>
               </div>
             )}
@@ -570,7 +662,7 @@ export default function Quizzes() {
                   <span><Icon name="target" /> {t.questionsPerStudent && t.questionsPerStudent < t.questionCount ? `${t.questionsPerStudent} of ${t.questionCount} questions each` : `${t.questionCount} ${t.questionCount === 1 ? 'question' : 'questions'}`}</span>
                   <span><Icon name="redo" /> {t.maxAttempts} {t.maxAttempts === 1 ? 'attempt' : 'attempts'} each</span>
                   <span><Icon name="users" /> {audienceOf(t, departments)}</span>
-                  <span><Icon name="camera" /> {mode}</span>
+                  <span><Icon name="camera" /> {mode}{t.customised ? ' · customised' : ''}</span>
                   {t.status !== 'draft' && <span><Icon name="check" /> {t.submitted} submitted</span>}
                 </div>
                 <div className="row gap tc-actions">

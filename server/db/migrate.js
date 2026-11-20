@@ -146,6 +146,8 @@ const env = require('../src/config/env');
   if (!(await has('students', 'deleted_at'))) await step('students.deleted_at', () => conn.query('ALTER TABLE students ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL, ADD COLUMN deleted_info VARCHAR(4000) NULL'));
   // deleting a quiz hides it (restorable from the Deleted tab on the Quizzes page) instead of erasing it
   if (!(await has('tests', 'deleted_at'))) await step('tests.deleted_at', () => conn.query('ALTER TABLE tests ADD COLUMN deleted_at DATETIME NULL, ADD COLUMN deleted_by BIGINT UNSIGNED NULL'));
+  // a quiz's own proctoring rules (faculty "Customise for this quiz"): only the values that differ from Global Parameters, as JSON
+  if (!(await has('tests', 'proctor_custom'))) await step('tests.proctor_custom', () => conn.query('ALTER TABLE tests ADD COLUMN proctor_custom VARCHAR(500) NULL'));
 
   await conn.end();
   console.log(`Schema applied to ${env.db.database}`);

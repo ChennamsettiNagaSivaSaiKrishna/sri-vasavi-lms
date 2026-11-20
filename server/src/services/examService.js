@@ -181,9 +181,9 @@ async function event(user, attemptId, kind, detail) {
   if (attempt.submittedAt) return { logged: false };
   const pol = await proctorPolicy.policy(user.tenantId);
   if (!proctorPolicy.isFull(pol, test)) return { logged: false };
-  const face = kind.startsWith('face_');
-  if (FACE_KINDS[kind] && !pol.face[FACE_KINDS[kind]].on) return { logged: false }; // that check is switched off
-  if (kind === 'face_weak' && !Object.values(pol.face).some((f) => f.on)) return { logged: false };
+  const face = kind.startsWith('face_'), rules = proctorPolicy.rulesFor(pol, test); // the quiz may switch a check off for itself
+  if (FACE_KINDS[kind] && !rules.face[FACE_KINDS[kind]].on) return { logged: false }; // that check is switched off
+  if (kind === 'face_weak' && !Object.values(rules.face).some((f) => f.on)) return { logged: false };
   const { n } = await db.one(`SELECT COUNT(*) AS n FROM proctor_events WHERE attempt_id = ? AND kind ${face ? 'LIKE' : 'NOT LIKE'} 'face\\_%' AND kind <> 'violation'`, [attemptId]);
   if (Number(n) >= (face ? MAX_FACE_EVENTS : MAX_EVENTS)) return { logged: false };
   if (kind === 'face_weak') { // said once for each check that could not run

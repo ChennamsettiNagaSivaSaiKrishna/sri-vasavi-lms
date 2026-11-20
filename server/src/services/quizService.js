@@ -78,8 +78,10 @@ function clean(raw) {
 
 const scope = async (user) => (user.role === 'admin' ? null : user.role === 'hod' ? { deptIds: await User.departmentIds(user.id) } : { userId: user.id });
 const shape = (t) => ({ ...t, allowReport: !!t.allowReport, maxAttempts: Number(t.maxAttempts), proctored: Number(t.proctored) !== 0, proctorMode: proctorPolicy.NAME[Number(t.proctored)] || 'full', selectedCount: Number(t.selectedCount), questionsPerStudent: t.questionsPerStudent == null ? null : Number(t.questionsPerStudent), submitted: Number(t.submitted), attempts: Number(t.attempts), deletedAt: t.deletedAt == null ? null : Number(t.deletedAt), deletedById: t.deletedById == null ? null : Number(t.deletedById) });
-const list = async (user) => (await Test.listOwned(user.tenantId, await scope(user))).map(shape);
-const listDeleted = async (user) => (await Test.listOwned(user.tenantId, await scope(user), true)).map(shape);
+// proctorCustom: the quiz's own changes as stored (for the form); customised: how many of them apply now (0 while the admin does not allow them)
+const withCustom = (pol) => (t) => ({ ...shape(t), proctorCustom: proctorPolicy.parseCustom(t.proctorCustom), customised: Number(t.proctored) === 0 ? 0 : proctorPolicy.rulesFor(pol, t).changed });
+const list = async (user) => { const pol = await proctorPolicy.policy(user.tenantId); return (await Test.listOwned(user.tenantId, await scope(user))).map(withCustom(pol)); };
+const listDeleted = async (user) => { const pol = await proctorPolicy.policy(user.tenantId); return (await Test.listOwned(user.tenantId, await scope(user), true)).map(withCustom(pol)); };
 
 // Delete moves the quiz to Deleted: students stop seeing it at once (a student in the middle of it can still finish); nothing is erased.
 async function remove(user, testId) {
@@ -120,7 +122,9 @@ async function create(user, raw) {
   else if (!pol.modes[proctorPolicy.NAME[c.proctored]]) throw bad('That proctoring choice is not available. Pick one from the list.', 'validation'); // a new quiz is a draft: students see nothing until it is published
   await checkDepartment(user, c);
   if (c.visibility === 'selected' && !(Array.isArray(raw.studentIds) && raw.studentIds.length)) throw bad('Choose at least one student for this quiz', 'validation');
+  const custom = raw.proctorCustom === undefined ? null : proctorPolicy.cleanCustom(pol, raw.proctorCustom, null); // checked before anything is saved
   await Test.create(user.tenantId, { id, courseId: raw.courseId, createdBy: user.id, ...c });
+  if (custom) await Test.setProctorCustom(id, custom);
   if (c.visibility === 'selected') {
     try { await audience.setAudience(user, id, raw.studentIds); } catch (e) { await db.query('DELETE FROM tests WHERE id = ?', [id]); throw e; } // no half-made quiz: it is only kept when its students were accepted
   }
@@ -156,11 +160,14 @@ async function update(user, id, raw) {
     if (c.proctored !== was && !pol.modes[proctorPolicy.NAME[c.proctored]]) throw bad('That proctoring choice is not available. Pick one from the list.', 'validation');
   }
   if (c.status !== 'draft' && (await db.one('SELECT status FROM tests WHERE id = ?', [id])).status === 'draft') await assertPublishable(id); // Make live / Upcoming from a draft is a publish
+  // the quiz's own proctoring rules: checked here, saved with the rest; left out = unchanged
+  const custom = raw.proctorCustom === undefined ? undefined : proctorPolicy.cleanCustom(await proctorPolicy.policy(user.tenantId), raw.proctorCustom, await Test.proctorCustom(id));
   if (c.visibility === 'selected') { // the chosen students are replaced when a list is sent; a quiz made for chosen students always keeps at least one
     if (Array.isArray(raw.studentIds)) await audience.setAudience(user, id, raw.studentIds);
     else if (!Number((await db.one('SELECT COUNT(*) AS n FROM test_audience WHERE test_id = ?', [id])).n)) throw bad('Choose at least one student for this quiz', 'validation');
   }
-  await Test.update(id, c); await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
+  await Test.update(id, c); if (custom !== undefined) await Test.setProctorCustom(id, custom);
+  await cache.del(`tmeta:${id}`); await bustCourses(id); return { ok: true }; } // tmeta: a running attempt reads the test settings from a 10 s cache
 // submitted: how many attempts were submitted. Each one remembers its questions by their place in the list, so once there is one, moving or deleting a
 // question (or changing its correct answer or number of options) would put a student's answers under the wrong question in their report and results.
 async function bank(user, id) { await assertOwn(user, id); const [questions, submitted] = await Promise.all([Test.bankRows(id), Test.submittedCount(id)]); return { questions, submitted }; }

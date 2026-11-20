@@ -40,7 +40,9 @@ test('proctoring settings: the admin sets them, limits are enforced, faculty see
     const now = (await call('GET', '/admin/settings', null, adm.token)).body.settings;
     assert.equal(now.proctorCaptures, 2); assert.equal(now.examPingSeconds, 9); assert.equal(now.examAwaySeconds, before.examAwaySeconds); assert.equal(now.proctorFaceAwayDeg, 40);
     assert.equal((await call('PUT', '/admin/settings', { ...before, proctorAllowOff: false, proctorDefaultMode: 'warn' }, adm.token)).status, 200);
-    assert.deepEqual((await call('GET', '/author/tests', null, (await login('FAC1001')).token)).body.proctor, { perQuiz: true, default: true, modes: ['warn', 'full'], defaultMode: 'warn' });
+    const fp = (await call('GET', '/author/tests', null, (await login('FAC1001')).token)).body.proctor;
+    assert.deepEqual({ perQuiz: fp.perQuiz, default: fp.default, modes: fp.modes, defaultMode: fp.defaultMode }, { perQuiz: true, default: true, modes: ['warn', 'full'], defaultMode: 'warn' });
+    assert.deepEqual(fp.custom, { on: false, checks: false, screen: false, photos: false }, 'Customise stays off until the admin allows it');
   } finally { await call('PUT', '/admin/settings', before, adm.token); }
 });
 
@@ -117,6 +119,69 @@ test('proctoring modes per quiz: the admin decides which choices faculty get; a 
     const aFull = (await call('GET', `/tests/${full}/attempt`, null, stu.token)).body.attempt.id;
     assert.equal((await send(aFull)).stored, false, '0 = no photos at all');
     assert.equal((await call('GET', `/tests/${full}/attempt`, null, stu.token)).body.test.proctor.maxCaptures, 0);
+  } finally { await call('PUT', '/admin/settings', settings, adm.token); }
+});
+
+test('Customise for this quiz: off until the admin allows it, kept inside the admin limits, and the exam runs with the quiz\'s own rules', async () => {
+  const adm = await login('ADMIN01'), fac = await login('FAC1001');
+  const settings = (await call('GET', '/admin/settings', null, adm.token)).body.settings;
+  const put = (patch) => call('PUT', '/admin/settings', { ...settings, ...patch }, adm.token);
+  assert.deepEqual([settings.proctorCustomOn, settings.proctorCustomChecks, settings.proctorCustomScreen, settings.proctorCustomPhotos], [false, true, true, true], 'off by default; every part allowed once it is on');
+  const cse = (await call('GET', '/meta/departments', null, adm.token)).body.departments.find((d) => d.code === 'CSE');
+  const u = (await call('POST', '/users', { regId: `PC${stamp}`, name: 'Customise Student', roles: ['student'], departmentIds: [cse.id], year: 1, password: 'Temp#12345' }, adm.token)).body.user;
+  const stu = { token: (await login(u.regId, 'Temp#12345')).token };
+  const course = (await call('GET', '/author/courses', null, fac.token)).body.courses[0];
+  const base = { courseId: course.id, title: `Custom ${stamp}`, durationSec: 600, minSubmitSec: 0, visibility: 'all', status: 'live', proctorMode: 'full' };
+  const listed = async (id) => (await call('GET', '/author/tests', null, fac.token)).body.tests.find((t) => t.id === id);
+  const rules = async (id) => (await call('GET', `/tests/${id}/attempt`, null, stu.token)).body.test.proctor;
+  const own = { none: { sec: 4 }, phone: { on: 0 }, fs: 2, copy: 0, photos: 1 };
+  try {
+    await put({ proctorCaptures: 3 });
+    // while the admin has not allowed it: whatever is sent is ignored, and faculty are told nothing is allowed
+    const r = await call('POST', '/author/tests', { ...base, proctorCustom: own }, fac.token);
+    assert.equal(r.status, 201);
+    const id = r.body.id;
+    await call('POST', `/author/tests/${id}/questions`, { q: 'Q?', options: ['no', 'yes'], answer: 1 }, fac.token);
+    assert.deepEqual([(await listed(id)).proctorCustom, (await listed(id)).customised], [{}, 0]);
+    assert.deepEqual((await call('GET', '/author/tests', null, fac.token)).body.proctor.custom, { on: false, checks: false, screen: false, photos: false });
+    assert.equal((await rules(id)).fullscreen, 1, 'Global Parameters');
+
+    // allowed: the faculty's own values, inside the admin's limits
+    assert.equal((await put({ proctorCustomOn: true })).status, 200);
+    const p = (await call('GET', '/author/tests', null, fac.token)).body.proctor;
+    assert.deepEqual([p.custom.on, p.globals.maxCaptures, p.globals.face.none.sec, p.secLimits.none], [true, 3, 6, [3, 30]], 'the form gets the defaults and the ranges');
+    for (const bad of [{ photos: 4 }, { photos: -1 }, { none: { sec: 2 } }, { phone: { sec: 31 } }, { fs: 3 }, { copy: 'x' }, { away: { on: 'yes' } }, 'all']) {
+      assert.equal((await call('PUT', `/author/tests/${id}`, { ...base, proctorCustom: bad }, fac.token)).status, 400, JSON.stringify(bad));
+    }
+    assert.equal((await call('PUT', `/author/tests/${id}`, { ...base, proctorCustom: own }, fac.token)).status, 200);
+    let t = await listed(id);
+    assert.deepEqual([t.proctorCustom, t.customised], [own, 5]);
+    let pr = await rules(id);
+    assert.deepEqual([pr.face.none.sec, pr.face.none.on, pr.face.phone.on, pr.face.multi.sec, pr.fullscreen, pr.blockCopy, pr.maxCaptures], [4, true, false, 3, 2, 0, 1], 'the exam runs with the quiz\'s rules');
+    assert.equal((await call('PUT', `/author/tests/${id}`, { ...base, title: `Custom ${stamp} renamed` }, fac.token)).status, 200);
+    assert.deepEqual((await listed(id)).proctorCustom, own, 'a save without it leaves it as it is');
+
+    // photos: the quiz's own lower number
+    const attemptId = (await call('POST', `/tests/${id}/attempts`, { camOk: true }, stu.token)).body.attempt.id;
+    const send = async () => (await fetch(`${BASE}/attempts/${attemptId}/captures`, { method: 'POST', headers: { 'content-type': 'image/jpeg', authorization: `Bearer ${stu.token}`, 'x-reason': 'No face detected' }, body: jpeg })).json();
+    assert.equal((await send()).stored, true);
+    const second = await send(); assert.equal(second.stored, false); assert.equal(second.limit, 1);
+    // a switched-off check is not recorded for this quiz
+    assert.equal((await call('POST', `/attempts/${attemptId}/events`, { kind: 'face_phone', detail: '3s' }, stu.token)).body.logged, false);
+
+    // the admin takes back the screen rules: those go back to Global Parameters, the rest stays; the stored value is kept
+    assert.equal((await put({ proctorCustomOn: true, proctorCustomScreen: false })).status, 200);
+    pr = await rules(id);
+    assert.deepEqual([pr.fullscreen, pr.blockCopy, pr.face.none.sec, pr.maxCaptures], [1, 1, 4, 1]);
+    t = await listed(id);
+    assert.deepEqual([t.proctorCustom.fs, t.customised], [2, 3]);
+    assert.equal((await call('PUT', `/author/tests/${id}`, { ...base, proctorCustom: { none: { sec: 5 } } }, fac.token)).status, 200);
+    assert.deepEqual((await listed(id)).proctorCustom, { none: { sec: 5 }, fs: 2, copy: 0 }, 'parts that are not allowed keep what the quiz had');
+    // the admin switches it off: everything follows Global Parameters again
+    assert.equal((await put({ proctorCustomOn: false })).status, 200);
+    pr = await rules(id);
+    assert.deepEqual([pr.face.none.sec, pr.face.phone.on, pr.fullscreen, pr.blockCopy, pr.maxCaptures], [6, true, 1, 1, 3]);
+    assert.equal((await listed(id)).customised, 0);
   } finally { await call('PUT', '/admin/settings', settings, adm.token); }
 });
 

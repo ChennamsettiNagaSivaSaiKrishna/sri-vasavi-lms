@@ -19,8 +19,8 @@ async function capture(user, attemptId, buf, reason) {
   if (!a || a.studentId !== user.id) throw notFound('Attempt not found');
   if (a.submittedAt) throw conflict('Attempt already submitted', 'already_submitted');
   if (!Buffer.isBuffer(buf) || buf.length < 500 || buf.length > MAX_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8) throw bad('Send a JPEG under 250 KB', 'validation');
-  const pol = await policy.policy(user.tenantId), max = pol.maxCaptures;
-  if (!max || !policy.isFull(pol, await Test.findCached(a.testId))) return { stored: false, limit: max }; // photos are off, or this quiz is not fully proctored: nothing is kept
+  const pol = await policy.policy(user.tenantId), tmeta = await Test.findCached(a.testId), max = policy.rulesFor(pol, tmeta).maxCaptures; // the quiz may keep fewer photos than the admin's cap
+  if (!max || !policy.isFull(pol, tmeta)) return { stored: false, limit: max }; // photos are off, or this quiz is not fully proctored: nothing is kept
   const { n: have } = await db.one('SELECT COUNT(*) AS n FROM proctor_captures WHERE attempt_id = ?', [attemptId]);
   if (Number(have) >= max) return { stored: false, limit: max };
   const n = Number(have) + 1;

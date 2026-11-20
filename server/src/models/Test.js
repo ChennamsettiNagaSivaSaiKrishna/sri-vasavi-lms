@@ -40,11 +40,11 @@ const Test = {
   ),
 
   findForStudent: (studentId, testId) => db.one(
-    `SELECT t.id, t.tenant_id AS tenantId, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank, t.proctored, c.title AS course, t.max_attempts AS maxAttempts, ${ATTEMPT_COUNTS}
+    `SELECT t.id, t.tenant_id AS tenantId, t.title, IF(t.closes_at IS NOT NULL AND t.closes_at <= NOW(3), 'completed', t.status) AS status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank, t.proctored, t.proctor_custom AS proctorCustom, c.title AS course, t.max_attempts AS maxAttempts, ${ATTEMPT_COUNTS}
        FROM tests t JOIN students me ON me.id = ? LEFT JOIN enrollments e ON e.course_id = t.course_id AND e.student_id = me.id JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status <> 'draft' AND t.tenant_id = me.tenant_id AND ${CAN_SEE}`, [studentId, testId],
   ),
 
-  find: (testId) => db.one("SELECT id, tenant_id AS tenantId, title, IF(closes_at IS NOT NULL AND closes_at <= NOW(3), 'completed', status) AS status, UNIX_TIMESTAMP(closes_at) * 1000 AS closesAt, duration_sec AS durationSec, min_submit_sec AS minSubmitSec, marks, shuffle_questions AS shuffleQuestions, shuffle_options AS shuffleOptions, visibility, allow_report AS allowReport, target_department_id AS targetDepartmentId, target_year AS targetYear, proctored FROM tests WHERE id = ?", [testId]),
+  find: (testId) => db.one("SELECT id, tenant_id AS tenantId, title, IF(closes_at IS NOT NULL AND closes_at <= NOW(3), 'completed', status) AS status, UNIX_TIMESTAMP(closes_at) * 1000 AS closesAt, duration_sec AS durationSec, min_submit_sec AS minSubmitSec, marks, shuffle_questions AS shuffleQuestions, shuffle_options AS shuffleOptions, visibility, allow_report AS allowReport, target_department_id AS targetDepartmentId, target_year AS targetYear, proctored, proctor_custom AS proctorCustom FROM tests WHERE id = ?", [testId]),
 
   // The same quiz settings (length, closing time, shuffle flags) are needed by every answer saved and every submit, from every student of the quiz.
   // Read once per 10 s instead of once per save: a change to the closing time reaches a running attempt within 10 s.
@@ -73,7 +73,7 @@ const Test = {
   owner: (testId) => db.one('SELECT t.id, t.tenant_id AS tenantId, t.course_id AS courseId, t.created_by AS createdBy, c.department_id AS departmentId, c.owner_id AS ownerId, t.deleted_at AS deletedAt FROM tests t JOIN courses c ON c.id = t.course_id WHERE t.id = ? AND c.deleted_at IS NULL', [testId]),
   // the quizzes this person manages; deleted = true: the ones in Deleted, newest first, with when, by whom and how many attempts they keep
   listOwned: (tenantId, who, deleted = false) => db.query(
-    `SELECT t.id, t.course_id AS courseId, t.title, t.status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.max_attempts AS maxAttempts, t.questions_per_student AS questionsPerStudent, t.proctored, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
+    `SELECT t.id, t.course_id AS courseId, t.title, t.status, UNIX_TIMESTAMP(t.closes_at) * 1000 AS closesAt, t.shuffle_questions AS shuffleQuestions, t.shuffle_options AS shuffleOptions, t.visibility, t.max_attempts AS maxAttempts, t.questions_per_student AS questionsPerStudent, t.proctored, t.proctor_custom AS proctorCustom, t.allow_report AS allowReport, t.target_department_id AS targetDepartmentId, t.target_year AS targetYear, t.window_label AS windowLabel, t.duration_sec AS durationSec, t.min_submit_sec AS minSubmitSec, t.marks, t.custom_bank AS customBank,
             c.title AS course, (SELECT COUNT(*) FROM questions q WHERE q.test_id = t.id) AS questionCount, (SELECT COUNT(*) FROM test_audience ta WHERE ta.test_id = t.id) AS selectedCount,
             (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id AND a.counted = 1 AND a.submitted_at IS NOT NULL) AS submitted,
             (SELECT COUNT(*) FROM test_attempts a WHERE a.test_id = t.id) AS attempts, UNIX_TIMESTAMP(t.deleted_at) * 1000 AS deletedAt, (SELECT d.name FROM students d WHERE d.id = t.deleted_by) AS deletedBy, t.deleted_by AS deletedById
@@ -107,6 +107,9 @@ const Test = {
     });
     await Test.afterBankChange(testId, true);
   },
+  // the quiz's own proctoring rules (JSON of the changed values, or NULL); running attempts pick them up within 10 s (findCached)
+  setProctorCustom: async (testId, json) => { await db.query('UPDATE tests SET proctor_custom = ? WHERE id = ?', [json, testId]); await cache.del(`tmeta:${testId}`); },
+  proctorCustom: async (testId) => { const r = await db.one('SELECT proctor_custom AS c FROM tests WHERE id = ?', [testId]); return r ? r.c : null; },
   // Delete: students stop seeing the quiz (a running attempt can still be finished); nothing is erased. Restore brings it back as a draft.
   softDelete: (testId, by) => db.query('UPDATE tests SET deleted_at = NOW(), deleted_by = ? WHERE id = ? AND deleted_at IS NULL', [by, testId]),
   restore: (testId) => db.query("UPDATE tests SET deleted_at = NULL, deleted_by = NULL, status = 'draft' WHERE id = ? AND deleted_at IS NOT NULL", [testId]),

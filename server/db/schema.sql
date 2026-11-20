@@ -269,6 +269,7 @@ CREATE TABLE IF NOT EXISTS tests (
   shuffle_options   TINYINT(1) NOT NULL DEFAULT 0,  -- off: option letters match the faculty's key (A is A for everyone); on: options are shuffled per student
   deleted_at        DATETIME NULL,                                       -- set when the quiz was deleted: students no longer see it, nothing is erased until it is deleted forever
   deleted_by        BIGINT UNSIGNED NULL,
+  proctor_custom    VARCHAR(500) NULL,                                   -- faculty "Customise for this quiz": only the values that differ from Global Parameters (JSON); used only while the admin allows it
   KEY ix_test_tenant (tenant_id, position)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -42,7 +42,7 @@ const CHECKS = [
   { key: 'Phone', ico: '📱', name: 'Phone in view', short: 'A phone held up or in a hand. Adds a one-time 4.6 MB download per device (from a free public copy, not your server)', lasts: 'It counts only if the phone stays in view this long. A phone under the desk cannot be seen.', secs: [1, 30], conf: [25, 80] },
 ];
 
-// part 4: the on-device camera checks, each opened to tune it
+// part 5: the on-device camera checks, each opened to tune it
 export function FaceChecks({ p }) {
   const { vals, setVals } = p;
   return (

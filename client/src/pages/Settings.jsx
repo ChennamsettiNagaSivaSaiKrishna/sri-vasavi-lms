@@ -121,7 +121,8 @@ const SECTIONS = [
   ['accounts', 'Accounts', '🔐', ['forcePasswordChange']],
   ['exams', 'Exams & proctoring', '🛡', ['proctorAllowOff', 'proctorAllowWarn', 'proctorAllowFull', 'proctorDefaultMode', 'examAwaySeconds', 'examPingSeconds', 'proctorCameraRequired', 'proctorFullscreen', 'proctorBlockCopy',
     'proctorFaceNone', 'proctorFaceNoneSec', 'proctorFaceNoneTell', 'proctorFaceMulti', 'proctorFaceMultiSec', 'proctorFaceMultiTell', 'proctorFaceAway', 'proctorFaceAwayDeg', 'proctorFaceAwaySec', 'proctorFaceAwayTell',
-    'proctorFacePhone', 'proctorFacePhoneConf', 'proctorFacePhoneSec', 'proctorFacePhoneTell', 'proctorCaptures', 'proctorPhotoDays']],
+    'proctorFacePhone', 'proctorFacePhoneConf', 'proctorFacePhoneSec', 'proctorFacePhoneTell', 'proctorCaptures', 'proctorPhotoDays',
+    'proctorCustomOn', 'proctorCustomChecks', 'proctorCustomScreen', 'proctorCustomPhotos']],
 ];
 const remembered = () => { try { return localStorage.getItem('gp.sec'); } catch { return null; } };
 const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -172,19 +173,28 @@ export default function Settings() {
     ),
     exams: (
       <>
-        <p className="muted small gp-jump">Five parts, in the order a quiz meets them. Jump to: <button type="button" className="gp-link" onClick={() => go('ex1')}>Who chooses</button> · <button type="button" className="gp-link" onClick={() => go('ex2')}>Every exam</button> · <button type="button" className="gp-link" onClick={() => go('ex3')}>Camera &amp; screen</button> · <button type="button" className="gp-link" onClick={() => go('ex4')}>Camera checks</button> · <button type="button" className="gp-link" onClick={() => go('ex5')}>Photos</button></p>
+        <p className="muted small gp-jump">Six parts, in the order a quiz meets them. Jump to: <button type="button" className="gp-link" onClick={() => go('ex1')}>Who chooses</button> · <button type="button" className="gp-link" onClick={() => go('exc')}>Customise</button> · <button type="button" className="gp-link" onClick={() => go('ex2')}>Every exam</button> · <button type="button" className="gp-link" onClick={() => go('ex3')}>Camera &amp; screen</button> · <button type="button" className="gp-link" onClick={() => go('ex4')}>Camera checks</button> · <button type="button" className="gp-link" onClick={() => go('ex5')}>Photos</button></p>
         <Card id="ex1" title="1. Proctoring choices for faculty" sub="Which choices faculty see in the Proctoring list of a quiz, and the one a new quiz starts with."><ProctorModes p={p} /></Card>
-        <Card id="ex2" title="2. Rules for every exam" sub="These apply to every quiz, whatever its proctoring choice. Three violations submit the exam.">
+        <Card id="exc" title="2. What faculty can customise per quiz" sub="Lets faculty adjust the camera and screen rules for one quiz, inside your limits. Parts 4–6 stay the defaults for every quiz.">
+          <SwitchRow p={p} k="proctorCustomOn" label="Let faculty customise a quiz" help={vals.proctorCustomOn ? 'Faculty see “Customise for this quiz” in the Proctoring step of quizzes that use Warnings only or Full proctoring.' : 'Off: faculty see only the proctoring choices; every quiz follows these Global Parameters exactly.'} />
+          <div className={`gp-sub ${vals.proctorCustomOn ? '' : 'off'}`} aria-disabled={!vals.proctorCustomOn}>
+            <SwitchRow p={p} k="proctorCustomChecks" label="Camera checks" help="Switch each check on or off for the quiz, and change how long it must last (the same ranges as part 5)." />
+            <SwitchRow p={p} k="proctorCustomScreen" label="Screen rules" help="Fullscreen and copy / paste / right-click for the quiz." />
+            <SwitchRow p={p} k="proctorCustomPhotos" label="Photos per attempt" help="Fewer photos for the quiz, never more than your cap in part 6." />
+          </div>
+          <p className="muted small" style={{ margin: '8px 0 0' }}>{!vals.proctorCustomOn ? 'Faculty will not see Customise.' : !(vals.proctorCustomChecks || vals.proctorCustomScreen || vals.proctorCustomPhotos) ? 'Every part is off, so faculty will not see Customise either.' : 'Quizzes keep their own changes if you switch this off later; they just stop applying until you switch it on again.'}</p>
+        </Card>
+        <Card id="ex2" title="3. Rules for every exam" sub="These apply to every quiz, whatever its proctoring choice. Three violations submit the exam.">
           <SliderRow p={p} k="examAwaySeconds" lk="exam_away_seconds" label="Seconds away that count as a violation" help="Closing the exam page (or opening another one) and coming back after more than this counts like a tab switch. A quick reload under this limit costs nothing. Raise it where connections are poor." unit=" s" />
           <SliderRow p={p} k="examPingSeconds" lk="exam_ping_seconds" label="How often the open exam page checks in" help="Longer means less work for the server (and a smaller bill) with many students at once. Never longer than a third of the limit above." unit=" s" />
         </Card>
-        <Card id="ex3" title="3. Camera and screen" sub="For quizzes that use the camera or the screen rules (Warnings only and Full proctoring).">
+        <Card id="ex3" title="4. Camera and screen" sub="For quizzes that use the camera or the screen rules (Warnings only and Full proctoring).">
           <SwitchRow p={p} k="proctorCameraRequired" label="Students must allow the camera to begin" help={vals.proctorCameraRequired ? 'A student whose camera is blocked cannot begin a proctored quiz.' : 'A student can begin without the camera; the missing camera is recorded and shows in the integrity report.'} onText="Required" offText="Optional" />
           <ChoiceRow p={p} k="proctorFullscreen" label="Fullscreen" help="Phones and browsers that cannot go fullscreen are never penalised: it only applies when the exam actually started in fullscreen." options={[[0, 'Off: not asked for'], [1, 'Record only: opens in fullscreen, leaving it is logged'], [2, 'Strict: leaving fullscreen is a violation']]} />
           <ChoiceRow p={p} k="proctorBlockCopy" label="Copy, paste and right-click" help="Warn only costs the server nothing. Recording keeps at most 40 small events per attempt." options={[[0, 'Off: allowed'], [1, 'Warn only: blocked with a warning, nothing recorded'], [2, 'Warn and record: blocked, each try in the integrity report']]} />
         </Card>
-        <Card id="ex4" title="4. Camera checks" sub="They run on the student's own phone or laptop, twice a second (a phone is looked for once a second). No video is sent anywhere: only a flagged moment is kept, and only on quizzes with Full proctoring. Open a check to tune it."><FaceChecks p={p} /></Card>
-        <Card id="ex5" title="5. Photos" sub="Taken only on Full proctoring quizzes, when a check counts something.">
+        <Card id="ex4" title="5. Camera checks" sub="They run on the student's own phone or laptop, twice a second (a phone is looked for once a second). No video is sent anywhere: only a flagged moment is kept, and only on quizzes with Full proctoring. Open a check to tune it."><FaceChecks p={p} /></Card>
+        <Card id="ex5" title="6. Photos" sub="Taken only on Full proctoring quizzes, when a check counts something.">
           <SliderRow p={p} k="proctorCaptures" lk="proctor_captures_max" label="Photos kept per attempt" help="The most photos taken of one student in one attempt. 0 takes no photos at all. Photos are the only part of proctoring that uses server storage, so fewer photos means a smaller bill." unit="" />
           <SliderRow p={p} k="proctorPhotoDays" lk="proctor_photo_days" label="Delete photos after" help="Photos older than this many days are deleted automatically. 0 keeps them until you clear them below." unit=" days" />
           <div style={{ marginTop: 10 }}><ProctorStorage /></div>

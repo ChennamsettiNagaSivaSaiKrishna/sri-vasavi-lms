@@ -1,7 +1,11 @@
 const svc = require('../services/quizService');
 const { wrap } = require('../utils/errors');
 
-exports.list = wrap(async (req, res) => { const p = await require('../services/proctorPolicy').policy(req.user.tenantId); res.json({ tests: await svc.list(req.user), deleted: await svc.listDeleted(req.user), proctor: { perQuiz: p.perQuiz, default: p.default, modes: p.allowed, defaultMode: p.defaultMode } }); });
+exports.list = wrap(async (req, res) => { const p = await require('../services/proctorPolicy').policy(req.user.tenantId); res.json({ tests: await svc.list(req.user), deleted: await svc.listDeleted(req.user), proctor: { perQuiz: p.perQuiz, default: p.default, modes: p.allowed, defaultMode: p.defaultMode,
+  // Customise for this quiz: which parts the admin allows, the Global Parameters values every quiz starts from, and the ranges
+  custom: p.custom, globals: { face: Object.fromEntries(Object.entries(p.face).map(([k, f]) => [k, { on: f.on, sec: f.sec }])), fullscreen: p.fullscreen, blockCopy: p.blockCopy, maxCaptures: p.maxCaptures },
+  secLimits: { none: Setting.LIMITS.proctor_face_none_sec, multi: Setting.LIMITS.proctor_face_multi_sec, away: Setting.LIMITS.proctor_face_away_sec, phone: Setting.LIMITS.proctor_face_phone_sec } } }); });
+const Setting = require('../models/Setting');
 exports.create = wrap(async (req, res) => res.status(201).json(await svc.create(req.user, req.body || {})));
 exports.update = wrap(async (req, res) => res.json(await svc.update(req.user, req.params.testId, req.body || {})));
 exports.remove = wrap(async (req, res) => res.json(await svc.remove(req.user, req.params.testId)));
